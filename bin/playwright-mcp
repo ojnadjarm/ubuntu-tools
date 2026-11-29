@@ -13,6 +13,8 @@ pw="$NVM_DIR/versions/node/v24.20.0/bin/playwright-mcp"
 "$pw" --help 2>/dev/null | grep -q idle || {
   echo "playwright-mcp: $pw has no idle timeout; run: npm i -g @playwright/mcp@latest (>= 0.0.81)" >&2; exit 3; }
 
+case "${1:-}" in -h|--help) exec "$pw" --help;; esac
+
 # Keep the shared output dir bounded.
 find "$HOME/agents/browser/out" -type f -mtime +7 -delete 2>/dev/null
 
