@@ -104,11 +104,11 @@ def refusal(peer_uid, headers, owner_login, peers, local=is_local):
 
 
 def cross_site(headers):
-    """True when a POST comes from another origin."""
+    """True when a POST comes from another origin (tailscale serve sends Host=localhost, the browser's host in X-Forwarded-Host)."""
     if (headers.get("Sec-Fetch-Site") or "same-origin") not in ("same-origin", "none"):
         return True
     origin = headers.get("Origin")
-    return origin is not None and origin != "https://" + (headers.get("Host") or "")
+    return origin is not None and origin != "https://" + (headers.get("X-Forwarded-Host") or headers.get("Host") or "")
 
 
 def e(s):
@@ -266,6 +266,9 @@ def make_handler(admin, owner_login, peers, local=is_local, clock=time.time):
             if why:
                 return self._page(403, "refused", head("vault", "Refused", "") + notice(why[1]))
             if cross_site(self.headers):
+                print("vault page: cross-site refusal " + " ".join(
+                    f"{k}={self.headers.get(k)!r}" for k in ("Origin", "Host", "X-Forwarded-Host", "Sec-Fetch-Site")),
+                    file=sys.stderr, flush=True)
                 return self._page(403, "refused", head("vault", "Refused", "a form from another site may not write here"))
             if p != "/put":
                 return self._page(404, "not found", head("vault", "Not found", ""))

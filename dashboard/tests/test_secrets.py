@@ -179,6 +179,15 @@ class Page(Fixture):
         for text in (body, done, self.stored()):
             self.assertNotIn(FAKE, text)
 
+    def test_add_behind_tailscale_serve(self):
+        """tailscale serve sends Host=localhost to a unix socket; the browser's host arrives in X-Forwarded-Host."""
+        form = {"mode": "add", "name": "selftest-ts", "class": "free", "used_in": "x", "value": FAKE}
+        st, _, body = self.req("POST", "/vault/put", form, Host="localhost", X_Forwarded_Host="evil.invalid")
+        self.assertEqual(st, 403)
+        st, _, _ = self.req("POST", "/vault/put", form, Host="localhost", X_Forwarded_Host=HOST)
+        self.assertEqual(st, 303)
+        self.assertEqual(self.sealer.get("selftest-ts"), FAKE.encode())
+
     def test_ruled_needs_rules(self):
         st, _, body = self.req("POST", "/vault/put", {"mode": "add", "name": "selftest-r", "class": "ruled",
                                                       "used_in": "fixture", "value": FAKE})

@@ -47,6 +47,8 @@ bash ~/agents/bin/tests/vault-retire.test.sh  # and vault-core, vault-proxy, vau
 - Leases live in the broker's state; approvals in memory: a broker restart drops pending approvals (the launcher asks
   again). Restart only through `pc units restart fleet-vault --system --apply`.
 - A new vault CLI in a live session: `~/agents/install.sh --links`.
+- tailscale serve hands the page socket `Host: localhost` and the browser's host in `X-Forwarded-Host`; the page's
+  same-origin check reads that (T2068: every Add was refused before). A refusal logs the four headers to the journal.
 
 ## Links
 - Code: `~/agents/bin/secret`, `~/agents/lib/vault/` (scan.py, scanwalk.py, reissue.py, registry.py, gate.py, …), `~/agents/vault/`
