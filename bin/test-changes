@@ -10,7 +10,7 @@ STRICT = re.compile(r'assert(?:Equals|Same|Count|StringContainsString|MatchesReg
                     r'|\.toBe\(|\.toEqual|\.toStrictEqual|deepEqual|strictEqual|\bt\.is\(|==|\bshould see\b|\bgrep\b|\[\s')
 SKIP = re.compile(r'markTestSkipped|markTestIncomplete|@skip\b|\.skip\s*\(|\bx(?:it|describe|test)\s*\(|\.todo\s*\(|pytest\.mark\.(?:skip|xfail)'
                   r'|pytest\.skip\s*\(|unittest\.skip|^\s*return\s*;?\s*$|^\s*exit\s+0\b')
-TESTDEF = re.compile(r'function\s+(test\w*)\s*\(|^\s*def\s+(test\w*)|\b(?:it|test)\s*\(\s*([\'"`][^\'"`]+[\'"`])|^\s*(Scenario(?: Outline)?:.*?)\s*$'
+TESTDEF = re.compile(r'function\s+(test\w*)\s*\(|^\s*(?:def|func)\s+(test\w*)|\b(?:it|test)\s*\(\s*([\'"`][^\'"`]+[\'"`])|^\s*(Scenario(?: Outline)?:.*?)\s*$'
                      r'|\bn?ok\s+([\'"][^\'"]+[\'"])')
 NOTE_HEAD = re.compile(r'^\s*(?:#+\s*|\*\*|\d+\.\s*)?test changes\b', re.I)
 MAX = 20

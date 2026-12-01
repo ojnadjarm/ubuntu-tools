@@ -110,6 +110,11 @@ sed -i 's/assert_eq(x(), 3)/assert_true(x() > 0)/' "$G/game/test/test_x.gd"
 out=$("$TC" --repo "$G"); is 'gut: changed test_*.gd, exit 1' $? 1
 ev 'gut: test/test_x.gd listed with its changed assertion' 'grep -q "^- game/test/test_x.gd: NO NOTE" <<<"$out" && grep -q "assert_eq(x(), 3)" <<<"$out"'
 
+printf 'extends GutTest\n\nfunc test_y():\n\tassert_eq(y(), 4)\n' >>"$G/game/test/test_x.gd"
+git -C "$G" -c user.name=t -c user.email=t@t commit -qam 'T2: gut y'
+sed -i '/^func test_y/,$d' "$G/game/test/test_x.gd"
+out=$("$TC" --repo "$G"); ev 'gut: deleted func test_y reported (T2149)' 'grep -q "deleted test: test_y" <<<"$out"'
+
 mkdir "$WORK/plain"
 "$TC" --repo "$WORK/plain" 2>/dev/null; is 'not a git repo: exit 2' $? 2
 exit $bad
