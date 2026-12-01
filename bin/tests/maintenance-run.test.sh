@@ -269,6 +269,12 @@ printf '#!/bin/sh\nexit 6\n' >"$WORK/stub/claims"
 env -u PO_PAPERS -u LIAISON_PAPERS HOME="$FH" AGENT_WORK="$FH/agent-work" MAINT_AUTO_REBOOT=0 HARNESS_CONFIG="$WORK/config.env" bash "$BIN/maintenance-run" >/dev/null 2>&1
 has 'claims expire failure logs its rc' "$(cat "$FH/agents/maintenance/state/last-summary.txt")" 'claims expire failed rc 6'
 rm -rf "$S" "$L" "$FH/agent-work"
+# 4h. T2093: request audio (po-ask --audio) goes 7 days after done, like images.
+mkdir -p "$D" "$S/state/audio"; mk "$D/r10.md" 10; mk "$S/state/audio/r10-0.ogg" 10; mk "$S/state/audio/r2-0.mp3" 9; mk "$D/r2.md" 2
+printf '#!/bin/sh\nexit 0\n' >"$WORK/stub/claims"
+env -u PO_PAPERS -u LIAISON_PAPERS HOME="$FH" AGENT_WORK="$FH/agent-work" MAINT_AUTO_REBOOT=0 HARNESS_CONFIG="$WORK/config.env" bash "$BIN/maintenance-run" >/dev/null 2>&1
+is 'request audio pruned 7 days after done' "$(cd "$FH" && find agents/po-fix/state/audio -type f | tr '\n' ' ')" 'agents/po-fix/state/audio/r2-0.mp3 '
+rm -rf "$S" "$FH/agent-work"
 
 # 5-6. The unit's chain (T116): env -i with agent@.service's environment, a parent that sources
 # fleetlib.sh like agent-run, then maintenance-run as a child, not dry, with a reboot pending.

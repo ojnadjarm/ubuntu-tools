@@ -64,7 +64,7 @@ seats=0; nd=0; ns=0; nl=0; ni=0
 for s in "$HOME"/agents/po-*/ "$HOME/agents/discord-liaison/"; do
   [ -d "$s" ] || continue; s=${s%/}; seats=$((seats + 1))
   dn=; case ${s##*/} in po-*) dn="$PO_PAPERS/${s##*/po-}/done" ;; esac
-  for f in "$s"/state/images/*; do  # <request>-<n>.<ext>: gone 7 days after its request reached done/
+  for f in "$s"/state/images/* "$s"/state/audio/*; do  # <request>-<n>.<ext>: gone 7 days after its request reached done/
     r="$dn/$(basename "${f%-*}").md"
     [ -f "$f" ] && [ -n "$(find "$r" -mtime +6 2>/dev/null)" ] || continue
     ni=$((ni + 1)); [ "$dry" = 1 ] || rm -f "$f"
