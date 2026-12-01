@@ -311,7 +311,7 @@ class SeedBank4D:
             ok = (z > NEAR) & (op > 0) & inside(xy, cam) & convex
             out.append((ids[ok], P[ok], Ne[ok], D[ok] / np.maximum(Dl[ok], 1e-12)[:, None], np.full(ok.sum(), j),
                         self.ident[f1[ok]], op[ok], px_per_stroke * 2.0 ** (L[ok] - j), np.ones(ok.sum()),
-                        np.full(ok.sum(), self.mark_width), Dl[ok]))
+                        np.full(ok.sum(), self.mark_width), Dl[ok], np.column_stack([s[r][ok], 1.0 - s[r][ok]]) * Dl[ok, None]))
         return _seeds(out, self.material)
 
     def place(self, sl, cam, px_per_stroke):

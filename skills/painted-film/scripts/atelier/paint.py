@@ -20,6 +20,7 @@ MARK = {"width": 1.8, "aspect": 2.5, "reach": 3.0, "light": 0.5, "fade": (0.15, 
         "weight": 0.0}
 MARK_BAND = 0.3  # a mark's depth band against a fill stroke's: an edge just behind a wall must not show through
 MARK_LAYER = 64  # marks are drawn after every fill octave
+ALONG = (0.25, 0.5, 0.75, 1.0)  # where along each half of a mark its visibility is read: it ends where it goes behind a thing
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 EPS_W = 0.05  # weight of the plain tap mean when no tap shares the seed's ident
 MIN_OPACITY = 1e-3
@@ -154,6 +155,35 @@ def _sample(pyr, u, v, lev):
     return out
 
 
+def _see(ref, cam, P, on, band):
+    """How much of each world point (..., 3) the reference shows (0..1): nothing nearer than it; with `on`, its own
+    surface there too (a line on a wall does not hang over the wall's openings)."""
+    c = (P - cam.pos) @ cam.R
+    z = np.maximum(-c[..., 2], NEAR)
+    Wr, Hr = cam.size
+    fr = cam.lens_mm / cam.sensor_mm * Wr
+    d = _bilinear(np.where(np.isfinite(ref.depth), ref.depth, 1e9).astype(np.float64), Wr / 2 - 0.5 + fr * c[..., 0] / z, Hr / 2 - 0.5 - fr * c[..., 1] / z)
+    v = np.clip((d - z) / (band * _band(z)) + 2.0, 0.0, 1.0)
+    return v * np.where(on, np.clip((z - d) / _band(z) + 3.0, 0.0, 1.0), 1.0)
+
+
+def _mark_ends(ref, seeds, a, mark, length, ppm, cam):
+    """Marks of the kept seeds a: their rows, and how far (picture px) each runs behind and ahead of its place: half
+    its length, no farther than its line's corner (the seed's span), nor than where it goes out of sight."""
+    m = np.nonzero(mark)[0]
+    if not len(m):
+        return None
+    s, half = a[m], 0.5 * length[m, None]
+    reach = np.minimum(half, seeds.span[s] * ppm[m, None])  # px, behind and ahead
+    q = np.asarray(ALONG)
+    step = reach / np.maximum(ppm[m, None], 1e-9)  # m
+    on = (seeds.kind[s] == 2)[:, None, None]
+    P = seeds.P[s][:, None, None] + (np.array([-1.0, 1.0])[None, :, None] * step[:, :, None] * q[None, None, :])[..., None] * seeds.T[s][:, None, None]
+    run = np.cumprod(_see(ref, cam, P, on, MARK_BAND), axis=2).mean(2)
+    reach = reach * run * np.where(on[:, 0], _see(ref, cam, seeds.P[s], on[:, 0, 0], MARK_BAND)[:, None], 1.0)
+    return m, reach[:, 0], reach[:, 1]
+
+
 def solve(ref, seeds, look, size) -> Strokes:
     """Strokes of the seeds on a picture of `size`, coloured and tested against the reference `ref`."""
     lk = {k: float(look.get(k, v)) for k, v in DEFAULTS.items()}
@@ -173,7 +203,8 @@ def solve(ref, seeds, look, size) -> Strokes:
     with np.errstate(divide="ignore"):
         under = 1.0 + (lk["block"] - 1.0) * np.clip(np.log2(seeds.px / lk["px_per_stroke"]) - 0.5, 0.0, 1.0) if lk["px_per_stroke"] else 1.0
     heavy = 1.0 - mk["weight"] * unit(mix(seeds.id, 0x77))
-    width = np.where(mark, np.clip(true, mk["width"], 3.0 * mk["width"]) * (0.5 + 0.5 * heavy),
+    line = seeds.kind > 1  # a drawn line keeps its own width when it is wide (a stain, a near fall)
+    width = np.where(mark, np.clip(true, mk["width"], np.where(line, lk["max_px"], 3.0 * mk["width"])) * (0.5 + 0.5 * heavy),
                      np.minimum(lk["size"] * seeds.px * under, lk["max_px"]))
     # off the picture: a stroke whose sprite (at most its longest side plus two widths), moved by the hug (a tap) and
     # the boil, cannot reach the picture is dropped before its colour is read
@@ -183,7 +214,7 @@ def solve(ref, seeds, look, size) -> Strokes:
     on = (xp > -pad) & (xp < W - 1 + pad) & (yp > -pad) & (yp < H - 1 + pad)
     a = np.nonzero(on & (z > NEAR) & ~_surely_hidden(ref.depth, xr, yr, zs, width * sr / 3.0))[0]
     c, z, zs, xr, yr, width, mark, true, heavy = c[a], z[a], zs[a], xr[a], yr[a], width[a], mark[a], true[a], heavy[a]
-    sid, octave, ident = seeds.id[a], seeds.octave[a] + MARK_LAYER * mark, seeds.ident[a]
+    sid, octave, ident, kind = seeds.id[a], seeds.octave[a] + MARK_LAYER * mark, seeds.ident[a], seeds.kind[a]
 
     edge = np.maximum(1.5 * fr / sr * seeds.length_m[a] / zs, width)  # a mark is no longer than its edge allows
     full = np.minimum(np.where(mark, np.minimum(seeds.px[a] * mk["aspect"], edge), width * lk["aspect"]), lk["max_px"])
@@ -194,6 +225,7 @@ def solve(ref, seeds, look, size) -> Strokes:
     length = width + (full - width) * r * r
     ang = np.arctan2(dy, dx) % np.pi
     ang = np.where(ang >= np.pi, 0.0, ang)
+    ends = _mark_ends(ref, seeds, a, mark, length, np.hypot(dx, dy) / sr, cam)
 
     # rules 3 and 4: a 3x3 pattern over the footprint, each tap read bilinearly from its four pixels
     n = seeds.N[a] @ cam.R
@@ -239,6 +271,12 @@ def solve(ref, seeds, look, size) -> Strokes:
     grip = np.minimum(hug, 1.0) / np.maximum(share.sum(1), HUG_FLOOR)
     xr, yr = xr + grip * (share * (tu - xr[:, None])).sum(1), yr + grip * (share * (tv - yr[:, None])).sum(1)
     width, length = width * own ** hug, length * own ** hug
+    if ends is not None:  # a mark runs from its corner or from what hides it, no farther
+        m, lo, hi = ends
+        u = np.column_stack([dx, dy])[m] / np.maximum(np.hypot(dx, dy)[m], 1e-12)[:, None]
+        xr[m], yr[m] = xr[m] + 0.5 * (hi - lo) * sr * u[:, 0], yr[m] + 0.5 * (hi - lo) * sr * u[:, 1]
+        opacity[m] *= np.clip((lo + hi) / np.maximum(np.minimum(width[m], length[m]), 1e-6), 0.0, 1.0)  # a stub fades, it is no dab
+        length[m] = np.maximum(lo + hi, 1e-3)
     k = np.nonzero(opacity > MIN_OPACITY)[0]
     k = k[np.lexsort((sid[k], octave[k]))]
     hk = np.maximum(ts[k], 1.0) * 2.0 ** lk["colour_levels"] / 2.0
@@ -263,6 +301,11 @@ def solve(ref, seeds, look, size) -> Strokes:
         own = _box_own(ref.ident, ident[km], mu, mv, tm / 2.0, ref.cover, ref.other)
         w = (own + EPS_W) * (col @ LUMA + 1e-3) ** mk["power"]
         c1[m] = (w[..., None] * col).sum(1) / w.sum(1)[:, None] * (1.0 + mk["light"])
+        d = np.nonzero(kind[km] > 1)[0]  # a drawn line: the colour under it times its tone, and its own light
+        under = np.where((kind[km[d]] == 3)[:, None], _sample(_pyramid(rgb), mu[d, 4:5], mv[d, 4:5], np.maximum(np.log2(tm[d]), 0.0)[:, None])[:, 0], col[d, 4])
+        c1[m[d]] = under * seeds.tone[a[km[d]], None] + seeds.glow[a[km[d]]]
+        if img is not rgb:  # a line in the air is in the haze, not under it
+            veil[m[d[kind[km[d]] == 3]]] = 0.0
     c1 = c1 + veil
     jit = 2.0 * unit(mix(sid[k, None], np.arange(3)[None, :])) - 1.0
     c2 = c1 * (1.0 + lk["broken"] * jit)

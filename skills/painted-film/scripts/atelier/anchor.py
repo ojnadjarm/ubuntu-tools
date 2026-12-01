@@ -250,19 +250,20 @@ class SeedBank:
             e = e[ok]
             out.append((ids[ok], P[ok], Ne[e], D[e] / np.maximum(Dl[e], 1e-12)[:, None], np.full(ok.sum(), j),
                         self.ident[self.ef[e, 0]], op[ok], px_per_stroke * 2.0 ** (L[ok] - j),
-                        np.ones(ok.sum()), np.full(ok.sum(), self.mark_width), Dl[e]))
+                        np.ones(ok.sum()), np.full(ok.sum(), self.mark_width), Dl[e],
+                        np.column_stack([s[ok], 1.0 - s[ok]]) * Dl[e, None]))
         return out
 
 
 def _seeds(parts, material):
     if not parts:
         parts = [(np.zeros(0, U64), *(np.zeros((0, 3)),) * 3, np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0))]
-    parts = [p if len(p) == 11 else p + (np.zeros(len(p[0])),) * 3 for p in parts]  # fill: no kind, width, length
-    ids, P, N, T, octv, ident, op, px, kind, wid, length = (np.concatenate(c) for c in zip(*parts))
+    parts = [p if len(p) == 12 else p + (np.zeros(len(p[0])),) * 3 + (np.full((len(p[0]), 2), np.inf),) for p in parts]  # fill: no kind, width, length, span
+    ids, P, N, T, octv, ident, op, px, kind, wid, length, span = (np.concatenate(c) for c in zip(*parts))
     k = len(ids)
     return Seeds(ids.astype(U64), P, N, T, octv.astype(np.uint8), np.full(k, material, np.int16), ident.astype(np.int32),
                  kind.astype(np.uint8), wid.astype(np.float32), length.astype(np.float32), np.zeros(k, np.uint8),
-                 op.astype(np.float32), px.astype(np.float32))
+                 op.astype(np.float32), px.astype(np.float32), span.astype(np.float32))
 
 
 def concat(seeds):

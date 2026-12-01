@@ -124,12 +124,24 @@ class Seeds:
     octave: np.ndarray  # (k,) u8
     material: np.ndarray  # (k,) i16
     ident: np.ndarray  # (k,) i32
-    kind: np.ndarray  # (k,) u8: 0 fill, 1 mark
+    kind: np.ndarray  # (k,) u8: 0 fill, 1 a lit edge's mark, 2 a drawn line on a surface, 3 a drawn line in the air (marks.py)
     width_m: np.ndarray  # (k,) f32, marks only
     length_m: np.ndarray  # (k,) f32, marks only
     rule: np.ndarray  # (k,) u8, colour rule
     opacity: np.ndarray  # (k,) f32, the octave fade (A4)
     px: np.ndarray  # (k,) f32, screen spacing of the seed's octave at its place (A4)
+    span: np.ndarray = None  # (k, 2) f32 m: how far a mark's line runs behind and ahead of it, to its corners
+    tone: np.ndarray = None  # (k,) f32, drawn lines only: its colour over the colour under it
+    glow: np.ndarray = None  # (k, 3) f32, drawn lines only: its own light
+
+    def __post_init__(self):
+        k = len(self.id)
+        if self.span is None:
+            self.span = np.full((k, 2), np.inf, np.float32)
+        if self.tone is None:
+            self.tone = np.ones(k, np.float32)
+        if self.glow is None:
+            self.glow = np.zeros((k, 3), np.float32)
 
 
 class Scene(Protocol):
