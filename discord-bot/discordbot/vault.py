@@ -11,6 +11,7 @@ from .rest import Rest, RestError
 SECRET = 'discord-bot-token'
 LEASE_ENV = 'FLEET_LEASE_DISCORD_BOT_TOKEN'
 SOCKET = '/run/fleet-vault/admin.sock'
+CGROUP = '/proc/self/cgroup'
 
 
 class NoLease(RestError):
@@ -21,8 +22,20 @@ class NoLease(RestError):
         self.why = why
 
 
-def ask(path, req, timeout=10):
+def in_agent(cgroup=CGROUP):
+    """True inside an agent's run (agents.slice), where the broker refuses every self-grant."""
+    try:
+        with open(cgroup) as f:
+            return '/agents.slice/' in f.read()
+    except OSError:
+        return False
+
+
+def ask(path, req, timeout=10, cgroup=CGROUP):
     """One JSON-line request to the broker's admin socket; the reply object."""
+    if req.get('op') == 'grant' and in_agent(cgroup):
+        return {'error': f'{req.get("name")}: no lease handed in; inside an agent a lease comes only from its launcher '
+                         f'(a brief\'s `Secrets: {req.get("name")}` line via po-work or agent-exec --secrets-from)'}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(timeout)
         s.connect(path)
