@@ -134,6 +134,7 @@ discord-hire <id> "<Name>" --thread <tid> [--repo o/n] [--rule k=v]   # new proj
 pc units enable po@<p>.path --user --now --apply
 po-ask <p> --from owner --copy "<his words>"      # or --intent; prints the inbox file
 po-ask <p> --image <png|jpg|gif|webp> … "<text>"  # copies each into po-<p>/state/images/, `images:` line (P32)
+po-ask <p> --audio <mp3|wav|flac|ogg|m4a> … "<text>"  # <= 25 MB each, into po-<p>/state/audio/, `audio:` line (T2092)
 po-context check <p>                    # ok <p>, else miss: lines, exit 1 (layout + caps)
 po-context repo <p>                     # rewrite state/REPO.md from the clone (read-only)
 wait-for --label po-lock --until 'flock -n ~/agents/po-<p>/.po-run.lock true'   # before swapping state files

@@ -112,6 +112,17 @@ po-ask fx --image "$WORK/key.png" "not an image" >/dev/null 2>&1; is 'po-ask --i
 po-ask fx --image "$WORK/none.png" "missing" >/dev/null 2>&1; is 'po-ask --image: missing file exits 2' "$?" 2
 is 'po-ask --image: a refused image files nothing' "$(ls "$P/inbox" | wc -l)" "$n"
 rm -f "$i"
+printf 'OggS-voice' >"$WORK/note.ogg"; printf 'm4a' >"$WORK/memo.M4A"; printf 'x' >"$WORK/song.aac"
+truncate -s $((25*1024*1024+1)) "$WORK/big.wav"
+i=$(po-ask fx --from liaison --audio "$WORK/note.ogg" --audio "$WORK/memo.M4A" --copy "a voice note")
+aud=$(sed -n 's/^audio: //p' "$i"); a1=${aud%% *} a2=${aud#* }
+ev 'po-ask --audio (T2092): each copied into state/audio/, paths in the front matter' '[ "${a1#"$P"/state/audio/}" != "$a1" ] && [ "${a2%.m4a}" != "$a2" ] && cmp -s "$a1" "$WORK/note.ogg" && cmp -s "$a2" "$WORK/memo.M4A"'
+n=$(ls "$P/inbox" | wc -l)
+po-ask fx --audio "$WORK/song.aac" "bad type" >/dev/null 2>&1; is 'po-ask --audio: not mp3/wav/flac/ogg/m4a exits 2' "$?" 2
+po-ask fx --audio "$WORK/big.wav" "too big" >/dev/null 2>&1; is 'po-ask --audio: over 25 MB exits 2' "$?" 2
+po-ask fx --audio "$WORK/none.ogg" "missing" >/dev/null 2>&1; is 'po-ask --audio: missing file exits 2' "$?" 2
+is 'po-ask --audio: a refused file files nothing' "$(ls "$P/inbox" | wc -l)" "$n"
+rm -f "$i" "$WORK/big.wav"
 
 # po-run (review focus 2): a request during a run is queued for one more run, never a parallel one
 touch "$WORK/drop" "$WORK/hold"

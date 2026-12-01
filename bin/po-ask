@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# usage: po-ask <p> [--from owner|orchestrator|liaison|pick|chat|router|manager|worker] [--channel <ch>] [--thread <id>] [--image <file>]… [--owner] [--intent|--copy] "<text>"|-
+# usage: po-ask <p> [--from owner|orchestrator|liaison|pick|chat|router|manager|worker] [--channel <ch>] [--thread <id>] [--image <file>]… [--audio <file>]… [--owner] [--intent|--copy] "<text>"|-
 # Queue one request for the product-owner agent po-<p>: writes po-<p>/inbox/<utc>-<from>-<rand>.md (front matter + the
 # verbatim text; `-` reads stdin) and prints its path. The po@<p>.path unit wakes the PO. Exit 2: unknown PO or bad usage.
 # --from worker (T1626): a detached worker's report, filed by po-work. --from router|manager (agent to agent, T1515 P31) counts one of seat <p>'s wakes today in chat's counters (no limit, P38).
 # --image (repeatable, T1515 P32): a PNG/JPEG/GIF/WebP copied into po-<p>/state/images/, listed as `images:` in the front matter.
+# --audio (repeatable, T2092): an mp3/wav/flac/ogg/m4a up to 25 MB copied into po-<p>/state/audio/, listed as `audio:`.
 # --owner (T1546-L2): `owner: true` in the front matter (else `owner: false`); a body line `---` is written as `\---`.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
@@ -11,13 +12,14 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/polib.sh"
 p="$1"; shift
 dir=$(po_dir po-ask "$p") || exit 2
-from=orchestrator channel=none thread='' quote=copy owner=false images=()
+from=orchestrator channel=none thread='' quote=copy owner=false images=() audios=()
 while [ $# -gt 1 ]; do
   case "$1" in
     --from) from="$2"; shift 2 ;;
     --channel) channel="$2"; shift 2 ;;
     --thread) thread="$2"; shift 2 ;;
     --image) images+=("$2"); shift 2 ;;
+    --audio) audios+=("$2"); shift 2 ;;
     --owner) owner=true; shift ;;
     --intent) quote=intent; shift ;;
     --copy) quote=copy; shift ;;
@@ -35,6 +37,10 @@ for i in "${images[@]}"; do
   case "$magic" in 89504e470d0a1a0a*|ffd8ff*|474946383?61*|52494646????????57454250) ;;
     *) echo "po-ask: --image takes a PNG/JPEG/GIF/WebP file: $i" >&2; exit 2 ;; esac
 done
+for a in "${audios[@]}"; do
+  ext=${a##*.}; case "${ext,,}" in mp3|wav|flac|ogg|m4a) ;; *) echo "po-ask: --audio takes an mp3/wav/flac/ogg/m4a file: $a" >&2; exit 2 ;; esac
+  [ -f "$a" ] && [ "$(stat -c %s "$a")" -le $((25*1024*1024)) ] || { echo "po-ask: --audio file missing or over 25 MB: $a" >&2; exit 2; }
+done
 case "$from" in router|manager) python3 "$(dirname "$(readlink -f "$0")")/../lib/po_count.py" add "$p" ;; esac
 
 # Written beside the inbox, then renamed in: the path unit never sees a half-written file.
@@ -49,6 +55,13 @@ for n in "${!images[@]}"; do
   copies+=" $c"
 done
 [ -z "$copies" ] || copies="images:$copies"$'\n'
+acopies=''
+for n in "${!audios[@]}"; do
+  ext=${audios[$n]##*.}; mkdir -p "$dir/state/audio"; c="$dir/state/audio/${name%.md}-$n.${ext,,}"
+  cp "${audios[$n]}" "$c" || { echo "po-ask: could not copy ${audios[$n]}" >&2; exit 1; }
+  acopies+=" $c"
+done
+[ -z "$acopies" ] || copies+="audio:$acopies"$'\n'
 printf -- '---\nfrom: %s\nchannel: %s\nthread: %s\nquote: %s\nowner: %s\n%sreceived: %s\n---\n%s\n' \
   "$from" "$channel" "$thread" "$quote" "$owner" "$copies" "$(date -Is)" "$text" >"$tmp"
 mv -n "$tmp" "$dir/inbox/$name"

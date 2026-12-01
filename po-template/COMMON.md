@@ -15,7 +15,8 @@ a task of a few lines and under a minute or two (a lookup, a status read, a one-
    first), the project block below and `po-work {{P}} list` (your open work). `state/HISTORY.md`, `state/refs/`
    (listed in `refs/INDEX.md`) and `~/agents/KB/DECISIONS.md` (by `grep`) only when a request needs them.
 2. Every file in `current/`, oldest first: one request each. Front matter: `from`, `channel`, `thread`, `quote` (copy =
-   the exact words, intent = a summary), `images` (files in `state/images/`: look at each with Read).
+   the exact words, intent = a summary), `images` (files in `state/images/`: look at each with Read),
+   `audio` (files in `state/audio/`: no transcriber here; hand the path to a worker or ask for the words).
 
 ## Each request
 - Questions and status: answer from the files; no worker.
