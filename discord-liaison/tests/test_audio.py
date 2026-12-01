@@ -90,10 +90,14 @@ class TestAudioHandoff(AudioBase):
         self.assertIn('-0.png|', second)
         self.assertNotIn('.mp3|', second)
         self.assertIn('[image 2: audio, 0:02, mp3]', second)
-        self.assertIn('[audio song.mp3 not passed: po-ask takes images only]', second)
+        self.assertIn('[audio song.mp3 not passed: po-ask refused it]', second)
 
-    async def test_accepted_audio_rides_image(self):
+    async def test_accepted_audio_rides_audio(self):
         lines = await self.handoff(refuse=False)
         self.assertEqual(len(lines), 1)
-        self.assertIn('-1.mp3|', lines[0])
+        args = lines[0].split('|')
+        mp3 = next(i for i, a in enumerate(args) if a.endswith('-1.mp3'))
+        png = next(i for i, a in enumerate(args) if a.endswith('-0.png'))
+        self.assertEqual(args[mp3 - 1], '--audio')
+        self.assertEqual(args[png - 1], '--image')
         self.assertNotIn('not passed', lines[0])
