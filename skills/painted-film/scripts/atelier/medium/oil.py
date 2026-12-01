@@ -168,8 +168,7 @@ class OilMedium:
             far = op.smooth((st.z - air["z"][0]) / (air["z"][1] - air["z"][0])) if air else 0.0
             if air:
                 jit = (0.5 + (jit - 0.5) * (1.0 - (1.0 - air.get("broken", 1.0)) * far)[:, None]).astype(np.float32)
-            c1 = op.broken(col, jit, look["broken"], shadow_tint=look["shadow_tint"], light_tint=look["light_tint"],
-                           tints=look["tints"])
+            c1 = op.broken(col, jit, look["broken"], tints=0)
             c2 = op.broken(col, jit[:, ::-1], look["broken"], tints=0)
             per = len(bank.masters) // len(bank.ASPECTS)
             cls = int(np.abs(np.log(look["aspect"] / np.array(bank.ASPECTS))).argmin())
@@ -209,5 +208,5 @@ class OilMedium:
                    f32(opac), f32(body * np.minimum(1.0, br.get("thick_px", np.inf) / wid)), float(br["level"]), depth,
                    f32(st.z), f32(st.zg), f32(normal), f32(sn),
                    float(f0), float(f1), ptr(dmin), float(look.get("hard", 1.0)), ptr(smax), ptr(smin))
-        return frame.finish(light=tuple(cv["light"]), relief=cv["relief"], gloss=cv["gloss"], shine=cv["shine"],
+        return frame.finish(light=tuple(cv["light"]), relief=cv["relief"], gloss=0.0,
                             exposure=cv["exposure"], vignette=cv["vignette"])

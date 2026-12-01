@@ -238,7 +238,7 @@ class SeedBank4D:
 
     def marks(self, sl, cam, px_per_stroke):
         """Mark seeds where the slice cuts the creases' lines (SeedBank's rules): octave j holds sqrt(rho0) * 2^j a metre
-        of the crease at its longest; kind 1 on a convex crease (a lit edge), 2 on a concave one (a joint); a crease
+        of the crease at its longest; kind 1, on convex creases only (lit edges); a crease
         fades in as its faces turn to an angle, and a crossing born where its line touches the slice over EMERGE."""
         if not len(self.qe):
             return _seeds([], self.material)
@@ -308,9 +308,9 @@ class SeedBank4D:
             angle = np.clip((CREASE_COS + CREASE_RAMP - (N1 * N2).sum(1)) / (2 * CREASE_RAMP), 0.0, 1.0)
             op = ((np.ones(len(P)) if j == 0 else np.clip(L - j + 1, 0.0, 1.0)) * np.clip((front + 0.05) / 0.2, 0.0, 1.0)
                   * angle * fade)
-            ok = (z > NEAR) & (op > 0) & inside(xy, cam)
+            ok = (z > NEAR) & (op > 0) & inside(xy, cam) & convex
             out.append((ids[ok], P[ok], Ne[ok], D[ok] / np.maximum(Dl[ok], 1e-12)[:, None], np.full(ok.sum(), j),
-                        self.ident[f1[ok]], op[ok], px_per_stroke * 2.0 ** (L[ok] - j), np.where(convex[ok], 1, 2),
+                        self.ident[f1[ok]], op[ok], px_per_stroke * 2.0 ** (L[ok] - j), np.ones(ok.sum()),
                         np.full(ok.sum(), self.mark_width), Dl[ok]))
         return _seeds(out, self.material)
 

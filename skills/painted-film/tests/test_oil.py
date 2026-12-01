@@ -133,8 +133,8 @@ class Api(unittest.TestCase):
     def test_oilpaint_api(self):
         """The four names the medium takes from oil-paint exist with the arguments it passes."""
         want = {op.BrushBank: ("seed", "per", "length"), op.Linen: ("w", "h", "seed", "period", "ground"),
-                op.Frame.finish: ("light", "relief", "gloss", "shine", "exposure", "vignette"),
-                op.broken: ("col", "jit", "amount", "shadow_tint", "light_tint", "tints")}
+                op.Frame.finish: ("light", "relief", "gloss", "exposure", "vignette"),
+                op.broken: ("col", "jit", "amount", "tints")}
         for fn, args in want.items():
             have = inspect.signature(fn).parameters
             for a in args:

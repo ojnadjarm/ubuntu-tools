@@ -13,10 +13,10 @@ DEFAULTS = {"max_px": 64.0, "size": 1.4, "aspect": 2.5, "broken": 0.0, "colour_l
 # "form": {"light": world vector, "gain": g}: a fill's colour times 1 + g * (its normal . light), the painter's own light
 # "glaze": with the reference's air pass (shot "ref": {"air": true}), form and marks shape the surface's light only and
 # the haze's own light lies over it, as a glaze over the painted stone
-# marks (picture px): width, length over spacing, reach of the colour taps, value gain of lit edges and joints,
-# true width (px) over which a mark fades in, how hard the taps lean to the light or dark side
+# marks (picture px): width, length over spacing, reach of the colour taps, value gain of lit edges,
+# true width (px) over which a mark fades in, how hard the taps lean to the light side
 # "weight": how much a mark's opacity and width vary by its id (a drawn line, not a ruled one)
-MARK = {"width": 1.8, "aspect": 2.5, "reach": 3.0, "light": 0.5, "dark": 0.5, "fade": (0.15, 0.6), "power": 4.0,
+MARK = {"width": 1.8, "aspect": 2.5, "reach": 3.0, "light": 0.5, "fade": (0.15, 0.6), "power": 4.0,
         "weight": 0.0}
 MARK_BAND = 0.3  # a mark's depth band against a fill stroke's: an edge just behind a wall must not show through
 MARK_LAYER = 64  # marks are drawn after every fill octave
@@ -183,7 +183,7 @@ def solve(ref, seeds, look, size) -> Strokes:
     on = (xp > -pad) & (xp < W - 1 + pad) & (yp > -pad) & (yp < H - 1 + pad)
     a = np.nonzero(on & (z > NEAR) & ~_surely_hidden(ref.depth, xr, yr, zs, width * sr / 3.0))[0]
     c, z, zs, xr, yr, width, mark, true, heavy = c[a], z[a], zs[a], xr[a], yr[a], width[a], mark[a], true[a], heavy[a]
-    sid, octave, ident, kind = seeds.id[a], seeds.octave[a] + MARK_LAYER * mark, seeds.ident[a], seeds.kind[a]
+    sid, octave, ident = seeds.id[a], seeds.octave[a] + MARK_LAYER * mark, seeds.ident[a]
 
     edge = np.maximum(1.5 * fr / sr * seeds.length_m[a] / zs, width)  # a mark is no longer than its edge allows
     full = np.minimum(np.where(mark, np.minimum(seeds.px[a] * mk["aspect"], edge), width * lk["aspect"]), lk["max_px"])
@@ -255,14 +255,14 @@ def solve(ref, seeds, look, size) -> Strokes:
         c1 *= np.maximum(1.0 + look["form"]["gain"] * (nw @ (light / np.linalg.norm(light))), 0.0)[:, None]
     nw[mark[k]] = 0.0
     m = np.nonzero(mark[k])[0]
-    if len(m):  # a mark reads both sides of its edge and leans to the light one (lit edge) or the dark one (joint)
-        km, lit = k[m], kind[k[m]] == 1
+    if len(m):  # a mark reads both sides of its edge and leans to the light one (a lit edge)
+        km = k[m]
         tm = np.full(len(m), mk["reach"] * sr)
         mu, mv = xr[km, None] + off[:, 0] * tm[:, None], yr[km, None] + off[:, 1] * tm[:, None]
         col = _sample(_pyramid(surf), mu, mv, np.maximum(np.log2(tm), 0.0)[:, None] * np.ones((len(m), 9)))  # a tap reads its tm
         own = _box_own(ref.ident, ident[km], mu, mv, tm / 2.0, ref.cover, ref.other)
-        w = (own + EPS_W) * (col @ LUMA + 1e-3) ** np.where(lit, mk["power"], -mk["power"])[:, None]
-        c1[m] = (w[..., None] * col).sum(1) / w.sum(1)[:, None] * np.where(lit, 1.0 + mk["light"], 1.0 - mk["dark"])[:, None]
+        w = (own + EPS_W) * (col @ LUMA + 1e-3) ** mk["power"]
+        c1[m] = (w[..., None] * col).sum(1) / w.sum(1)[:, None] * (1.0 + mk["light"])
     c1 = c1 + veil
     jit = 2.0 * unit(mix(sid[k, None], np.arange(3)[None, :])) - 1.0
     c2 = c1 * (1.0 + lk["broken"] * jit)

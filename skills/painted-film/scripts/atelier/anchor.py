@@ -209,7 +209,7 @@ class SeedBank:
 
     def _marks(self, V_now, cam, px_per_stroke):
         """Mark seeds along the creases in view: octave j holds sqrt(rho0) * 2^j a metre, one mark per px_per_stroke
-        of screen; kind 1 on a convex crease (a lit edge), 2 on a concave one (a joint)."""
+        of screen; kind 1, on convex creases only (lit edges)."""
         if not len(self.me):
             return []
         W, H = cam.size
@@ -246,11 +246,11 @@ class SeedBank:
             view /= np.maximum(np.linalg.norm(view, axis=1), 1e-12)[:, None]
             front = np.maximum((N1[e] * view).sum(1), (N2[e] * view).sum(1))  # an edge of two faces turned away fades
             op = (np.ones(len(P)) if j == 0 else np.clip(L - j + 1, 0.0, 1.0)) * np.clip((front + 0.05) / 0.2, 0.0, 1.0)
-            ok = (z > NEAR) & (op > 0) & inside(xy, cam)
+            ok = (z > NEAR) & (op > 0) & inside(xy, cam) & self.convex[e]
             e = e[ok]
             out.append((ids[ok], P[ok], Ne[e], D[e] / np.maximum(Dl[e], 1e-12)[:, None], np.full(ok.sum(), j),
                         self.ident[self.ef[e, 0]], op[ok], px_per_stroke * 2.0 ** (L[ok] - j),
-                        np.where(self.convex[e], 1, 2), np.full(ok.sum(), self.mark_width), Dl[e]))
+                        np.ones(ok.sum()), np.full(ok.sum(), self.mark_width), Dl[e]))
         return out
 
 

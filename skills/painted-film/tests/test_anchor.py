@@ -96,11 +96,13 @@ def box(lo, hi, inward=False):
 
 class Marks(unittest.TestCase):
     def test_marks_on_creases(self):
-        """Mark seeds lie on the creases, along them, with stable ids: lit-edge marks (kind 1) on a box's outer edges,
-        joint marks (kind 2) in a room's corners; a flat wall has none."""
+        """Mark seeds lie on the creases, along them, with stable ids: lit-edge marks (kind 1) on a box's outer edges;
+        a room's corners (joints) and a flat wall have none."""
         b, V = bank()
         self.assertFalse(b.place(V, cam_at(0.0, 2.0), 8.0).kind.any())
-        for inward, kind in ((False, 1), (True, 2)):
+        V, F = box([-2, 9, -1], [2, 11, 1], True)
+        self.assertFalse(SeedBank(V, F, 0, 7, "course", 0.5, 5).place(V, cam_at(0.0, 2.0), 8.0).kind.any())
+        for inward, kind in ((False, 1),):
             V, F = box([-2, 9, -1], [2, 11, 1], inward)
             b = SeedBank(V, F, 0, 7, "course", 0.5, 5)
             a, c = b.place(V, cam_at(0.0, 2.0), 8.0), b.place(V, cam_at(1.0, 5.0, 0.4), 8.0)

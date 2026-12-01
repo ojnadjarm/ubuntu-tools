@@ -302,13 +302,13 @@ class Marks(unittest.TestCase):
         self.assertGreater(born, 50)
 
     def test_marks_w_constant_equal_3d(self):
-        """A body that does not change along w gives the 3D seed bank's marks: lit edge and joint, and the same picture."""
+        """A body that does not change along w gives the 3D seed bank's marks: the lit edge (no joint), and the same picture."""
         V, F = step_wall()
         cam = Camera.aim([-1.5, 2.0, 0.0], [-0.5, 10.0, 0.0], 0.0, 36.0, SIZE)
         three = SeedBank(V, F, 3, 7, "course", 0.5, 11).marks(V, cam, 8.0)
         four = SeedBank4D(S.loft([V, V], [-5.0, 5.0], F), 3, 7, "course", 0.5, 11).marks(S.Slice(0.3), cam, 8.0)
         self.assertGreater(len(three.id), 50)
-        self.assertEqual(set(three.kind), {1, 2})
+        self.assertEqual(set(three.kind), {1})
         np.testing.assert_array_equal(three.id, four.id)
         for k in ("octave", "material", "ident", "kind"):
             np.testing.assert_array_equal(getattr(three, k), getattr(four, k), k)
