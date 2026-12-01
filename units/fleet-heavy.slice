@@ -4,3 +4,7 @@ Description=Fleet heavy work (renders, builds, nightly suites) on idle CPU so th
 [Slice]
 CPUWeight=idle
 IOWeight=10
+# T2097: a render (27.9 G peak, 3.9 G swap on 12-01) must not push the desktop into swap.
+MemoryHigh=20G
+MemoryMax=26G
+MemorySwapMax=1G
