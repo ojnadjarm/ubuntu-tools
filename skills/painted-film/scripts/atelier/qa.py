@@ -186,6 +186,16 @@ def fml(render, frames, look, size, path):
     return pics
 
 
+def turntable(render, look, size, path):
+    """Eight views of the turntable fixture, 45 degrees apart, on one sheet."""
+    with timed("turntable"):
+        frames = list(range(0, 24, 3))
+        labels = ["turn %d deg" % (15 * f) for f in frames]
+        pics = render([(f, look, size, None) for f in frames])
+        sheet(pics, labels, path)
+    return pics, labels
+
+
 # the command line: `film qa CHECK SHOT`
 
 
@@ -313,9 +323,6 @@ def main(a):
         fml(render, [0, last // 2, last], look, draft, os.path.join(out, "fml.jpg"))
         print("QA %s" % os.path.join(out, "fml.jpg"))
     elif a.check == "turntable":
-        with timed("turntable"):
-            frames = list(range(0, 24, 3))
-            pics = render([(f, look, full, None) for f in frames])
-            sheet(pics, ["turn %d deg" % (15 * f) for f in frames], os.path.join(out, "turntable.jpg"))
+        turntable(render, look, full, os.path.join(out, "turntable.jpg"))
         print("QA %s" % os.path.join(out, "turntable.jpg"))
     return 0

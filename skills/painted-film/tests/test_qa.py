@@ -136,5 +136,38 @@ class Strip(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(d, "strip.jpg")))
 
 
+class Turntable(unittest.TestCase):
+    def test_turntable_sheet(self):
+        """Eight views 45 degrees apart (frames 0 to 21, a third of a second each), labelled, on one sheet, with the
+        check's seconds printed."""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "turntable.jpg")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                pics, labels = qa.turntable(render(Plane()), FAST, SIZE, path)
+            self.assertRegex(buf.getvalue(), re.compile(r"^QA turntable \d+\.\d s$", re.M))
+            self.assertEqual(labels, ["turn %d deg" % (45 * i) for i in range(8)])
+            self.assertEqual(len(pics), 8)
+            self.assertIsNotNone(cv2.imread(path))
+
+    def test_turntable_fixture(self):
+        """The code-made fixture as a shot: the camera goes once round the same aim point in the shot's 24 frames and
+        the seeds of a view are placed without Blender."""
+        from atelier import cli
+        with tempfile.TemporaryDirectory() as d:
+            shot = qa.turntable_shot(d)
+            sc = cli.scene_of(shot)
+            try:
+                cams = [sc.camera(f / 24.0) for f in range(0, 24, 3)]
+                pos = np.array([c.pos for c in cams])
+                self.assertEqual(len({tuple(np.round(p, 3)) for p in pos}), 8)
+                self.assertTrue(np.allclose(np.linalg.norm(pos[:, :2] - [0.5, 0.0], axis=1), 7.5))
+                self.assertTrue(np.allclose(sc.camera(1.0).pos, cams[0].pos))
+                self.assertGreater(len(sc.seeds(0.0, cams[0], FAST["px_per_stroke"]).id), 100)
+            finally:
+                cli._SCENE.clear()
+                sys.path.remove(os.path.abspath(shot))
+
+
 if __name__ == "__main__":
     unittest.main()
