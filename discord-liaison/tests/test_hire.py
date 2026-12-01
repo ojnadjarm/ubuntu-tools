@@ -135,6 +135,16 @@ class TestHire(unittest.TestCase):
         self.assertEqual(Registry(self.reg).get('new-one')['clone'], '~/projects/collab/Ten-new-one')
         self.assertIn('clone `~/projects/collab/Ten-new-one`', open(os.path.join(self.home, 'po-new-one', 'BRIEF.md')).read())
 
+    def test_new_hire_on_a_repo_another_project_clones_gets_its_own_clone(self):
+        with open(self.reg) as f:
+            data = json.load(f)
+        data['projects'][0]['clone'] = '~/projects/collab/Ten'
+        with open(self.reg, 'w') as f:
+            json.dump(data, f)
+        rc, out = self.hire(repo='Org/Ten')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(Registry(self.reg).get('new-one')['clone'], '~/projects/collab/Ten-new-one')
+
     def test_rule_on_a_hired_project_updates_entry_and_block_once(self):
         """T1694: po-discord changes a project rule (on the owner's word) with `discord-hire --rule`."""
         self.hire()

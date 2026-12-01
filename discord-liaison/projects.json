@@ -134,6 +134,21 @@
    },
    "skills": [],
    "po": "po-ai-building"
+  },
+  {
+   "id": "drum-tab-karaoke",
+   "name": "Drum Tab Karaoke",
+   "about": "A small portable local app to practise drums with any song: it splits the stems, writes the drum tab and synced lyrics, and plays them karaoke-style with loop and slow-down. Code lives on its own branch of the CLI Avatars repo.",
+   "repo": "RunarStudio/cli-avatars",
+   "clone": "~/projects/collab/cli-avatars-drum-tab-karaoke",
+   "match": {"tags": ["drum tab karaoke"], "title": ["drum tab karaoke"]},
+   "rules": {
+    "language": "Spanish by default, English when the message answered is in English or someone asks for English, never both languages in one post",
+    "pr_flow": "feature branch, push over SSH, gh pr create, link in the thread; never push main, never merge",
+    "copyright": "no scraping or copying of third-party tabs or lyrics sites (Songsterr only as a local comparison); user songs stay local, nothing copyrighted is published or committed"
+   },
+   "skills": [],
+   "po": "po-drum-tab-karaoke"
   }
  ]
 }

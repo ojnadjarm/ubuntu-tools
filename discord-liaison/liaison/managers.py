@@ -95,6 +95,11 @@ def entry(pid, name, repo, rules, words, about=None):
             'skills': [], 'po': f'po-{pid}'}
 
 
+def own_clone(clone, pid, projects):
+    """The clone path, suffixed -<pid> when another project already works in it."""
+    return clone + f'-{pid}' if any(o.get('clone') == clone for o in projects) else clone
+
+
 def add_seat(path, pid, name, parent):
     """Append the manager's org seat (one line, file style kept): a proper name, the project as its area; False when there."""
     with open(path) as f:
@@ -137,6 +142,8 @@ def hire(pid, name, thread, repo=None, rules=None, words=(), env=None, about=Non
     p = next((x for x in data['projects'] if x['id'] == pid), None)
     if p is None:
         p = entry(pid, name, repo, rules or {}, words, about)
+        if repo:
+            p['clone'] = own_clone(p['clone'], pid, data['projects'])
         for o in data['projects']:
             hit = [w for k in ('tags', 'title') for w in o.get('match', {}).get(k, []) if w.lower() in name.lower()]
             if hit:
@@ -145,10 +152,7 @@ def hire(pid, name, thread, repo=None, rules=None, words=(), env=None, about=Non
         done.append('entry')
     else:
         if repo and not p.get('repo'):
-            clone = f'~/projects/collab/{repo.split("/")[1]}'
-            if any(o.get('clone') == clone for o in data['projects']):
-                clone += f'-{pid}'  # another project works in that clone
-            p.update(repo=repo, clone=clone)
+            p.update(repo=repo, clone=own_clone(f'~/projects/collab/{repo.split("/")[1]}', pid, data['projects']))
             done.append('repo')
         changed = {k: v for k, v in (rules or {}).items() if p.get('rules', {}).get(k) != v}
         if changed:
