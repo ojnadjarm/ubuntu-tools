@@ -6,6 +6,7 @@
 # one line to the owner's chat DM. Each step runs once: a re-run is a no-op (`--repo` later fills a null repo; `--rule`
 # on a hired project changes that rule and re-renders the manager's project block, T1694: only on the owner's word).
 # Then the memory domain <id> (T2117): card, OWNER, domains.map rows (manager folder, seat, clone), each only when missing.
+# Those files are committed in the store as `discord-hire:` (T2120), so the keeper never books them as an owner edit.
 # Exit 0 hired or already hired, 1 a step failed (says which), 2 refused. Then: po-ask <id> --from router … the request.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
@@ -17,15 +18,30 @@ id=$1; M=${MEMORY_HOME:-$HOME/memory}; card="$M/domains/$id/DOMAIN.md"
 po="${LIAISON_PO_HOME:-$HARNESS_HOME}/po-$id"
 IFS=$'\t' read -r name clone < <(jq -r --arg id "$id" '.projects[] | select(.id == $id) | [.name, .clone // ""] | join("\t")' \
   "${LIAISON_REGISTRY:-$D/projects.json}")
-made=()
+made=() files=() rows=
 if [ ! -e "$card" ]; then
   mkdir -p "${card%/*}" && printf '# %s: project memory (%s, a Discord project)\n\nManaged by po-%s; its lessons arrive by `memory note --domain %s`.\n' \
     "$id" "$name" "$id" "$id" >"$card" && echo "po-$id" >"${card%/*}/OWNER" || { echo "failed: memory card $card"; exit 1; }
-  made+=(card)
+  made+=(card) files=("domains/$id/DOMAIN.md" "domains/$id/OWNER")
 fi
 for where in "${po/#$HOME/\~}" "seat:$id" ${clone:+"$clone"}; do
   grep -qE "^${where//./\\.}[[:space:]]" "$M/domains.map" && continue
-  printf '%-37s %s\n' "$where" "$id" >>"$M/domains.map" || { echo "failed: domains.map row $where"; exit 1; }
-  made+=("map $where")
+  row=$(printf '%-37s %s' "$where" "$id")
+  echo "$row" >>"$M/domains.map" || { echo "failed: domains.map row $where"; exit 1; }
+  made+=("map $where") rows+="$row"$'\n'
 done
-[ ${#made[@]} = 0 ] || echo "memory domain $id: ${made[*]}"
+[ ${#made[@]} = 0 ] && exit 0
+echo "memory domain $id: ${made[*]}"
+git -C "$M" rev-parse -q --verify HEAD >/dev/null || exit 0
+# A scratch index holds HEAD plus only the hire's files and rows: his own uncommitted edits stay his.
+idx=$(mktemp); trap 'rm -f "$idx"' EXIT
+g() { GIT_INDEX_FILE=$idx git -C "$M" "$@"; }
+g read-tree HEAD && { [ ${#files[@]} = 0 ] || g add -- "${files[@]}"; } || { echo "failed: memory commit in $M"; exit 1; }
+if [ -n "$rows" ]; then
+  blob=$({ git -C "$M" show HEAD:domains.map; printf '%s' "$rows"; } | git -C "$M" hash-object -w --stdin) &&
+    g update-index --add --cacheinfo "100644,$blob,domains.map" || { echo "failed: memory commit in $M"; exit 1; }
+fi
+g commit -q -m "discord-hire: memory domain $id" || { echo "failed: memory commit in $M"; exit 1; }
+{ [ ${#files[@]} = 0 ] || git -C "$M" add -- "${files[@]}"; } && { [ -z "$rows" ] ||
+  git -C "$M" update-index --add --cacheinfo "100644,$blob,domains.map"; } || { echo "failed: memory index in $M"; exit 1; }
+echo "memory domain $id: committed as discord-hire:"

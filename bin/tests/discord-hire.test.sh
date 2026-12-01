@@ -2,6 +2,7 @@
 # T2117 discord-hire: a hire also makes the project's memory domain (card, OWNER, domains.map rows), once, so its
 # workers' `memory note --domain <id>` is accepted. Fixture-only (FLEET §5.6): bwrap --unshare-net with the real
 # ~/agents and ~/memory read-only, HARNESS_HOME and MEMORY_HOME in a temp dir, fake pc, systemctl and chat.
+# T2120: the hire commits its own memory files as `discord-hire:`, so `memory apply` never books them as an owner edit.
 set -uo pipefail
 SELF=$(readlink -f "$0"); BIN=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -z "${HIRE_SANDBOXED:-}" ]; then
@@ -27,6 +28,9 @@ export HARNESS_HOME="$H" HARNESS_ENV_LOADED=1 HARNESS_CONFIG=/dev/null AGENT_WOR
   LIAISON_REGISTRY="$WORK/projects.json" LIAISON_PO_HOME="$H" LIAISON_HOME="$WORK/liaison" ORG_FILE="$H/org.json" \
   PC="$F/pc" SYSTEMCTL="$F/systemctl" CHAT="$F/chat" MEMORY_HOME="$M" PATH="$BIN:$PATH"
 unset CHAT_SEAT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid \
+  GIT_COMMITTER_NAME=fixture GIT_COMMITTER_EMAIL=fixture@example.invalid
+git -C "$M" init -q -b main && git -C "$M" add -A && git -C "$M" commit -q -m seed
 
 ev "sandbox: the real memory store is read-only" "! touch '$REAL_MEM/.t2117' 2>/dev/null"
 
@@ -51,5 +55,18 @@ ev "no clone row without a repo" "! grep -q 'null' '$M/domains.map'"
 
 hire Bad_Id "Bad" --thread 557; is "refused hire exits 2" "$?" 2
 ev "refused hire makes no domain" "[ ! -e '$M/domains/Bad_Id' ] && ! grep -q Bad_Id '$M/domains.map'"
+
+labels() { git -C "$M" log --format='%s' --name-only "$@" | awk 'NF==0{next} /^[a-z-]+: /{s=$1; next} {print s, $0}'; }
+row="$WORK/owner-proj                    owner-proj"
+echo "$row" >>"$M/domains.map"
+hire fleet-two "Fleet Two" --thread 558; is "hire on a dirty map exits 0" "$?" 0
+(export HOME="$WORK/home"; mkdir -p "$HOME"; S=$(memory stage) && memory apply "$S" >>"$WORK/out" 2>&1)
+ev "hire's card and OWNER committed as discord-hire, not owner" \
+  "labels | grep -qx 'discord-hire: domains/fleet-two/DOMAIN.md' && labels | grep -qx 'discord-hire: domains/fleet-two/OWNER'"
+ev "hire's map rows committed as discord-hire" "git -C '$M' log --format=%s -p --grep '^discord-hire: memory domain fleet-two' -- domains.map | grep -q '^+seat:fleet-two'"
+ev "the hire commit leaves his hand edit out" "! git -C '$M' log -p --grep '^discord-hire: ' -- domains.map | grep -qF 'owner-proj'"
+ev "his hand edit to the map is still an owner edit" "git -C '$M' log -p --grep '^owner: ' -- domains.map | grep -qxF '+$row'"
+ev "no owner commit holds the hire's rows or card" "! git -C '$M' log -p --grep '^owner: ' | grep -qE '^\+.*fleet-two'"
+ev "the store is clean after apply" "[ -z \"\$(git -C '$M' status --porcelain -- domains.map domains/fleet-two)\" ]"
 [ "$bad" = 0 ] || cat "$WORK/out"
 exit $bad
