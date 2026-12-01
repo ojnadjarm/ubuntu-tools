@@ -78,7 +78,7 @@ class VaultRest(unittest.IsolatedAsyncioTestCase):
     async def test_registry_row_is_discord_shaped(self):
         e = self.broker.entry
         self.assertEqual((e.cls, e.scheme, e.hosts), ('free', 'Bot', ('discord.com',)))
-        self.assertEqual(set(e.methods), {'GET', 'POST', 'PUT', 'DELETE'})
+        self.assertEqual(set(e.methods), {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'})
         self.assertEqual(e.paths, ('/api/v10/',))
 
     async def test_calls_carry_the_bot_token_only_upstream(self):
@@ -122,16 +122,17 @@ class VaultRest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(NoLease):
             LeaseSource(self.env, 'x').lease()
 
-    async def test_wrong_path_and_patch_are_refused(self):
+    async def test_wrong_path_and_unserved_method_are_refused(self):
         lid = self.rest.lease.lease()
         base = f'{self.broker.url}/{lid}/{SECRET}'
         import urllib.error
         import urllib.request
-        for method, path in (('GET', '/api/v9/users/@me'), ('PATCH', '/api/v10/channels/400'), ('GET', '/api/v10/../x')):
+        for method, path, code in (('GET', '/api/v9/users/@me', 403), ('TRACE', '/api/v10/channels/400', 501),
+                                   ('PATCH', '/api/v9/channels/400', 403), ('GET', '/api/v10/../x', 403)):
             req = urllib.request.Request(base + path, method=method)
             with self.assertRaises(urllib.error.HTTPError) as c:
                 await asyncio.to_thread(urllib.request.urlopen, req, timeout=5)
-            self.assertIn(c.exception.code, (403, 405), (method, path))
+            self.assertEqual(c.exception.code, code, (method, path))
         self.assertEqual(self.seen, [])
 
     async def test_worker_lease_minted_and_revoked(self):
