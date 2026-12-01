@@ -2,6 +2,7 @@
 # genai against a fake agy on a temp PATH and a temp HOME: ask writes n PNGs + the md + one TSV line, two asks run one
 # after the other, a 429 is exit 3 with the reset time, a missing agy is exit 5 with the owner's two steps; doctor codes.
 # One agy call per image, a denied call with no image is retried once, quota text in a JSON answer or mid-run is exit 3.
+# The prompt lets agy 1.5.18+ draw through its image-generator subagent and still forbids workflows, files, shell.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 WORK=$(mktemp -d)
@@ -9,6 +10,7 @@ trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
 mkdir -p "$WORK/home" "$WORK/fakebin"
+cd "$WORK"  # doctor runs agy in the cwd, where the fake writes a PNG
 cat >"$WORK/fakebin/agy" <<'SH'
 #!/usr/bin/env bash
 # fake agy: --version; -p writes the asked number of PNGs into its cwd, or fails as FAKE_AGY says (429, auth).
@@ -52,6 +54,8 @@ is 'tsv: one line' "$(wc -l <"$TSV")" 1
 is 'tsv: ticket seat n backend exit' "$(cut -f2-6 "$TSV")" "$(printf 'T9001\tw1\t3\tagy\t0')"
 ev 'tsv: seconds is a number' '[[ $(cut -f7 "$TSV") =~ ^[0-9]+(\.[0-9]+)?$ ]]'
 ev 'agy: called headless with -p' 'grep -q -- "-p " "$WORK/args"'
+ev 'prompt: allows the image-generator subagent' 'tail -1 "$WORK/args" | grep -q "image-generator subagent" && ! tail -1 "$WORK/args" | grep -q "workflow or subagent"'
+ev 'prompt: still forbids workflows, other files, shell' 'tail -1 "$WORK/args" | grep -q "no workflow" && tail -1 "$WORK/args" | grep -q "any other file" && tail -1 "$WORK/args" | grep -q "no shell command"'
 
 rm -f "$WORK/order"
 "$BIN/genai" ask --ticket T9001 --need 'two at once A' >/dev/null & A=$!

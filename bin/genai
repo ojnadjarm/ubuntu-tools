@@ -53,9 +53,9 @@ def agy(args, cwd=None, timeout=600):
 
 def run_agy(prompt, refs, outdir):
     """Ask agy for one image saved in outdir; (exit code, output, model, image paths, prompt sent)."""
-    ask = (f"Use your image generation tool directly to make exactly 1 concept image. Save it as a PNG file in "
-           f"{outdir}, named concept-1.png. Do not run a workflow or subagent, do not create or edit any other file "
-           "and run no shell command. ")
+    ask = (f"Use your image-generator subagent to make exactly 1 concept image. Save it as a PNG file in "
+           f"{outdir}, named concept-1.png. Run no workflow and no other subagent, do not create or edit any other "
+           "file and run no shell command. ")
     if refs:
         ask += "Keep the design of these reference images: " + ", ".join(refs) + ". "
     ask += "The image: " + prompt

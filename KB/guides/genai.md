@@ -1,6 +1,6 @@
 # Ask for AI concept art on the owner's Google plan (genai, Antigravity CLI)
 
-Ticket: T2006, T2014 · Last verified: 2026-11-27 by bin/tests/genai.test.sh (fake agy)
+Ticket: T2006, T2014, T2189 · Last verified: 2026-12-01 by bin/tests/genai.test.sh (fake agy) and real asks (agy 1.5.21)
 
 ## When to use
 Any fleet agent that needs a concept image (a look to aim at, a character idea, a mood) asks `genai`. A generated image
@@ -36,6 +36,8 @@ The owner's two steps (agy is not installed yet; `genai` prints them on exit 5):
 - Quota is the plan's: a 429 is exit 3, wait for the reset; never retry in a loop.
 - Image quota is small: a few images per window on the Pro plan (exact number unknown); agy answers it as exit 0 with
   the 429 text in `response`. `genai doctor` prints the last reset from the log, no call spent on it.
+- agy 1.5.18+ draws only through its `image-generator` subagent: the prompt asks for that subagent and still forbids
+  workflows, other subagents, other files and shell (T2189; forbidding all subagents made every ask exit 1).
 - n images = n agy calls, one after the other (agy's own parallel mode needs RunWorkflow, which headless denies, T2014);
   a quota answer mid-run stops and keeps what was made (exit 3, paths printed, md `- Made: k of n`).
 - Never read, copy or print agy's token file; no proxy reuses its login outside agy.
