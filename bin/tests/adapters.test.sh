@@ -116,6 +116,10 @@ grep -qx X_PLAIN "$tmp/stub.env" && ok "claude/run keeps other names" || nok "cl
 stub_run AGENT_ENV_KEEP="X_PASSWORD MY_SECRET_KEY" >/dev/null
 is "claude/run keeps the names in AGENT_ENV_KEEP" "$(grep -E 'PASSWORD|TOKEN|SECRET' "$tmp/stub.env" | tr '\n' ' ')" \
   "MY_SECRET_KEY X_PASSWORD "
+# T2132: a vault lease (FLEET_LEASE_*, agent-exec) is a revocable handle, not a value: it reaches the agent.
+stub_run FLEET_LEASE_DISCORD_BOT_TOKEN=lease1 >/dev/null
+grep -qx FLEET_LEASE_DISCORD_BOT_TOKEN "$tmp/stub.env" && ok "claude/run keeps FLEET_LEASE_ names" || nok "claude/run keeps FLEET_LEASE_ names" "lease scrubbed"
+is "claude/run still drops other TOKEN names beside a lease" "$(grep -E 'PASSWORD|TOKEN|SECRET' "$tmp/stub.env" | grep -vc '^FLEET_LEASE_')" 0
 
 is "the real ~/.claude/settings.json is untouched" "$(real_sha)" "$real_before"
 exit $bad

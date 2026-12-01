@@ -9,9 +9,10 @@ case "${1:-}" in -h|--help) echo 'usage: PROMPT_FILE=<f> [SYSTEM_FILE=<f>] RAW_O
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 # T1599: a headless run is a worker: an inherited owner seat (CHAT_SEAT=orchestrator) is not honoured by `memory`.
 export MEMORY_WORKER=1
-# E3: no PASSWORD/TOKEN/SECRET variable reaches the model unless AGENT_ENV_KEEP (agent.env) names it.
+# E3: no PASSWORD/TOKEN/SECRET variable reaches the model unless AGENT_ENV_KEEP (agent.env) names it; a vault lease
+# (FLEET_LEASE_*, agent-exec) is a revocable handle, not a value, and stays (T2132).
 for v in $(compgen -e); do
-  [[ $v =~ PASSWORD|TOKEN|SECRET && " ${AGENT_ENV_KEEP:-} " != *" $v "* ]] && unset "$v"
+  [[ $v != FLEET_LEASE_* && $v =~ PASSWORD|TOKEN|SECRET && " ${AGENT_ENV_KEEP:-} " != *" $v "* ]] && unset "$v"
 done
 # AGENT_MCP=1 (agent.env): this agent loads the configured MCP servers and claude.ai connectors.
 mcp=(--strict-mcp-config)
