@@ -30,7 +30,9 @@ GAME
 	chmod +x "$out"; exit 0
 fi
 if [ -n "$movie" ]; then
-	echo stub-avi >"$movie"; echo "SMOKE done frames=30 coins=3"; exit 0
+	echo stub-avi >"$movie"; echo "SMOKE done frames=30 coins=3"
+	[ -n "${STUB_EXIT_HANG:-}" ] && exec sleep 60
+	exit 0
 fi
 if [ "$script" = res://inspect.gd ]; then
 	for g in "$path"/*.glb; do echo "ASSET import OK $(basename "$g") tris=${STUB_TRIS:-1000} texture=512x512"; done

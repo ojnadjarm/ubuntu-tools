@@ -37,6 +37,12 @@ ok "export: Linux + Windows builds with bytes" 'jq -e "[.stages.export.builds.Li
 ok "capture: mp4 10 s, game line, shader gdshader_errors 0" 'jq -e ".stages.capture.duration_s == 10 and (.stages.capture.game | startswith(\"SMOKE done\")) and .stages.shader.gdshader_errors == 0 and .stages.shader.glsl_files == 1" "$S" >/dev/null'
 ok "wine: stub version, game line" 'jq -e ".stages.wine.wine == \"wine-stub\" and .stages.wine.game == \"SMOKE done frames=90\"" "$S" >/dev/null'
 ok "selftest: stubs were the ones called" 'for b in godot weston wine ffmpeg glslang; do grep -q "^$b " "$STUB_CALLS" || exit 1; done'
+ok "T2123: capture runs Godot on X11 through weston's Xwayland (the Wayland driver can hang at exit)" \
+	'grep -q "^weston .*--xwayland" "$STUB_CALLS" && grep -q "^godot .*--display-driver x11 .*--write-movie" "$STUB_CALLS"'
+
+CREATIVE_CI_LOG=$T/hang.jsonl STUB_EXIT_HANG=1 ci --perf-max-load 0 --no-wine --out "$T/ci-hang"
+ok "T2123: a capture that does not exit within 10 s of SMOKE done fails, rc 1" \
+	'[ "$(rc)" = 1 ] && jq -e ".stages.capture.status == \"fail\" and .stages.capture.hung_at_exit == true and .stages.capture.seconds <= 14" "$T/ci-hang/summary.json" >/dev/null'
 
 STUB_P99=40.00 ci --perf-max-load 999 --out "$T/ci1"
 ok "T539: p99 x4 vs baseline -> stages.perf fail, rc 1" '[ "$(rc)" = 1 ] && jq -e ".stages.perf.status == \"fail\" and .stages.perf.rc == 1 and (.stages.perf.line | test(\"p99_ms=40.00 > ceil=\"))" "$S" >/dev/null'

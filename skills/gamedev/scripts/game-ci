@@ -36,12 +36,11 @@ export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 wp=""
 trap '[ -n "$wp" ] && kill "$wp" 2>/dev/null' EXIT
 
-weston_up() {  # headless weston on the real GPU; sets WAYLAND_DISPLAY
-	local sock=wl-gameci-$$
-	weston --backend=headless --renderer=gl --width=1280 --height=720 --socket=$sock --idle-time=0 > "$out/logs/weston.log" 2>&1 &
+weston_up() {  # headless weston with Xwayland on the real GPU; sets DISPLAY
+	weston --backend=headless --renderer=gl --width=1280 --height=720 --socket=wl-gameci-$$ --idle-time=0 --xwayland > "$out/logs/weston.log" 2>&1 &
 	wp=$!
-	for _ in $(seq 400); do [ -S "$XDG_RUNTIME_DIR/$sock" ] && break; sleep 0.05; done
-	export WAYLAND_DISPLAY=$sock
+	for _ in $(seq 400); do grep -q "listening on display" "$out/logs/weston.log" && break; sleep 0.05; done
+	export DISPLAY; DISPLAY=$(grep -o "listening on display :[0-9]*" "$out/logs/weston.log" | grep -o ":[0-9]*")
 }
 
 stage_import() {
@@ -96,15 +95,15 @@ stage_export() {
 	[ $rc -eq 0 ] && st=pass || st=fail
 	x=$(jq -n --argjson b "$sizes" '{builds: $b}')
 }
-stage_capture() {  # Movie Maker at fixed 30 fps under headless weston -> AVI -> H.264 mp4
+stage_capture() {  # Movie Maker at fixed 30 fps, X11 on headless weston's Xwayland -> AVI -> H.264 mp4
 	ci_gate 86400 --max-per-cpu 1 --max-load1 "$maxload"
 	weston_up
-	SMOKE_SECONDS=$cap timeout $((cap * 20 + 120)) godot --path "$proj" --display-driver wayland --audio-driver Dummy \
+	SMOKE_SECONDS=$cap timeout $((cap * 20 + 120)) godot --path "$proj" --display-driver x11 --audio-driver Dummy \
 		--resolution 1280x720 --fixed-fps 30 --write-movie "$out/capture.avi" > "$out/logs/capture.log" 2>&1 &
 	local gp=$! rc hung=false serr mp4=$out/capture.mp4 dur=0
 	wait-for --label game-ci-capture --every 2 --file "$out/logs/capture.log" --match '^SMOKE done' --job $gp > /dev/null
-	# Godot sometimes hangs at exit under weston (guide pitfall): 20 s grace after the last frame, then kill
-	timeout 20 tail --pid=$gp -f /dev/null || { hung=true; pkill -P $gp; kill $gp 2>/dev/null; }
+	# Godot 4.7's Wayland driver can hang at exit (T2123), so X11 above; an exit later than 10 s after the last frame fails
+	timeout 10 tail --pid=$gp -f /dev/null || { hung=true; pkill -P $gp; kill $gp 2>/dev/null; }
 	wait $gp; rc=$?
 	kill "$wp" 2>/dev/null; wp=""
 	serr=$(grep -c "SHADER ERROR" "$out/logs/capture.log")
@@ -116,7 +115,7 @@ stage_capture() {  # Movie Maker at fixed 30 fps under headless weston -> AVI ->
 	local tmp; tmp=$(mktemp)
 	jq --argjson e "$serr" '.stages.shader.gdshader_errors = $e | if $e > 0 then .stages.shader.status = "fail" else . end' "$summary" > "$tmp" && mv "$tmp" "$summary"
 	local done; done=$(grep '^SMOKE done' "$out/logs/capture.log")
-	[ -n "$done" ] && [ -s "$mp4" ] && st=pass || st=fail
+	[ -n "$done" ] && [ -s "$mp4" ] && [ "$hung" = false ] && st=pass || st=fail
 	x=$(jq -n --argjson rc $rc --argjson h $hung --arg f "$mp4" --argjson d "${dur:-0}" --arg done "$done" \
 		--argjson b "$(stat -c %s "$mp4" 2>/dev/null || echo 0)" '{rc: $rc, hung_at_exit: $h, file: $f, duration_s: $d, bytes: $b, game: $done}')
 }

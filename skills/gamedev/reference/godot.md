@@ -18,6 +18,7 @@ $S/godot-smoke.sh --display xvfb                     # software llvmpipe, only t
 - Headless only (no rendering): `godot --headless --path P --script res://test.gd` or `--quit-after N`.
 - Import first on a fresh project: `godot --headless --path P --import`.
 - Validation: run under weston with `godot --path P --display-driver wayland --gpu-validation`.
+- Exit hang (T2123): Godot 4.7.2's Wayland driver (`--display-driver wayland`) hangs at exit in about half the runs under headless weston: `WaylandThread::destroy()` sets `thread_done` and does a roundtrip; when the main thread reads that reply itself, the "Wayland Events" thread then waits in `poll(-1)` for an event a silent compositor never sends, and `wait_to_finish()` joins it forever (unfixed on Godot master 2026-12-01). Anything that must exit (CI, captures, GPU tests): `weston ... --xwayland`, `DISPLAY` from weston's "listening on display :N" line, `--display-driver x11` (0 hangs in 10 capture runs, same Iris Xe Vulkan).
 - C#: `dotnet build` in the project (restores Godot.NET.Sdk 4.7.2), then `godot-mono --headless --path P`.
 - RenderDoc inspection: `renderdoccmd thumb -o x.png file.rdc`; open the GUI only for the owner (`qrenderdoc`, X11).
 
@@ -46,7 +47,7 @@ $S/cc0-fetch.sh polyhaven|ambientcg|kenney ID OUT [--res 2k] # files + OUT/LICEN
 cp -r ~/.claude/skills/gamedev/templates/godot-slice P && P/assets.sh   # CC0 floor/crate/HDRI/sounds -> P/assets (+ LICENSES.csv)
 game-ci [--out DIR] [--perf-runs 3] [--capture-seconds 10] [--no-wine] [--keep] P   # = scripts/game-ci, on PATH
 ```
-- Stages: import (rc + ERROR lines) -> GUT -> GLSL check (+ `.gdshader` errors counted from the capture run) -> perf gate -> Linux + Windows export -> Movie Maker capture (`--write-movie` at `--fixed-fps 30`, headless weston, ffmpeg H.264) -> Windows exe `--headless` under Wine 10. `OUT/summary.json`, `OUT/logs/`; exit 1 if any stage fails; perf SKIP is not a failure. `build/` is deleted unless `--keep`.
+- Stages: import (rc + ERROR lines) -> GUT -> GLSL check (+ `.gdshader` errors counted from the capture run) -> perf gate -> Linux + Windows export -> Movie Maker capture (`--write-movie` at `--fixed-fps 30`, X11 on headless weston's Xwayland, fails when Godot has not exited 10 s after `SMOKE done`; ffmpeg H.264) -> Windows exe `--headless` under Wine 10. `OUT/summary.json`, `OUT/logs/`; exit 1 if any stage fails; perf SKIP is not a failure. `build/` is deleted unless `--keep`.
 - Project contract: Linux + Windows presets (with `include_filter=""`, or import logs an ERROR), and the main scene quits after `SMOKE_SECONDS` printing `SMOKE done` (copy `templates/godot-slice/scripts/main.gd`). Autoplay (`Bot`) runs when `SMOKE_SECONDS` is set, so captures show gameplay.
 - Export and capture wait (`wait-for`) for load1 < `--max-load` (16). Perf never waits on that: it skips at once (< 5 s) when load1 >= `--perf-max-load` (8), unless `--perf-wait N` waits up to N s for it to drop.
 
