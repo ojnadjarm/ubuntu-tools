@@ -20,7 +20,7 @@ from discordbot.store import save_json
 
 from .cli import App
 from .runlock import run_lock
-from .watch import lost
+from .watch import AUDIO_EXT, lost
 
 UPLOAD_MAX = 10 * 1024 * 1024
 FRESH = 5
@@ -62,13 +62,21 @@ async def handoff(app, env):
 
 
 async def deliver(app, env, to, m, pid):
-    """File one message with po-ask, its downloaded images attached; the liaison keeps no copy. True when filed."""
+    """File one message with po-ask, its downloaded images and audio attached; when po-ask refuses the audio, filed again
+    without it and a note. The liaison keeps no copy. True when filed."""
     await app.fetch_images([m])
     imgs = app.images(m['id'])
     notes = ''.join(f'\n[image {i + 1}: {app.note(p)}]' for i, p in enumerate(imgs) if app.note(p)) + lost(m)
+    audio = [p for p in imgs if os.path.splitext(p)[1].lower() in AUDIO_EXT]
     try:
-        return subprocess.call(ask(env, to, m, pid, imgs, notes), stdin=subprocess.DEVNULL,
-                               stdout=subprocess.DEVNULL) == 0
+        if subprocess.call(ask(env, to, m, pid, imgs, notes), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) == 0:
+            return True
+        if not audio:
+            return False
+        names = [m['attachments'][int(os.path.splitext(p)[0].rsplit('-', 1)[1])]['filename'] for p in audio]
+        notes += ''.join(f'\n[audio {n} not passed: po-ask takes images only]' for n in names)
+        return subprocess.call(ask(env, to, m, pid, [p for p in imgs if p not in audio], notes),
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) == 0
     finally:
         for f in glob.glob(os.path.join(glob.escape(app.work), f'{m["id"]}-*')):
             os.unlink(f)

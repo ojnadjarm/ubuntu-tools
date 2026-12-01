@@ -32,7 +32,7 @@ from .runlock import run_lock
 from .state import State
 from .threads import batch, key, merge, newer
 from .wake import debounce
-from .watch import CDN, VIDEO_EXT, Watcher, cap, lost
+from .watch import AUDIO_EXT, CDN, VIDEO_EXT, Watcher, cap, lost
 
 GENERAL = '#general'
 ME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -98,6 +98,29 @@ def still(path):
     if not note and os.path.exists(png):
         os.unlink(png)
     return note
+
+
+def audio_magic(data):
+    """True for MP3 (ID3 or an MPEG frame sync), WAV, FLAC, Ogg or M4A bytes."""
+    return (data.startswith((b'ID3', b'fLaC', b'OggS')) or len(data) > 1 and data[0] == 0xff and data[1] & 0xe0 == 0xe0
+            or data[:4] == b'RIFF' and data[8:12] == b'WAVE' or data[4:8] == b'ftyp')
+
+
+def audio_note(path):
+    """The note for an audio file, "audio, 3:12, mp3"; the file is dropped and '' returned when ffprobe cannot read it."""
+    try:
+        r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries',
+                            'stream=codec_name:format=duration', '-of', 'json', path],
+                           capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL, check=False)
+        d = json.loads(r.stdout or '{}')
+        codec = (d.get('streams') or [{}])[0].get('codec_name')
+        secs = round(float(d.get('format', {}).get('duration') or 0))
+    except (subprocess.TimeoutExpired, ValueError):
+        codec = None
+    if not codec:
+        os.unlink(path)
+        return ''
+    return f'audio, {secs // 60}:{secs % 60:02d}, {codec}'
 
 
 class App:
@@ -245,8 +268,8 @@ class App:
             shutil.rmtree(self.work, ignore_errors=True)
 
     async def fetch_images(self, msgs=None):
-        """Download the messages' (default: the inbox's) images and videos into state/work: CDN only, no token, images <= 8 MB,
-        videos <= 25 MB, magic checked; a failed one (60 s total) is skipped."""
+        """Download the messages' (default: the inbox's) images, videos and audio into state/work: CDN only, no token,
+        images <= 8 MB, videos and audio <= 25 MB, magic checked; a failed one (60 s total) is skipped."""
         os.makedirs(self.work, exist_ok=True)
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
             for m in self.state.inbox if msgs is None else msgs:
@@ -266,11 +289,13 @@ class App:
                                         break
                         webp = data[:4] == b'RIFF' and data[8:12] == b'WEBP'
                         video = ext in VIDEO_EXT and (data[4:8] == b'ftyp' or data.startswith(b'\x1a\x45\xdf\xa3'))
-                        if 0 < len(data) <= limit and (data.startswith(SEEN_MAGIC) or webp or video):
+                        audio = ext in AUDIO_EXT and audio_magic(data)
+                        seen = audio if ext in AUDIO_EXT else data.startswith(SEEN_MAGIC) or webp or video
+                        if 0 < len(data) <= limit and seen:
                             with open(dest, 'wb') as f:
                                 f.write(data)
-                            if ext in ('.gif', '.webp') + VIDEO_EXT:
-                                note = still(dest)
+                            if ext in ('.gif', '.webp') + VIDEO_EXT + AUDIO_EXT:
+                                note = audio_note(dest) if audio else still(dest)
                                 if note:
                                     with open(os.path.splitext(dest)[0] + '.note', 'w') as f:
                                         f.write(note)
