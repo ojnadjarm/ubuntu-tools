@@ -1,5 +1,5 @@
 {
- "name": "oil-tight", "version": 2, "medium": "oil",
+ "medium": "oil",
  "px_per_stroke": 7.0, "max_px": 160.0, "size": 1.0, "aspect": 2.0, "colour_levels": 0, "edge_spill_px": 2,
  "block": 1.8, "hug": 1.2, "face": [0.5, 0.8], "overhang_px": 1, "hard": 1.6,
  "form": {"light": [-0.3, -0.4, 0.87], "gain": 0.9},
@@ -13,5 +13,5 @@
  "canvas": {"seed": 3, "period": 4.6, "ground": [0.13, 0.14, 0.17], "light": [-0.55, -0.62, 0.56], "relief": 0.5,
             "gloss": 0.06, "shine": 28.0, "exposure": 1.0, "vignette": 0.30},
  "boil": {"amount": 0.5, "period": 3.0},
- "encode": {"preset": "av1-10", "crf": 16, "grain": 0}
+ "encode": {"crf": 16}
 }

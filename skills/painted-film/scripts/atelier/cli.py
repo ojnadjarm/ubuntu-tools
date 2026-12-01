@@ -15,7 +15,7 @@ import time
 import cv2
 import numpy as np
 
-from .metrics import DEFAULT_GATES, gate, lookdist, measure
+from .metrics import lookdist, measure
 
 FRAME = re.compile(r"f_(\d{4})\.png$")
 FRAME_EXR = re.compile(r"^f_(\d{4})\.lit\.exr$")
@@ -24,6 +24,7 @@ LOOKS = os.path.join(ENGINE, "..", "..", "looks")
 NOT_REF = ("cli.py", "paint.py", "medium", "metrics")  # engine parts the reference pass does not run
 NOT_PAINT = ("cli.py", "qa.py", "metrics")  # engine parts a painted frame does not depend on
 MB_PER_WORKER = 3000  # a paint worker holds 2 to 4.5 GB (T2019 lead's note): 4 workers need 12 GB available
+PRESET = "av1-10"  # the one encode that plays on his devices (T2051: HEVC does not, h264 needs grain)
 FLICK_KEYS = ("mean", "worst_1s", "floor", "excess", "excess_1s", "broad", "pop", "pop_still", "tile")
 
 
@@ -55,7 +56,7 @@ def short(r):
 
 
 def check(a):
-    gates, report, failed = DEFAULT_GATES, {"path": os.path.abspath(a.path)}, []
+    report = {"path": os.path.abspath(a.path)}
     target = cv2.imread(a.target) if a.target else None
     if a.target and target is None:
         sys.exit("film check: cannot read target %s" % a.target)
@@ -74,12 +75,10 @@ def check(a):
                 sources.append(tmp)
             res = measure(sources, first, last, fd, workers=a.jobs)
         report["flick"] = res[0]
-        failed += gate(res[0], gates)
         print("frames  %s | motion %.2f px, %d still frames" % (short(res[0]), res[0]["motion"], res[0]["still_frames"]))
         if a.mp4:
             res[1]["encode_added"] = res[1]["mean"] - res[0]["mean"]
             report["mp4"] = dict(res[1], file=os.path.abspath(a.mp4))
-            failed += ["mp4." + k for k in gate(res[1], gates)]
             print("mp4     %s | encode_added %.4f" % (short(res[1]), res[1]["encode_added"]))
         mid = (first + last) // 2
         stills = {"f_%04d.png" % mid: cv2.imread(os.path.join(a.path, "f_%04d.png" % mid))} if target is not None else {}
@@ -88,18 +87,15 @@ def check(a):
         for name, img in stills.items():
             r = lookdist(img, target)
             report["look"][name] = r
-            failed += ["%s.%s" % (name, k) for k in gate(r, gates)]
             print("%s  A1 top3_value %.1f | A2 palette_dist %.2f warm %.1f cool %.1f chroma %.1f | A5 fine %.2f mid %.2f broad %.2f"
                   " | A7 edge_px %.1f empty_tiles %.1f" % (name, r["top3_value"], r["palette_dist"], r["warm"], r["cool"],
                                                            r["chroma_mean"], r["band_fine"], r["band_mid"], r["band_broad"],
                                                            r["edge_px"], r["empty_tiles"]))
-    report.update(gates=gates, failed=failed)
     out = os.path.join(a.path if os.path.isdir(a.path) else os.path.dirname(os.path.abspath(a.path)), "check.json")
     with open(out, "w") as fh:
         json.dump(report, fh, indent=1)
-    print("failed: %s" % (", ".join(failed) or "none"))
     print("wrote %s" % out)
-    return 1 if failed else 0
+    return 0
 
 
 def frames_of(spec):
@@ -314,20 +310,17 @@ def paint(a):
 
 
 def encode(a):
-    """The encode stage: the paint stage first (cached), then the frames in one file with mv-encode's encoder
-    settings. The look's "encode" block is the default: preset, crf, grain (temporal luma noise before the encode)."""
+    """The encode stage: the paint stage first (cached), then the frames in one 10-bit AV1 file with mv-encode's av1-10
+    settings; the CRF from --crf, else the look's "encode" block, else the preset's."""
     rc = paint(a)
     if rc:
         return rc
     with open(look_path(a.look)) as fh:
-        e = dict(json.load(fh).get("encode", {"preset": "av1-10"}))
-    e.update({k: v for k, v in (("preset", a.preset), ("crf", a.crf), ("grain", a.grain)) if v is not None})
-    args = subprocess.run(["mv-encode", "--codec-args", e["preset"]], capture_output=True, text=True,
-                          check=True).stdout.splitlines()
-    if e.get("crf") is not None:
-        args[args.index("-crf") + 1] = str(e["crf"])
-    vf = ["scale=out_color_matrix=bt709:out_range=tv", "format=" + ("yuv420p10le" if e["preset"].endswith("-10") else "yuv420p")]
-    vf += ["noise=c0s=%g:c0f=t" % e["grain"]] if e.get("grain") else []
+        crf = a.crf if a.crf is not None else json.load(fh).get("encode", {}).get("crf")
+    args = subprocess.run(["mv-encode", "--codec-args", PRESET], capture_output=True, text=True, check=True).stdout.splitlines()
+    if crf is not None:
+        args[args.index("-crf") + 1] = str(crf)
+    vf = ["scale=out_color_matrix=bt709:out_range=tv", "format=yuv420p10le"]
     fs, out = frames_of(a.frames), dirs(a)[1]
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(shot_cfg(a.shot).get("fps", 24)),
            "-start_number", str(fs[0]), "-i", os.path.join(out, "f_%04d.png"), "-frames:v", str(len(fs)),
@@ -335,15 +328,15 @@ def encode(a):
     t0 = time.time()
     rc = subprocess.run(cmd).returncode
     if not rc:
-        print("ENCODE %s: %s crf %s grain %s, %d frames, %d bytes, %.1f s" % (a.mp4, e["preset"], e.get("crf"), e.get("grain", 0),
-                                                                          len(fs), os.path.getsize(a.mp4), time.time() - t0))
+        print("ENCODE %s: %s crf %s, %d frames, %d bytes, %.1f s" % (a.mp4, PRESET, crf, len(fs), os.path.getsize(a.mp4),
+                                                                 time.time() - t0))
     return rc
 
 
 def parser():
     p = argparse.ArgumentParser(prog="film", description="painted-film engine")
     sub = p.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("check", help="measure a clip (flicker, encode) or stills (look) and gate them; writes check.json")
+    c = sub.add_parser("check", help="measure a clip (flicker, encode) or stills (look); writes check.json")
     c.add_argument("path", metavar="DIR_OR_SHOT", help="folder of f_NNNN.png frames (with --still: stills or one picture)")
     c.add_argument("--target", help="target picture for the look distance")
     c.add_argument("--mp4", help="the encoded file of these frames: its flicker and what the encode adds")
@@ -363,16 +356,14 @@ def parser():
         return s
 
     r = stage("ref", "render the reference passes of a shot's frames in Blender (EEVEE); cached")
-    r.add_argument("--out", help="folder for f_NNNN.{lit,albedo,depth,normal,ident}.exr + .json (default: <work>[/draft]/ref)")
+    r.add_argument("--out", help="folder for f_NNNN.{lit,depth,normal,ident}.exr + .json (default: <work>[/draft]/ref)")
     r.add_argument("--scale", type=float, help="size against the shot's (default: shot.json ref.scale, else 1)")
     r.add_argument("--samples", type=int, help="EEVEE samples (default: shot.json ref.samples, else 24)")
     r.add_argument("--seed-pair", action="store_true", help="also render with the sampling pattern moved against the picture; print the difference")
     stage("paint", "reference (cached), then paint the frames to <work>/<look name>/f_NNNN.png; cached")
     e = stage("encode", "reference and paint (cached), then encode the frames to one file")
     e.add_argument("mp4", metavar="OUT.mp4")
-    e.add_argument("--preset", help="mv-encode preset (default: the look's encode.preset), e.g. av1-10, hevc-10, h264-master")
-    e.add_argument("--crf", type=int, help="CRF (default: the look's encode.crf, else the preset's)")
-    e.add_argument("--grain", type=float, help="temporal luma noise added before the encode (ffmpeg noise strength)")
+    e.add_argument("--crf", type=int, help="CRF (default: the look's encode.crf, else av1-10's)")
     q = sub.add_parser("qa", help="judge a change in seconds: golden pair, close-up, wedge, 1 s strip, plain stills, "
                                   "first-middle-last, the code-made turntable")
     q.add_argument("check", choices=("pair", "crop", "wedge", "strip", "clay", "fml", "turntable"), help="the check")

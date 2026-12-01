@@ -1,4 +1,4 @@
-"""Read a reference frame in the venv: the five EXR passes and the JSON that ref.py writes (OpenCV here has no EXR)."""
+"""Read a reference frame in the venv: the four EXR passes and the JSON that ref.py writes (OpenCV here has no EXR)."""
 import json
 import struct
 import zlib
@@ -9,7 +9,7 @@ import numpy as np
 
 from .scene import Camera, ident_code, ident_decode
 
-PASSES = ("lit", "albedo", "depth", "normal", "ident")
+PASSES = ("lit", "depth", "normal", "ident")
 _LINES = {0: 1, 2: 1, 3: 16}  # compression NONE, ZIPS, ZIP: scanlines per chunk
 _TYPE = {0: np.uint32, 1: np.float16, 2: np.float32}
 
@@ -17,7 +17,6 @@ _TYPE = {0: np.uint32, 1: np.float16, 2: np.float32}
 @dataclass
 class Ref:
     lit: np.ndarray  # (H, W, 3) linear f32, with the haze
-    albedo: np.ndarray  # (H, W, 3) linear f32: flat colour times tone
     depth: np.ndarray  # (H, W) view depth in metres, inf where nothing is
     normal: np.ndarray  # (H, W, 3) world space, 0 where nothing is
     ident: np.ndarray  # (H, W) i32, 0 where nothing is
@@ -128,7 +127,7 @@ def ident_cover(code, ident, reach=2):
 
 
 def load(prefix):
-    """The reference frame written as prefix.{lit,albedo,depth,normal,ident}.exr and prefix.json."""
+    """The reference frame written as prefix.{lit,depth,normal,ident}.exr and prefix.json."""
     with open(prefix + ".json") as fh:
         meta = json.load(fh)
     c = {p: read_exr("%s.%s.exr" % (prefix, p)) for p in PASSES}
@@ -139,7 +138,7 @@ def load(prefix):
     normal = _rgb(c["normal"], "XYZ")
     normal[ident == 0] = 0
     air = _rgb(read_exr(prefix + ".air.exr"), "RGB") if "air" in meta.get("passes", ()) else None
-    return Ref(_rgb(c["lit"], "RGB"), _rgb(c["albedo"], "RGB"), depth, normal, ident,
+    return Ref(_rgb(c["lit"], "RGB"), depth, normal, ident,
                Camera.from_json(meta["camera"]), float(meta["scale"]), meta, *ident_cover(code, ident), air)
 
 

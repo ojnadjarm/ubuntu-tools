@@ -15,7 +15,7 @@ from atelier import cli, refio  # noqa: E402
 from atelier.scene import ident_code  # noqa: E402
 import scenes  # noqa: E402
 
-PASSES = ("lit", "albedo", "depth", "normal", "ident")
+PASSES = ("lit", "depth", "normal", "ident")
 
 
 def shot(root, name, cls, samples=24):
@@ -49,7 +49,6 @@ class Ref(unittest.TestCase):
             self.assertTrue(os.path.getsize(os.path.join(self.dots_out, "f_0000.%s.exr" % p)) > 0, p)
         r, (W, H) = self.dots, scenes.Dots.size
         self.assertEqual(r.lit.shape, (H, W, 3))
-        self.assertEqual(r.albedo.shape, (H, W, 3))
         self.assertEqual(r.normal.shape, (H, W, 3))
         self.assertEqual(r.depth.shape, (H, W))
         self.assertEqual(r.ident.shape, (H, W))
@@ -58,7 +57,6 @@ class Ref(unittest.TestCase):
         wall = r.ident == 5
         self.assertGreater(wall.sum(), 1000)
         np.testing.assert_allclose(r.depth[wall], scenes.Dots.WALL, atol=1e-3)  # metres along the view axis
-        np.testing.assert_allclose(r.albedo[wall].mean(0), [0.3, 0.3, 0.3], atol=0.01)
 
     def test_project_matches_blender(self):
         xy, _ = self.dots.camera.project(scenes.Dots.POINTS)
@@ -74,7 +72,7 @@ class Ref(unittest.TestCase):
         self.assertTrue(np.isinf(r.depth[bg]).all())
         self.assertTrue(np.isfinite(r.depth[~bg]).all())
         self.assertTrue((r.normal[bg] == 0).all())
-        for a in (r.lit, r.albedo, r.normal):
+        for a in (r.lit, r.normal):
             self.assertTrue(np.isfinite(a).all())
         np.testing.assert_allclose(r.lit[bg].mean(0), scenes.Dots.world["color"], atol=0.01)  # the world colour
 
@@ -88,16 +86,16 @@ class Ref(unittest.TestCase):
 @unittest.skipUnless(shutil.which(os.environ.get("FILM_BLENDER", "blender")), "no blender")
 class Layers(unittest.TestCase):
     def test_layers_and_spot(self):
-        """A material's layer breaks its one colour into both (the albedo runs from the layer's black to the stone's
+        """A material's layer breaks its one colour into both (the lit cone runs from the layer's black to the stone's
         white); a spot lights its cone and not the wall beside it."""
         with tempfile.TemporaryDirectory() as t:
             out = os.path.join(t, "out")
             self.assertEqual(cli.main(["ref", shot(t, "s", "Stained"), "--out", out, "--frames", "0"]), 0)
             r = refio.load(os.path.join(out, "f_0000"))
-        a = r.albedo[..., 0]
+        H, W = r.ident.shape
+        a = r.lit[H // 2 - H // 8:H // 2 + H // 8, W // 2 - H // 8:W // 2 + H // 8, 0]
         self.assertLess(np.percentile(a, 2), 0.05)
         self.assertGreater(np.percentile(a, 98), 0.75)
-        H, W = a.shape
         self.assertGreater(r.lit[H // 2 - 20:H // 2 + 20, W // 2 - 20:W // 2 + 20].max(), 0.2)
         self.assertLess(r.lit[:, :W // 6].max(), 1e-3)
 

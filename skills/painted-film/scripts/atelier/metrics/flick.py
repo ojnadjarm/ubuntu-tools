@@ -1,6 +1,6 @@
 """Flicker in motion: what is left of each frame after warping its neighbours onto it (flick v2 of T2019)."""
 import os
-from multiprocessing import Pool
+import multiprocessing
 
 import cv2
 import numpy as np
@@ -109,7 +109,7 @@ def measure(sources, first, last, flow_dir=None, sigma=2.0, fps=24, samples=6, w
     flow_dir = flow_dir or sources[0]
     frames = list(range(first + 1, last))
     picks = sorted({frames[int(i)] for i in np.linspace(0, len(frames) - 1, min(samples, len(frames)))})
-    with Pool(min(workers, os.cpu_count() or 1), initializer=_init) as pool:
+    with multiprocessing.get_context("spawn").Pool(min(workers, os.cpu_count() or 1), initializer=_init) as pool:  # a fork of a threaded parent can deadlock
         per = pool.map(_one, [(f, sources, flow_dir, sigma) for f in frames], chunksize=2)
         floors = np.array(pool.map(_floor, [(f, sources, flow_dir, sigma) for f in picks]))
     motion = np.array([m for m, _ in per])

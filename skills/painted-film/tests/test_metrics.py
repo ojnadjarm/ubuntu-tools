@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 sys.path.insert(0, os.path.join(HERE, "fixtures"))
 
 import clips  # noqa: E402
-from atelier.metrics import DEFAULT_GATES, flick, gate, lookdist, purity, subframe  # noqa: E402
+from atelier.metrics import flick, lookdist, purity, subframe  # noqa: E402
 
 
 class Flick(unittest.TestCase):
@@ -36,16 +36,16 @@ class Flick(unittest.TestCase):
 
     def test_flick_catches_screen_grain(self):
         r = flick(self.screen, 0, self.last, flow_dir=self.clean)
-        self.assertIn("excess", gate(r, DEFAULT_GATES), r)
+        self.assertGreater(r["excess"], 0.015, r)
 
     def test_flick_catches_fresh_grain(self):
         r = flick(self.fresh, 0, self.last, flow_dir=self.clean)
-        self.assertIn("excess", gate(r, DEFAULT_GATES), r)
+        self.assertGreater(r["excess"], 0.015, r)
 
     def test_tile_catches_wobble(self):
         r = flick(self.wobble, 0, self.last)
-        self.assertIn("tile", gate(r, DEFAULT_GATES), r)
-        self.assertNotIn("tile", gate(flick(self.clean, 0, self.last), DEFAULT_GATES))
+        self.assertGreater(r["tile"], 0.10, r)
+        self.assertLessEqual(flick(self.clean, 0, self.last)["tile"], 0.10)
 
 
 class Look(unittest.TestCase):
@@ -55,16 +55,9 @@ class Look(unittest.TestCase):
 
     def test_lookdist_t2015_fails(self):
         r = lookdist(clips.look_bad(), clips.look_target())
-        failed = gate(r, DEFAULT_GATES)
-        for name in ("palette_dist", "warm", "cool"):
-            self.assertIn(name, failed, r)
-
-
-class Gates(unittest.TestCase):
-    def test_gate_names_failures(self):
-        gates = {"excess": ["<=", 0.015], "cool": [">=", 20], "purity": ["==", True], "pop": ["<=", 0.01]}
-        self.assertEqual(gate({"excess": 0.02, "cool": 25, "purity": False}, gates), ["excess", "purity"])
-        self.assertEqual(gate({"excess": 0.01, "cool": 19.0, "purity": True}, gates), ["cool"])
+        self.assertGreater(r["palette_dist"], 2.5, r)
+        self.assertGreater(r["warm"], 12.0, r)
+        self.assertLess(r["cool"], 20.0, r)
 
 
 class Render(unittest.TestCase):

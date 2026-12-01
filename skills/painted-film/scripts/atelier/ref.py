@@ -1,4 +1,4 @@
-"""The reference pass, inside Blender: a Scene at time t -> plain EEVEE render as five EXR passes and a JSON.
+"""The reference pass, inside Blender: a Scene at time t -> plain EEVEE render as four EXR passes and a JSON.
 
 Run by `film ref`: blender -b --factory-startup --python-expr "...; from atelier import ref; ref.main()" -- SHOT OUT ...
 Materials are flat colour times the `tone` attribute (no texture, no bump); ids go out as a colour AOV (ident_code).
@@ -18,7 +18,7 @@ import numpy as np
 
 from .scene import ident_code
 
-PASSES = (("lit", "Image", "RGBA", "16"), ("albedo", "albedo", "RGBA", "16"), ("depth", "Depth", "FLOAT", "32"),
+PASSES = (("lit", "Image", "RGBA", "16"), ("depth", "Depth", "FLOAT", "32"),
           ("normal", "Normal", "VECTOR", "16"), ("ident", "ident", "RGBA", "32"))
 
 
@@ -61,7 +61,7 @@ class _Stage:
         e.use_raytracing = False
         vl = sc.view_layers[0]
         vl.use_pass_z = vl.use_pass_normal = True
-        for name, kind in (("albedo", "COLOR"), ("ident", "COLOR"), ("identc", "VALUE")):
+        for name, kind in (("ident", "COLOR"), ("identc", "VALUE")):
             a = vl.aovs.add()
             a.name, a.type = name, kind
         self.world(scene.world)
@@ -120,7 +120,7 @@ class _Stage:
             t.links.new(ad.outputs[0], out.inputs["Volume"])
 
     def material(self, name, d):
-        """Flat colour times tone; emission of the same colour; AOVs albedo and ident."""
+        """Flat colour times tone; emission of the same colour; AOV ident."""
         m = bpy.data.materials.new(name)
         m.use_nodes = True
         t = m.node_tree
@@ -157,7 +157,7 @@ class _Stage:
             t.links.new(base.outputs[0], b.inputs["Emission Color"])
             b.inputs["Emission Strength"].default_value = d["emission"]
         t.links.new(b.outputs[0], t.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
-        for aov, sock, kind in (("albedo", base.outputs[0], "Color"), ("ident", idv.outputs["Vector"], "Color"),
+        for aov, sock, kind in (("ident", idv.outputs["Vector"], "Color"),
                                 ("identc", idc.outputs["Fac"], "Value")):
             o = t.nodes.new("ShaderNodeOutputAOV")
             o.aov_name = aov
@@ -303,7 +303,7 @@ _STAGE = {}
 
 
 def render(scene, t, prefix, cfg):
-    """Render the scene at t to prefix.{lit,albedo,depth,normal,ident}.exr and prefix.json; print one log line."""
+    """Render the scene at t to prefix.{lit,depth,normal,ident}.exr and prefix.json; print one log line."""
     t0 = time.time()
     st = _STAGE.get(id(scene))
     if st is None:

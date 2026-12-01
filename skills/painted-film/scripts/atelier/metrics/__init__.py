@@ -1,8 +1,7 @@
-"""The harness: flicker, sub-frame, purity, look distance and gates."""
+"""The harness: flicker, sub-frame, purity and look distance, printed as helper numbers."""
 import numpy as np
 
 from .flick import flick, measure
-from .gates import DEFAULT_GATES, gate
 from .look import lookdist
 
 
@@ -22,4 +21,4 @@ def purity(render_fn, t) -> bool:
     return bool(np.array_equal(a, render_fn(t)))
 
 
-__all__ = ["DEFAULT_GATES", "flick", "gate", "lookdist", "measure", "purity", "subframe"]
+__all__ = ["flick", "lookdist", "measure", "purity", "subframe"]

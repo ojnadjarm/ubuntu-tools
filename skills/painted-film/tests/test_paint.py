@@ -36,7 +36,7 @@ def flat_ref(cam, rects, bg=(0.1, 0.2, 0.3)):
         hit = (s > 0) & (s < depth) & (x >= x0) & (x < x1) & (z >= z0) & (z < z1)
         depth[hit], ident[hit], normal[hit] = s[hit], k, (0.0, -1.0, 0.0)
         lit[hit] = col(x[hit], z[hit]) if callable(col) else col
-    return Ref(lit, lit.copy(), depth, normal, ident, cam, 1.0, {})
+    return Ref(lit, depth, normal, ident, cam, 1.0, {})
 
 
 def hand_seeds(P, T, ids, N=(0.0, -1.0, 0.0), px=10.0, ident=1, octave=0):
