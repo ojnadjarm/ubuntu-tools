@@ -52,7 +52,7 @@
    "about": "An AI game master on a Discord server that runs 13th Age tabletop campaigns in Spanish, backed by a rules engine for dice, hit points and spells.",
    "repo": "Rasalas93/Master_13Th_Age",
    "clone": "~/projects/collab/Master_13Th_Age",
-   "match": {"tags": ["narrador interactivo ia"], "title": ["narrador interactivo ia", "13th age"]},
+   "match": {"tags": ["narrador interactivo ia"], "title": ["narrador interactivo ia", "13th age", "narrador"]},
    "rules": {
     "language": "Spanish by default, English when the message answered is in English or someone asks for English, never both languages in one post",
     "pr_flow": "feature branch, push over SSH, gh pr create, link in the thread; never push main, never merge",
