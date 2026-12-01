@@ -145,6 +145,26 @@ mem apply "$S" >"$T/i.out" 2>&1; rc=$?
 { [ "$rc" = 0 ] && grep -qxF -- '- Firing logs are kept per kiln load. (26-11-22) ^kl01' "$St/$KILN" \
   && grep -q '\^kl03$' "$St/$KILN" && grep -qxF -- "$KL2" "$St/$KILN"; } && ok || no "rc $rc: $(cat "$T/i.out")"
 
+t "T2121 fleet write to a keeper domain's ledger: a fleet: commit, no owner: commit or ledger line"
+setup; lines0="$(wc -l <"$St/core/ledger.md")"
+printf -- '- 2026-12-01 · liaison: a fixture project hired\n' >>"$St/domains/garden/ledger.md"
+S="$(mem stage)"; mem apply "$S" >"$T/j.out" 2>&1; rc=$?
+fc="$(git -C "$St" log --format=%H --grep '^fleet: ' | head -1)"
+{ [ "$rc" = 0 ] && [ -n "$fc" ] && git -C "$St" show --name-only --format= "$fc" | grep -qx domains/garden/ledger.md \
+  && ! git -C "$St" log --format=%s | grep -q '^owner: ' && [ "$(wc -l <"$St/core/ledger.md")" = "$lines0" ] \
+  && [ -z "$(git -C "$St" status --porcelain)" ]; } && ok || no "rc $rc: $(git -C "$St" log --format=%s)"
+
+t "T2121 a manager's domain: its inbox note consumed and page edit committed as po-kiln:"
+setup; printf 'source: agent\ntext: fixture kiln note\n' >"$St/domains/kiln/inbox/k1.md"
+git -C "$St" add -A && git -C "$St" commit -q -m 'kiln note'
+rm "$St/domains/kiln/inbox/k1.md"
+swap "$St/$KILN" "- Firing logs are kept per glaze batch. (26-03-01) ^kl01" "- Firing logs are kept per kiln load. (26-11-22) ^kl01"
+S="$(mem stage)"; mem apply "$S" >"$T/k.out" 2>&1; rc=$?
+kc="$(git -C "$St" log --format=%H --grep '^po-kiln: ' | head -1)"
+{ [ "$rc" = 0 ] && [ -n "$kc" ] && git -C "$St" show --name-only --format= "$kc" | grep -qx domains/kiln/inbox/k1.md \
+  && git -C "$St" show --name-only --format= "$kc" | grep -qx "$KILN" && ! git -C "$St" log --format=%s | grep -q '^owner: ' \
+  && [ -z "$(git -C "$St" status --porcelain)" ]; } && ok || no "rc $rc: $(git -C "$St" log --format=%s; git -C "$St" status --porcelain)"
+
 t "the real store holds no fixture text"
 ! fixture_in_real && ok || no "fixture text found under the real store"
 

@@ -14,7 +14,6 @@ NOTES = "archive/notes"
 NOTES_PRIVATE = "archive/notes-private"
 PRIVATE_LIST = "notes-private.txt"
 LEDGER = "core/ledger.md"
-NO_LEDGER = ("checks/",)
 
 
 def _base(staging):
@@ -91,23 +90,30 @@ def _private_notes(store, stg, notes):
     return out
 
 
+def writer(store, p):
+    """Who made an edit outside the keeper: a manager's domain its manager; a page he can edit by hand (core/, a keeper
+    domain's cards and topic files, the store's top files) `owner`; ledgers, inboxes and tool files (checks/, net/) `fleet`."""
+    parts = p.split("/")
+    if parts[0] == "domains" and len(parts) > 2:
+        own = store.path(f"domains/{parts[1]}/OWNER")
+        w = _read(own).strip() if os.path.isfile(own) else ""
+        if w and w != "keeper":
+            return w
+        return "owner" if p.endswith(".md") and parts[-1] != "ledger.md" and "inbox" not in parts else "fleet"
+    return "owner" if parts[0] == "core" or len(parts) == 1 else "fleet"
+
+
 def commit_others(store, today):
-    """Commit edits made outside the keeper first: a manager's domain as `<manager>:`, the rest as `owner:` plus a ledger
-    line naming them (none for checks/)."""
+    """Commit edits made outside the keeper first, by `writer`: `<manager>:`, `fleet:`, or `owner:` plus a ledger line naming them."""
     st = git(store, "status", "--porcelain", "-z", "--untracked-files=all").stdout
-    paths = [e[3:] for e in st.split("\0") if len(e) > 3 and "inbox" not in e[3:].split("/")]
+    paths = [e[3:] for e in st.split("\0") if len(e) > 3 and e[3:].split("/")[0] != "inbox"]
     groups = {}
     for p in paths:
-        parts, who = p.split("/"), "owner"
-        if parts[0] == "domains" and len(parts) > 2 and os.path.isfile(store.path(f"domains/{parts[1]}/OWNER")):
-            w = _read(store.path(f"domains/{parts[1]}/OWNER")).strip()
-            who = w if w and w != "keeper" else "owner"
-        groups.setdefault(who, []).append(p)
+        groups.setdefault(writer(store, p), []).append(p)
     for who, ps in sorted(groups.items()):
-        noted = sorted(p for p in ps if not p.startswith(NO_LEDGER))
-        if who == "owner" and noted and os.path.isfile(store.path(LEDGER)):
+        if who == "owner" and os.path.isfile(store.path(LEDGER)):
             with open(store.path(LEDGER), "a", encoding="utf-8") as f:
-                f.write(f"- {today} · owner edit, committed before the keeper run: {', '.join(noted)} · (git `owner:` commit)\n")
+                f.write(f"- {today} · owner edit, committed before the keeper run: {', '.join(sorted(ps))} · (git `owner:` commit)\n")
             ps = sorted(set(ps) | {LEDGER})
         git(store, "add", "-A", "--", *ps)
         git(store, "commit", "-q", "-m", f"{who}: edits before the keeper run {today}")

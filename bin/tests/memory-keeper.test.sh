@@ -259,11 +259,11 @@ t "private notes: git-ignored, git status shows nothing new tracked, origin has 
 t "rejected note: a REVIEW.md line names it, the note is kept outside the store"
 { grep -q 'inbox/n12-token.md · rejected by secrets' "$St/REVIEW.md" && [ -f "$AGENT_WORK/memory-keeper/rejected/n12-token.md" ] \
   && ! grep -rqF "$TOK" "$St" --exclude-dir=.git; } && ok || no "$(cat "$St/REVIEW.md")"
-t "checks/ edit: committed as owner:, no owner-edit ledger line"
+t "checks/ edit: committed as fleet: (T2121), no owner-edit ledger line"
 lines0="$(wc -l <"$St/core/ledger.md")"
 printf 'gd01\tHow wide are seed photos, in px?\t800\tseed.md\n' >>"$St/checks/questions.d/garden.tsv"
 S="$(mem stage)"; mem apply "$S" >"$T/ck.out" 2>&1; rc=$?
-{ [ "$rc" = 0 ] && [ "$(wc -l <"$St/core/ledger.md")" = "$lines0" ] && git -C "$St" log --format=%s | grep '^owner: ' >/dev/null \
+{ [ "$rc" = 0 ] && [ "$(wc -l <"$St/core/ledger.md")" = "$lines0" ] && git -C "$St" log -2 --format=%s | grep '^fleet: ' >/dev/null \
   && [ -z "$(git -C "$St" status --porcelain)" ]; } && ok || no "rc $rc: $(cat "$T/ck.out"; tail -2 "$St/core/ledger.md")"
 
 # --- PRECHECK: the keeper's agent.env through the real agent-run, model stubbed --------------------------------
