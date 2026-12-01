@@ -421,6 +421,28 @@ class TestGateway(Base):
             self.assertEqual(s.sleeps, [])
 
 
+class TestAvatar(Base):
+    async def test_avatar_patches_me_with_png_data_uri(self):
+        from discordbot.cli import avatar
+        png = os.path.join(self.tmp.name, 'a.png')
+        with open(png, 'wb') as f:
+            f.write(b'\x89PNG\r\n\x1a\n' + b'\0' * 16)
+        self.assertEqual(await avatar(self.cfg, self.rest, [png]), 0)
+        method, path, body = self.fake.calls[-1]
+        self.assertEqual((method, path), ('PATCH', '/users/@me'))
+        self.assertTrue(body['avatar'].startswith('data:image/png;base64,iVBORw0KGgo'))
+
+    async def test_avatar_refuses_missing_or_non_png(self):
+        from discordbot.cli import avatar
+        txt = os.path.join(self.tmp.name, 'a.txt')
+        with open(txt, 'w') as f:
+            f.write('not a png')
+        n = len(self.fake.calls)
+        for args in ([], [txt], [os.path.join(self.tmp.name, 'missing.png')]):
+            self.assertEqual(await avatar(self.cfg, self.rest, args), 2)
+        self.assertEqual(len(self.fake.calls), n)
+
+
 class TestPieces(unittest.TestCase):
     def test_validate_rejects_and_strips(self):
         for bad in ({}, {'kind': 'shell'}, {'kind': 'answer', 'id': 'x', 'thread_id': '1; rm', 'requester_id': '2',

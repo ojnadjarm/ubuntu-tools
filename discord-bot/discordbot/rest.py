@@ -54,6 +54,9 @@ class Rest:
     async def me(self):
         return await self.call('GET', '/users/@me')
 
+    async def set_avatar(self, data_uri):
+        return await self.call('PATCH', '/users/@me', json={'avatar': data_uri})
+
     async def guild(self, gid):
         return await self.call('GET', f'/guilds/{gid}')
 

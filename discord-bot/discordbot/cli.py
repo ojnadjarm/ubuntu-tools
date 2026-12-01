@@ -1,5 +1,6 @@
-"""discord-bot status|setup|post|read|invite|selftest|test — operate the forum bot from outside its sandbox."""
+"""discord-bot status|setup|post|read|invite|avatar <png>|selftest|test — operate the forum bot from outside its sandbox."""
 import asyncio
+import base64
 import json
 import os
 import re
@@ -126,6 +127,20 @@ async def read(cfg, rest, args):
     return 0
 
 
+async def avatar(cfg, rest, args):
+    """Set the bot's profile picture from a PNG file; print the new avatar hash."""
+    try:
+        data = open(args[0], 'rb').read() if args else b''
+    except OSError:
+        data = b''
+    if not data.startswith(b'\x89PNG\r\n\x1a\n'):
+        print('usage: discord-bot avatar <png> (an existing PNG file)')
+        return 2
+    me = await rest.set_avatar('data:image/png;base64,' + base64.b64encode(data).decode())
+    print(f'avatar {me.get("avatar")}')
+    return 0
+
+
 async def amain(argv):
     cmd, args = (argv[0] if argv else 'status'), argv[1:]
     if cmd == 'selftest':
@@ -143,8 +158,8 @@ async def amain(argv):
         fn = {'status': status, 'setup': setup}.get(cmd)
         if fn:
             return await fn(cfg, rest)
-        if cmd in ('post', 'read'):
-            return await {'post': post, 'read': read}[cmd](cfg, rest, args)
+        if cmd in ('post', 'read', 'avatar'):
+            return await {'post': post, 'read': read, 'avatar': avatar}[cmd](cfg, rest, args)
         print(__doc__)
         return 2
     except RestError as e:

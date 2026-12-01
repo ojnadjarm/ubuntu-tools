@@ -42,6 +42,7 @@ class FakeDiscord:
         r = a.router
         r.add_get('/users/@me/guilds', lambda q: web.json_response(list(self.guilds.values())))
         r.add_delete('/users/@me/guilds/{g}', self.leave)
+        r.add_patch('/users/@me', lambda q: web.json_response({'id': '900', 'username': 'agents', 'avatar': 'a1b2c3'}))
         r.add_get('/guilds/{g}', lambda q: web.json_response(self.guilds[q.match_info['g']]))
         r.add_get('/guilds/{g}/audit-logs', lambda q: web.json_response({'audit_log_entries': [
             e for e in reversed(self.audit) if str(e['action_type']) == q.query.get('action_type')]}))
