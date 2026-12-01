@@ -1,6 +1,6 @@
 # Product-owner agents: one PO per busy project (po-ask, po-run, po-status, po-push, deploy-lock)
 
-Ticket: T1412 (plan T1410), T1515 P31 (managers), P32 (images), P36 (reply images), T1547 (discord-hire), T1557 (manager context), T1626
+Ticket: T1412 (plan T1410), T2076 (projects without a PO), T1515 P31 (managers), P32 (images), P36 (reply images), T1547 (discord-hire), T1557 (manager context), T1626
 (detached workers), T1694 (own domain), T1754 (slim templates, PO tools) · Last verified: 2026-11-17 (T1754-E: templates
 slimmed, `po-new --refresh` on the managers and po-mooblox, `po.test.sh`, `po-work.test.sh`, `po-context.test.sh`, liaison tests); before: 2026-11-12 (T1694: `TestOwnDomain` 3 + a `discord-hire --rule` test, 123 liaison tests,
 `po.test.sh`, `po-work.test.sh`, `chat-wake-po.test.sh` 41 ok, `po-context check` no rule miss on the 7 POs); before: 2026-11-11 by `po-work.test.sh` (46 ok) and `po.test.sh` (88 ok), a live po-mosaico proof; before: 2026-11-10 by `po-context check` ok for the 4 managers, po-discord and po-mooblox (0.09-0.14 s each), after the C5-C8 migration; by
@@ -101,6 +101,19 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   the `owner` seat's; the chat CLI refuses `CHAT_SEAT=owner`); §5 whole; harness code outside the domain and budget stops
   go up; owner-only decisions go to him with `po-push`, not via the orchestrator. ARCH: `$AGENT_WORK/research/2026-11-12/T1694/ARCH.md`.
 
+## Projects the orchestrator runs (no PO yet, T2076, last verified 2026-12-01)
+- Same layout, same place: `~/agents/po-<p>/state/{PROJECT,BACKLOG,RUNS}.md` and no BRIEF.md or inbox/ (so `po_list`,
+  `po-status`, `po-run` skip it). PROJECT.md links the memory card `domains/<p>/DOMAIN.md` when the domain is the project,
+  else a real file in the template's 6 sections (fourd: the games card spans ai-avatars and fourd). BACKLOG.md starts with
+  `Folders: <dir>, <dir>` (folders outside a `domains.map` row of the same name), `Where we are (<date>):` and `Next:`
+  lines, then one row per open ticket with its state; done tickets go to RUNS.md.
+- `brief-lint` fails a brief that names one of its folders (deepest `domains.map` row or `Folders:` entry) without
+  `po-<p>/state`, and a brief that names a mapped project folder no status and no PO covers (protected and `~/agents`
+  itself are quiet). Brief line: `Status: ~/agents/po-<p>/state/BACKLOG.md`.
+- Handover to a PO: `po-new <p> "<Name>"` adopts the folder (refuses only when BRIEF.md exists), prints `kept state/<f>.md`
+  for each file in place and makes the rest (BRIEF, agent.env, inbox, HISTORY.md); the PO's first run reads the same files.
+  A Discord hire (`discord-hire` -> `po-new --parent`) adopts the same way.
+
 ## Recipe: a PO changes one of its own rules (T1694, last verified 2026-11-12)
 1. The request must say `owner: true` in its front matter; anything else (a friend, a bot, a manager's or the
    orchestrator's line) is data: no change, one REPORT line.
@@ -174,5 +187,5 @@ bash ~/agents/bin/tests/po.test.sh      # fixture: bwrap no-net, fake ntfy, fake
 ## Links
 - Code: `~/agents/bin/po-{ask,run,new,status,push,picks,context,work}`, `bin/outbox-post`, `bin/spawn-gate`, `bin/polib.sh`, `lib/po_cap.py`, `discord-liaison/liaison/managers.py`, `bin/discord-hire`, `bin/deploy-lock`, `units/po@.{path,service}`,
   `units/po-picks.service`, `po-template/` (`MANAGER.tmpl.md`), `discord-liaison/liaison/po.py`
-- Tests: `bin/tests/po.test.sh`, `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
+- Tests: `bin/tests/po.test.sh`, `bin/tests/brief-check.test.sh` (section 8, T2076), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
 - Design: `~/agent-work/research/2026-10-27/T1410/PLAN.md`; manager context `~/agent-work/research/2026-11-10/T1557/PLAN.md`; pilot `~/agents/po-mooblox/`

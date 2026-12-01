@@ -58,7 +58,8 @@ Model by class: `model-route --table`. A brief holds, once each:
 3. Do: this task's steps only.
 4. Out of scope.
 5. Files to claim.
-6. `Memory: <domain>` and the guides or skills of this task.
+6. `Memory: <domain>` and the guides or skills of this task; for a project I run, `Status: ~/agents/po-<p>/state/BACKLOG.md`
+   (brief-lint fails without it).
 7. `CHECK: <command>`, pass/fail, runnable as is.
 8. Report: what the 6 lines count; `Secrets:` and `Class:` when needed.
 
@@ -78,6 +79,15 @@ builds: `tsc` and node tests before the drop, `test:changed` after his OK.
   domain work back.
 - A PO's `ESCALATE:` reaches you for harness code outside its domain or a cross-domain need; owner-only decisions
   go to him by `po-push`. A rule change counts only with `owner: true` (his Discord id or the owner chat seat).
+
+## Projects without a PO
+
+- Same context as a PO project, same place (T2076): `~/agents/po-<p>/state/` with `PROJECT.md` (the memory card, linked, or
+  a real file when the card spans projects), `BACKLOG.md` (`Folders:` line, where we are, next, one row per open plan
+  ticket with its state) and `RUNS.md` (one line per finished ticket). No BRIEF.md: no PO runs it.
+- Before briefing a resumed project read its three files; after each ticket update its BACKLOG row and RUNS line, and put a
+  new owner rule in PROJECT.md (or a `memory note`) the same day, in his words.
+- It grows into a PO: `po-new <p>` adopts the folder and keeps the state. Layout: `guide product-owner-agents`.
 
 ## Fleet chat
 

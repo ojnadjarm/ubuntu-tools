@@ -111,5 +111,30 @@ out=$("$BIN/brief-lint" --backlog "$B" --min 5); rc=$?
   && grep -qx 'backlog: 5 tickets, 10 problems' <<<"$out" \
   && ok 'backlog notes/braces parsed, timeout/sudo/bare nice flagged, gate only on Size' || nok 'backlog T913 fixes' "rc=$rc $out"
 
+# 8. project status (T2076): a brief naming a project folder the orchestrator runs (no PO) must name its
+#    ~/agents/po-<p>/state/BACKLOG.md; a mapped project with no status folder fails; PO, protected and harness folders are quiet.
+S="$WORK/agents"; P="$WORK/proj"; mkdir -p "$MEMORY_HOME" "$S/po-zeb/state" "$S/po-one/state" "$S/po-own/state" "$S/po-own/inbox"
+printf '%s zeb\n%s gam\n%s gam\n%s own\n%s own\n%s sec protected\nseat:zeb zeb\n' \
+  "$P/zeb" "$P/gam/one" "$P/gam/two" "$P/ownd" "$S/po-own" "$P/sec" >"$MEMORY_HOME/domains.map"
+printf '# zeb: backlog\n' >"$S/po-zeb/state/BACKLOG.md"
+printf '# one: backlog\nFolders: %s, %s/film\n' "$P/gam/one" "$S/skills/film" >"$S/po-one/state/BACKLOG.md"
+printf '# own\n' >"$S/po-own/BRIEF.md"; printf '# own: backlog\nFolders: %s\n' "$P/ownd" >"$S/po-own/state/BACKLOG.md"
+st() { printf '# %s\n%s\nMemory: memory load x\nCHECK: true\n' "$1" "$2" >"$WORK/$1.md"; HARNESS_HOME="$S" "$BIN/brief-lint" "$WORK/$1.md"; }
+out=$(st T920 "Edit $P/zeb/src/a.py."); rc=$?
+[ "$rc" = 1 ] && grep -qx "FAIL $WORK/T920.md: missing status $S/po-zeb/state/BACKLOG.md" <<<"$out" \
+  && ok 'status: project folder without its status path fails' || nok 'status zeb miss' "rc=$rc $out"
+out=$(st T921 "Edit $P/zeb/src/a.py. Status: ~${S#"$HOME"}/po-zeb/state/BACKLOG.md"); rc=$?
+[ "$rc" = 0 ] && ok 'status: named status path passes' || nok 'status zeb named' "rc=$rc $out"
+out=$(st T922 "Edit $S/skills/film/x.py and $P/gam/one/y."); rc=$?
+[ "$rc" = 1 ] && grep -qx "FAIL $WORK/T922.md: missing status $S/po-one/state/BACKLOG.md" <<<"$out" \
+  && ok 'status: Folders: line maps a folder (also under the harness) to its project' || nok 'status folders' "rc=$rc $out"
+out=$(st T923 "Edit $P/gam/one/y. Status: $S/po-one/state/BACKLOG.md"); rc=$?
+[ "$rc" = 0 ] && ok 'status: Folders project named passes' || nok 'status folders named' "rc=$rc $out"
+out=$(st T924 "Edit $P/gam/two/y."); rc=$?
+[ "$rc" = 1 ] && grep -qx "FAIL $WORK/T924.md: missing status (no project status covers $P/gam/two: make $S/po-<p>/state/ from po-template, guide product-owner-agents)" <<<"$out" \
+  && ok 'status: mapped project with no status folder fails' || nok 'status none' "rc=$rc $out"
+out=$(st T925 "Edit $P/ownd/a, $P/sec/b, $S/bin/c and $S/po-zeb/state/RUNS.md."); rc=$?
+[ "$rc" = 0 ] && ok 'status: PO, protected and harness folders are quiet' || nok 'status quiet' "rc=$rc $out"
+
 [ "$bad" = 0 ] && echo "all brief-check cases pass" || echo "FAILURES"
 exit "$bad"

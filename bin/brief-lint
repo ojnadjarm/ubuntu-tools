@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Lint agent briefs: every brief needs a CHECK command (T381); warn when it feeds /dev/zero into script/tmux (T401), sets a time limit (T1631), names a project without a `Memory:` line (T1599), has a `Secrets:` line the vault will not lease (T1634-V5) or a full-tier CHECK without `Class:` (T1399); `--backlog` checks a planner BACKLOG.md (T913)."""
-import argparse, os, re, sys
+"""Lint agent briefs: every brief needs a CHECK command (T381); warn when it feeds /dev/zero into script/tmux (T401), sets a time limit (T1631), names a project without a `Memory:` line (T1599), names an orchestrator-run project folder without its `po-<p>/state/` status (T2076), has a `Secrets:` line the vault will not lease (T1634-V5) or a full-tier CHECK without `Class:` (T1399); `--backlog` checks a planner BACKLOG.md (T913)."""
+import argparse, glob, os, re, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import memory_store  # noqa: E402
@@ -135,7 +135,61 @@ def text_of(path):
 
 def missing(path):
     text = text_of(path)
-    return [name for name, rx in RULES if not rx.search(text)]
+    return [name for name, rx in RULES if not rx.search(text)] + status_misses(text)
+
+
+PATHS = re.compile(r'(?:~|\$\{?HOME\}?)(?:/[^\s`\'"()<>|;,*]*)+|(?<![\w:/.~}-])/[\w.@+-]+(?:/[^\s`\'"()<>|;,*]*)*')
+FOLDERS = re.compile(r'^Folders:(.*)$', re.M)
+
+
+def _abs(w):
+    return os.path.normpath(os.path.expanduser(re.sub(r'^\$\{?HOME\}?', '~', w)))
+
+
+def status_misses(text):
+    """`status <path>` for each orchestrator-run project (a po-<p>/state/BACKLOG.md with no BRIEF.md) whose folder the brief names
+    without naming its state; a domains.map project folder no status and no PO covers is a miss too (T2076)."""
+    harness = os.path.abspath(os.environ.get('HARNESS_HOME') or os.path.expanduser('~/agents'))
+    try:
+        rows = [(w, d, f) for w, d, f in memory_store.Store(memory_store.home()).map() if not w.startswith('seat:')]
+    except OSError:
+        rows = []
+
+    def po(p):
+        return os.path.isfile(os.path.join(harness, f'po-{p}', 'BRIEF.md'))
+
+    def backlog(p):
+        return os.path.join(harness, f'po-{p}', 'state', 'BACKLOG.md')
+
+    owners = {}  # folder -> ('status', project) or ('domain', domain, flags)
+    for w, d, f in rows:
+        owners[_abs(w)] = ('domain', d, f)
+    for w, d, f in rows:
+        if os.path.isfile(backlog(d)):
+            owners[_abs(w)] = ('status', d)
+    for b in sorted(glob.glob(backlog('*'))):
+        p = b.split(os.sep)[-3][3:]
+        with open(b, encoding='utf-8', errors='replace') as fh:
+            for line in FOLDERS.findall(fh.read()):
+                for w in line.split(','):
+                    if w.strip():
+                        owners[_abs(w.strip().strip('`'))] = ('status', p)
+    po_domains = {d for w, d, _ in rows if os.path.dirname(_abs(w)) == harness and os.path.basename(_abs(w)).startswith('po-')
+                  and po(os.path.basename(_abs(w))[3:])} | {d for _, d, _ in rows if po(d)}
+    out = []
+    for m in PATHS.finditer(text):
+        path = _abs(m.group(0).rstrip('.:'))
+        hits = [k for k in owners if path == k or path.startswith(k.rstrip('/') + '/')]
+        if not hits:
+            continue
+        top = max(hits, key=len)
+        who = owners[top]
+        if who[0] == 'status':
+            if not po(who[1]) and f'po-{who[1]}/state' not in text:
+                out.append(f'status {backlog(who[1])}')
+        elif top != harness and 'protected' not in who[2] and who[1] not in po_domains:
+            out.append(f'status (no project status covers {top}: make {harness}/po-<p>/state/ from po-template, guide product-owner-agents)')
+    return list(dict.fromkeys(out))
 
 
 def tier_warn(text):

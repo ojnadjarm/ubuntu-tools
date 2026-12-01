@@ -80,6 +80,11 @@ ev 'po-new: placeholders filled' 'grep -q "po-fx, the product owner of Fixture G
 case "$out" in *"po@fx.path"*) ok 'po-new: prints the unit command';; *) nok 'po-new: prints the unit command' "$out";; esac
 po-new fx >/dev/null 2>&1; is 'po-new: existing PO refused' "$?" 3
 po-new template >/dev/null 2>&1; is 'po-new: template name refused' "$?" 2
+# T2076: an orchestrator-run project (state/ only, no BRIEF.md) is adopted: its state files are kept, the rest is made.
+A="$HARNESS_HOME/po-adopt"; mkdir -p "$A/state"; printf 'keep backlog\n' >"$A/state/BACKLOG.md"; ln -s /dev/null "$A/state/PROJECT.md"
+out=$(po-new adopt "Adopted"); rc=$?
+ev 'po-new: adopts an orchestrator project, keeps its state' '[ "$rc" = 0 ] && [ "$(cat "$A/state/BACKLOG.md")" = "keep backlog" ] && [ -L "$A/state/PROJECT.md" ] && [ -s "$A/state/RUNS.md" ] && [ -s "$A/BRIEF.md" ] && [ -d "$A/inbox" ] && grep -q "kept state/BACKLOG.md" <<<"$out"'
+rm -rf "$A"
 
 # po-ask (review focus 1 and 3)
 po-ask nope "x" >/dev/null 2>&1; is 'po-ask: unknown PO exits 2' "$?" 2
