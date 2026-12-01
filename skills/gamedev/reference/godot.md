@@ -8,9 +8,9 @@
 ## Recipes
 ```bash
 S=~/.claude/skills/gamedev/scripts
-$S/godot-smoke.sh                                    # fixture: export + 5 s offscreen on Iris Xe, SMOKE fps lines
+$S/godot-smoke.sh                                    # fixture: export + 5 s offscreen on Iris Xe (X11 on weston's Xwayland), SMOKE fps lines
 $S/godot-smoke.sh --seconds 10 path/to/project       # your project (needs a "Linux" preset in export_presets.cfg)
-$S/godot-smoke.sh --display xwayland --renderdoc ~/agent-work/gamedev/rdc   # Vulkan .rdc capture
+$S/godot-smoke.sh --renderdoc ~/agent-work/gamedev/rdc   # Vulkan .rdc capture (`--display wayland`: Wayland driver, can hang at exit)
 $S/godot-smoke.sh --display xvfb                     # software llvmpipe, only to compare
 ```
 - Without a project the fixture is copied to `/tmp/godot-smoke.XXXX` (71 MB binary): delete it after.
@@ -18,7 +18,7 @@ $S/godot-smoke.sh --display xvfb                     # software llvmpipe, only t
 - Headless only (no rendering): `godot --headless --path P --script res://test.gd` or `--quit-after N`.
 - Import first on a fresh project: `godot --headless --path P --import`.
 - Validation: run under weston with `godot --path P --display-driver wayland --gpu-validation`.
-- Exit hang (T2123): Godot 4.7.2's Wayland driver (`--display-driver wayland`) hangs at exit in about half the runs under headless weston: `WaylandThread::destroy()` sets `thread_done` and does a roundtrip; when the main thread reads that reply itself, the "Wayland Events" thread then waits in `poll(-1)` for an event a silent compositor never sends, and `wait_to_finish()` joins it forever (unfixed on Godot master 2026-12-01). Anything that must exit (CI, captures, GPU tests): `weston ... --xwayland`, `DISPLAY` from weston's "listening on display :N" line, `--display-driver x11` (0 hangs in 10 capture runs, same Iris Xe Vulkan).
+- Exit hang (T2123): Godot 4.7.2's Wayland driver (`--display-driver wayland`) hangs at exit in about half the runs under headless weston: `WaylandThread::destroy()` sets `thread_done` and does a roundtrip; when the main thread reads that reply itself, the "Wayland Events" thread then waits in `poll(-1)` for an event a silent compositor never sends, and `wait_to_finish()` joins it forever (unfixed on Godot master 2026-12-01). Anything that must exit (CI, captures, GPU tests): `weston ... --xwayland`, `DISPLAY` from weston's "listening on display :N" line, `--display-driver x11` (0 hangs in 10 capture runs, same Iris Xe Vulkan). `godot-smoke.sh` (so the perf gate) runs that way by default since T2126 and exits 1 with `SMOKE hung at exit` when the game has not exited 10 s after `SMOKE done`; the perf gate then ends `PERFGATE run N: Godot hung at exit`, rows ABORT. Cost: X11 through Xwayland is 11-14 % slower on a GPU-bound scene (quiet A/B, 5 pairs: slice p50 8.75 → 9.98 ms, fixture 225 → 200 fps); Wayland hung 1 in 5 to 1 in 10 smoke runs (nightly 18 of 48 runs over 11-19..12-01, 60 s each), X11 0 of 30. The nightly CSV's Wayland rows carry kernel `<uname -r>+wayland` (copy `perf.csv.T2126-before`), so X11 seeds its own baseline.
 - C#: `dotnet build` in the project (restores Godot.NET.Sdk 4.7.2), then `godot-mono --headless --path P`.
 - RenderDoc inspection: `renderdoccmd thumb -o x.png file.rdc`; open the GUI only for the owner (`qrenderdoc`, X11).
 

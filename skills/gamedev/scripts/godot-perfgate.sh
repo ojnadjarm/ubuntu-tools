@@ -92,7 +92,8 @@ for r in $(seq "$runs"); do
 		if [ -n "$gt" ]; then sample_gt > "$work/gt" & sampler=$!; fi
 		qg_gpu_pct $$ > "$work/gpu" & gsampler=$!
 		for try in 1 2; do
-			out=$("$here/scripts/godot-smoke.sh" --no-export --seconds "$seconds" "$proj")
+			out=$("$here/scripts/godot-smoke.sh" --no-export --seconds "$seconds" "$proj") || {
+				echo "PERFGATE run $r: Godot hung at exit (log $proj/run.log)"; flush ABORT >/dev/null; exit 1; }
 			avg=$(sed -n 's/^SMOKE done .*avg_fps=\([0-9.]*\).*/\1/p' <<< "$out")
 			[ -n "$avg" ] && break
 			cp "$proj/run.log" "$proj/run-hung-$r.log"; echo "PERFGATE run $r try $try gave no avg_fps (log run-hung-$r.log) $(grep -m1 '^SMOKE timeout' <<< "$out"), retrying" >&2

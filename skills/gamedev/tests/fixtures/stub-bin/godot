@@ -23,9 +23,12 @@ fi
 if [ -n "$out" ]; then
 	cat >"$out" <<'GAME'
 #!/bin/sh
+echo "game $*" >>"${STUB_CALLS:-/dev/null}"
 echo "SMOKE renderer=vulkan adapter=Stub GPU"
 echo "SMOKE fps=120 t=2.0"
 echo "SMOKE done frames=600 avg_fps=${STUB_AVG:-120.0} p50_ms=8.00 p95_ms=9.00 p99_ms=${STUB_P99:-10.00} low1_fps=100.0"
+[ -n "${STUB_GAME_HANG:-}" ] && exec sleep 60
+exit 0
 GAME
 	chmod +x "$out"; exit 0
 fi

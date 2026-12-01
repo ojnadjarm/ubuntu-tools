@@ -18,6 +18,8 @@ echo "SMOKE renderer=vulkan adapter=Stub GPU, rev 1"
 echo "SMOKE fps=${a%.*} t=2.0"
 if [ "$p" = none ]; then echo "SMOKE done frames=600 avg_fps=$a"
 else echo "SMOKE done frames=600 avg_fps=$a coins=8 won=true p50_ms=${STUB_P50:-10.00} p95_ms=12.00 p99_ms=$p low1_fps=60.0"; fi
+[ -n "${STUB_EXIT_HANG:-}" ] && { echo "SMOKE hung at exit: not exited 10 s after SMOKE done, killed"; exit 1; }
+exit 0
 EOF
 cat >"$W/bin/sudo" <<'EOF'
 #!/bin/sh
@@ -111,6 +113,9 @@ ok "old csv: slow p50 fails against the new baseline" '[ "$(rc)" = 1 ]'
 N=$W/nop99.csv
 gate 100.0 none "$N"; gate 100.0 none "$N"
 ok "no p50/p99 in output: frame_ms gate, empty columns" '[ "$(rc)" = 0 ] && grep -q "median_p99_ms=na median_frame_ms=10.00" "$W/out" && awk -F, "NR > 1 && (\$9 != \"\" || \$11 != \"\") {exit 1}" "$N"'
+
+STUB_EXIT_HANG=1 gate 100.0 14.00 "$W/hang.csv"
+ok "T2126: a run hung at exit -> rc 1, PERFGATE line names it, rows ABORT" '[ "$(rc)" = 1 ] && grep -q "^PERFGATE run 1: Godot hung at exit" "$W/out" && ! grep -q ",PASS," "$W/hang.csv"'
 
 STUB_AVG=1 STUB_P99=1 "$G" --max-load 0 --csv "$W/skip.csv" "$W/proj" >"$W/out" 2>&1
 ok "busy machine -> rc 3 SKIP" '[ $? = 3 ] && grep -q "^PERFGATE SKIP" "$W/out"'

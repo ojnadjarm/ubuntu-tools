@@ -4,7 +4,7 @@ set -euo pipefail
 usage() { echo "usage: godot-smoke.sh [--display wayland|xwayland|xvfb] [--seconds N] [--renderdoc DIR] [--no-export] [PROJECT_DIR]"; exit 0; }
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-display=wayland seconds=5 rdc="" export=1 proj=""
+display=xwayland seconds=5 rdc="" export=1 proj=""
 while [ $# -gt 0 ]; do
 	case $1 in
 		--display) display=$2; shift 2 ;;
@@ -60,7 +60,16 @@ if [ -n "$rdc" ]; then
 fi
 [ "$display" = xvfb ] && run=(xvfb-run -a -s "-screen 0 1280x720x24" "${run[@]}")
 # Line-buffered so a hung run still leaves its last stage in run.log (a pipe block-buffers Godot's stdout).
-{ timeout $((seconds + 60)) stdbuf -oL -eL "${run[@]}" 2>&1 || echo "SMOKE exit=$?"; } | tee run.log | grep -E "^SMOKE|^RDCAP triggered|^Vulkan|^OpenGL|ERROR" || true
+# Godot 4.7's Wayland driver can hang at exit (T2123), so X11 by default; an exit later than 10 s after SMOKE done fails.
+rm -f run.log
+{
+	timeout $((seconds + 60)) stdbuf -oL -eL "${run[@]}" 2>&1 &
+	gp=$!
+	(until grep -q "^SMOKE done" run.log 2>/dev/null; do kill -0 $gp 2>/dev/null || exit 0; sleep 0.2; done
+		timeout 10 tail --pid=$gp -f /dev/null || { echo "SMOKE hung at exit: not exited 10 s after SMOKE done, killed"; pkill -KILL -P $gp; kill $gp 2>/dev/null; }) &
+	wait $gp || echo "SMOKE exit=$?"
+} | tee run.log | grep -E "^SMOKE|^RDCAP triggered|^Vulkan|^OpenGL|ERROR" || true
 grep -q "^SMOKE exit=124" run.log && echo "SMOKE timeout after $((seconds + 60)) s, killed; last output: $(grep -v "^SMOKE exit=" run.log | tail -1)"
 [ -n "$rdc" ] && ls "$rdc"/*.rdc
+grep -q "^SMOKE hung at exit" run.log && exit 1
 exit 0

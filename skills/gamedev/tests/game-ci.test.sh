@@ -44,6 +44,14 @@ CREATIVE_CI_LOG=$T/hang.jsonl STUB_EXIT_HANG=1 ci --perf-max-load 0 --no-wine --
 ok "T2123: a capture that does not exit within 10 s of SMOKE done fails, rc 1" \
 	'[ "$(rc)" = 1 ] && jq -e ".stages.capture.status == \"fail\" and .stages.capture.hung_at_exit == true and .stages.capture.seconds <= 14" "$T/ci-hang/summary.json" >/dev/null'
 
+SP=$T/smoke; mkdir -p "$SP"; cp "$P/export_presets.cfg" "$SP/"; : >"$STUB_CALLS"
+"$here/scripts/godot-smoke.sh" --seconds 1 "$SP" >"$T/out" 2>&1; echo $? >"$T/rc"
+ok "T2126: godot-smoke runs the game on X11 through weston's Xwayland (the Wayland driver can hang at exit)" \
+	'[ "$(rc)" = 0 ] && grep -q "^weston .*--xwayland" "$STUB_CALLS" && grep -q "^game .*--display-driver x11" "$STUB_CALLS"'
+t0=$(date +%s); STUB_GAME_HANG=1 "$here/scripts/godot-smoke.sh" --no-export --seconds 1 "$SP" >"$T/out" 2>&1; echo $? >"$T/rc"; t1=$(date +%s)
+ok "T2126: a smoke run not exited 10 s after SMOKE done fails, rc 1, within 14 s" \
+	'[ "$(rc)" = 1 ] && [ $((t1 - t0)) -le 14 ] && grep -q "^SMOKE done" "$T/out" && grep -q "^SMOKE hung at exit" "$T/out"'
+
 STUB_P99=40.00 ci --perf-max-load 999 --out "$T/ci1"
 ok "T539: p99 x4 vs baseline -> stages.perf fail, rc 1" '[ "$(rc)" = 1 ] && jq -e ".stages.perf.status == \"fail\" and .stages.perf.rc == 1 and (.stages.perf.line | test(\"p99_ms=40.00 > ceil=\"))" "$S" >/dev/null'
 
