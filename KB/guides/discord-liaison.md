@@ -142,7 +142,7 @@ runaway loop), `LIAISON_IMAGES_PER_DAY` (5), `LIAISON_JOBS_MAX` (3), `LIAISON_JO
 A friend's bot (owner rule dc02: friends' agents post requests) is handled like a friend: 👀, inbox, hand-off, jobs; any
 other bot keeps the old handling (`bot="true"`, no 👀). `liaison/friendbots.py` `Gate` runs in `check` under the state lock.
 1. Its user id: Developer Mode → right-click the bot → Copy User ID (or `author_id` of its message in a liaison log).
-2. Add: `DISCORD_FRIEND_BOTS=<id> [<id>…]` in config.env; remove: delete the id. No restart: every tick reads config.env.
+2. Add: `DISCORD_FRIEND_BOTS=<id>[,<id>…]` in config.env (commas: a space breaks sourcing config.env); remove: delete the id. No restart: every tick reads config.env.
 3. Limits per bot: `DISCORD_FRIEND_BOT_PER_10MIN` (6), `DISCORD_FRIEND_BOT_PER_DAY` (30, UTC day), loop guard
    `DISCORD_FRIEND_BOT_LOOP_TURNS` (3 answers to our replies in one thread with no human between). Over = dropped,
    one line in `discord-liaison/logs/friend-bots.log`, no reply; counts in `state/friend-bots.json`.
