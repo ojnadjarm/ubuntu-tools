@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>agents avatar</title>
+<body style="margin:0;background:#000">
+<canvas id="out" width="1024" height="1024"></canvas>
+<script type="module">
+/* The bot's avatar: the dashboard Office Familiars as a group portrait on a sunburst disc. */
+import * as T from "/dashboard/static/next/vendor/three.sub.js";
+import { creatures } from "/dashboard/static/next/js/office/gl/creatures.js";
+import { genome } from "/dashboard/static/next/js/familiars/genome.js";
+
+const S = 2048, q = new URLSearchParams(location.search);
+/* The crew, far to near: id, role, pose, x, y, z, yaw, scale, light. */
+const CREW = [
+  ["sinsmas-party", "manager", "idle", 0.0, 1.76, -1.5, 0, 1.0, 0.8],
+  ["spidey-pr-dashboard", "manager", "idle", -0.98, 1.02, -1.0, 0.3, 1.0, 0.9],
+  ["mosaico", "manager", "idle", 0.98, 1.02, -1.0, -0.3, 1.0, 0.9],
+  ["orchestrator", "ceo", "working", 0, 0, 0.9, 0, 1.0, 1],
+  ["discord", "po", "idle", -0.9, 0.0, 1.5, 0.3, 0.94, 1],
+  ["tiny-epic-narrator", "manager", "idle", 0.92, 0.0, 1.5, -0.3, 0.94, 1],
+];
+const list = CREW.map(([id, role, pose, x, y, z, yaw, scale, l]) => ({ id, role, pose, x, y, z, yaw, scale, light: [l, l, l * 1.04],
+  live: role === "ceo" ? { lamp: "ok", motes: CREW.filter((c) => c[1] !== "ceo").map((c) => ({ id: c[0], hue: genome(c[0], c[1]).hue })) } : undefined }));
+
+const gl = document.createElement("canvas"); gl.width = gl.height = S;
+const r = new T.WebGLRenderer({ canvas: gl, alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(S, S, false); r.setClearColor(0x000000, 0);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(+(q.get("fov") || 17), 1, 0.1, 100);
+cam.position.set(0, 2.25, 12); cam.lookAt(0, +(q.get("cy") || 1.76), 0);
+const C = creatures(scene);
+C.set(list);
+const t0 = +(q.get("t") || 4.0);
+const N = 172;
+for (let i = 0; i <= N; i++) C.step(t0 - (N - i) / 30, 1 / 30);
+r.render(scene, cam);
+
+const big = document.createElement("canvas"); big.width = big.height = S;
+const c = big.getContext("2d"), H = S / 2, CY = S * 0.47;
+let g = c.createRadialGradient(H, CY, 0, H, CY, S * 0.74);
+[[0, "#fff1cf"], [0.2, "#ffd596"], [0.42, "#f0935f"], [0.62, "#b6504f"], [0.82, "#3a2a5c"], [1, "#151a38"]].forEach(([o, col]) => g.addColorStop(o, col));
+c.fillStyle = g; c.fillRect(0, 0, S, S);
+c.save(); c.translate(H, CY); c.globalCompositeOperation = "soft-light";
+for (let i = 0; i < 24; i++) { c.rotate(Math.PI / 12); c.fillStyle = i % 2 ? "rgba(255,244,214,.34)" : "rgba(40,20,70,.2)"; c.beginPath(); c.moveTo(0, 0); c.lineTo(S * 1.2, -S * 0.079); c.lineTo(S * 1.2, S * 0.079); c.fill(); }
+c.restore();
+[[0.335, 10, "rgba(255,246,224,.55)"], [0.39, 4, "rgba(77,255,160,.5)"]].forEach(([k, w, col]) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(H, CY, S * k, 0, 7); c.stroke(); });
+g = c.createLinearGradient(0, S * 0.62, 0, S); g.addColorStop(0, "rgba(21,26,56,0)"); g.addColorStop(1, "rgba(21,26,56,.9)");
+c.fillStyle = g; c.fillRect(0, 0, S, S);
+
+c.save(); c.filter = "blur(26px) brightness(0)"; c.globalAlpha = 0.5; c.drawImage(gl, 0, 14); c.restore();
+c.drawImage(gl, 0, 0);
+c.save(); c.filter = "blur(30px)"; c.globalCompositeOperation = "screen"; c.globalAlpha = 0.22; c.drawImage(gl, 0, 0); c.restore();
+g = c.createRadialGradient(H, H, S * 0.36, H, H, S * 0.72); g.addColorStop(0, "rgba(10,10,30,0)"); g.addColorStop(1, "rgba(10,10,30,.55)");
+c.fillStyle = g; c.fillRect(0, 0, S, S);
+
+const out = document.getElementById("out").getContext("2d");
+out.imageSmoothingQuality = "high"; out.drawImage(big, 0, 0, 1024, 1024);
+out.canvas.toBlob((b) => fetch("/save", { method: "POST", body: b }), "image/png");
+</script>
