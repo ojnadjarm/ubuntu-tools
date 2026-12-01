@@ -1,0 +1,158 @@
+"""discord-liaison usage [--dry-run]: the daily #general post of the weekly plan % and the Discord projects' share (T2075)."""
+import datetime as dt
+import glob
+import json
+import os
+import subprocess
+import sys
+from zoneinfo import ZoneInfo
+
+# USD per million tokens (input, output, cache write 5m, cache write 1h, cache read): Claude Code's baked model catalog.
+PRICES = {
+    'claude-fable-5-2': (8, 40, 10, 16, 0.2),
+    'claude-fable-5-1': (10, 50, 12.5, 20, 0.25),
+    'claude-fable-5': (10, 50, 12.5, 20, 1),
+    'claude-opus-5-5': (4, 20, 5, 8, 0.2),
+    'claude-opus-5': (5, 25, 6.25, 10, 0.5),
+    'claude-sonnet-5-5': (2, 10, 2.5, 4, 0.1),
+    'claude-sonnet-5': (2, 10, 2.5, 4, 0.2),
+    'claude-haiku-5-5': (0.1, 0.5, 0.125, 0.2, 0.01),
+    'claude-haiku-4-5': (1, 5, 1.25, 2, 0.1),
+}
+FAMILY = {'fable': 'claude-fable-5-2', 'opus': 'claude-opus-5-5', 'sonnet': 'claude-sonnet-5-5', 'haiku': 'claude-haiku-5-5'}
+COORD = 'coordinación'
+TZ = ZoneInfo('Europe/Madrid')
+DAYS = ('lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom')
+TOP = 5
+
+
+def price(model):
+    """The price row of a model id, by exact id or by family; None for synthetic or unknown turns."""
+    model = (model or '').split('[')[0]
+    if model in PRICES:
+        return PRICES[model]
+    fam = next((f for f in FAMILY if f in model), None)
+    return PRICES[FAMILY[fam]] if fam else None
+
+
+def weight(model, u):
+    """API list cost of one turn's usage, the proxy for its plan weight."""
+    p = price(model)
+    if not p:
+        return 0.0
+    write = u.get('cache_creation_input_tokens') or 0
+    hour = min(write, (u.get('cache_creation') or {}).get('ephemeral_1h_input_tokens') or 0)
+    return ((u.get('input_tokens') or 0) * p[0] + (u.get('output_tokens') or 0) * p[1] + (write - hour) * p[2]
+            + hour * p[3] + (u.get('cache_read_input_tokens') or 0) * p[4]) / 1e6
+
+
+class Classifier:
+    """Maps a session's start directory to its Discord bucket (a project id or COORD), or None when it is not Discord."""
+
+    def __init__(self, home, projects):
+        ag = os.path.join(home, 'agents')
+        self.roots = [(os.path.join(ag, d), COORD) for d in ('po-discord', 'discord-liaison', 'discord-bot')]
+        for p in projects:
+            self.roots.append((os.path.join(ag, f'po-{p["id"]}'), p['id']))
+            if p.get('clone'):
+                self.roots.append((os.path.join(home, p['clone'].removeprefix('~/')), p['id']))
+        self.roots.sort(key=lambda r: -len(r[0]))
+
+    def bucket(self, cwd):
+        for root, name in self.roots:
+            if cwd == root or cwd.startswith(root + '/') or cwd.startswith(root + '-wt-'):
+                return name
+        return None
+
+
+def tally(root, start, end, classify):
+    """(all weighted, {bucket: weighted}) over the assistant turns in [start, end), each message counted once."""
+    total, buckets, seen = 0.0, {}, set()
+    for f in glob.glob(os.path.join(root, '*', '**', '*.jsonl'), recursive=True):
+        try:
+            if os.path.getmtime(f) < start.timestamp():
+                continue
+            lines = open(f, errors='replace').read().splitlines()
+        except OSError:
+            continue
+        cwd, turns = None, []
+        for line in lines:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            cwd = cwd or r.get('cwd')
+            if r.get('type') == 'assistant' and r.get('timestamp'):
+                turns.append(r)
+        name = classify.bucket(cwd) if cwd else None
+        for r in turns:
+            m = r.get('message') or {}
+            k = (m.get('id'), r.get('requestId'))
+            when = dt.datetime.fromisoformat(r['timestamp'].replace('Z', '+00:00'))
+            if k in seen or not start <= when < end:
+                continue
+            seen.add(k)
+            w = weight(m.get('model'), m.get('usage') or {})
+            total += w
+            if name:
+                buckets[name] = buckets.get(name, 0.0) + w
+    return total, buckets
+
+
+def pct(x):
+    """A percentage in Spanish style: one decimal under 10 (comma), none above."""
+    return (f'{x:.1f}'.replace('.', ',').replace(',0', '') if x < 10 else f'{x:.0f}') + '%'
+
+
+def render(week, resets, total, buckets):
+    """The Spanish post: week used %, its reset, the Discord share of the plan and of the used part, top projects."""
+    r = resets.astimezone(TZ) + dt.timedelta(seconds=30)
+    head = f'Plan semanal: {pct(week)} usado (reinicia {DAYS[r.weekday()]} {r:%H:%M}).'
+    disc = sum(buckets.values())
+    share = disc / total if total else 0.0
+    if not disc:
+        return f'{head} Proyectos Discord: 0% del plan.'
+    ranked = sorted(((v, k) for k, v in buckets.items() if v > 0), key=lambda r: (-r[0], r[1]))
+    parts = [(k, v) for v, k in ranked[:TOP]] + ([('otros', sum(v for v, _ in ranked[TOP:]))] if ranked[TOP:] else [])
+    split = ', '.join(f'{k} {pct(v / total * week)}' for k, v in parts)
+    return f'{head} Proyectos Discord: {pct(share * week)} del plan ({pct(share * 100)} de lo usado): {split}.'
+
+
+def report(plan, root, home, projects, now):
+    """The post for a `plan-usage --json` reading; None when it has no weekly figure."""
+    w = (plan or {}).get('week') or {}
+    if w.get('pct') is None or not w.get('resets_at'):
+        return None
+    resets = dt.datetime.fromisoformat(w['resets_at'])
+    total, buckets = tally(root, resets - dt.timedelta(days=7), now, Classifier(home, projects))
+    return render(float(w['pct']), resets, total, buckets)
+
+
+def main(argv, env=None):
+    env = dict(os.environ) if env is None else env
+    dry = '--dry-run' in argv
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    home = env.get('HOME') or os.path.expanduser('~')
+    projects = json.load(open(os.path.join(here, 'projects.json')))['projects']
+    r = subprocess.run(['plan-usage', '--json'], capture_output=True, text=True, timeout=60, env=env)
+    try:
+        plan = json.loads(r.stdout)
+    except ValueError:
+        plan = None
+    root = os.path.join(env.get('HARNESS_CONTEXT_DIR') or os.path.join(home, '.claude'), 'projects')
+    text = report(plan, root, home, projects, dt.datetime.now(dt.timezone.utc))
+    if text is None:
+        print('discord-liaison usage: no weekly reading from plan-usage; nothing posted', file=sys.stderr)
+        return 1
+    if dry:
+        print(text)
+        return 0
+    channel = env.get('DISCORD_USAGE_CHANNEL') or env.get('DISCORD_GENERAL_ID') or ''
+    if not channel.isdigit():
+        print('discord-liaison usage: no DISCORD_USAGE_CHANNEL or DISCORD_GENERAL_ID; nothing posted', file=sys.stderr)
+        return 1
+    return subprocess.run(['outbox-post', 'discord', channel, '-'], input=text, text=True, env=env).returncode
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

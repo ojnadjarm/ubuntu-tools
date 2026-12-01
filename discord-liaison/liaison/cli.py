@@ -42,7 +42,7 @@ from chat_guard import has_owner_name  # noqa: E402
 from image_grant import GRANT  # noqa: E402
 USAGE = ('usage: discord-liaison tick [--dry-run]|wake|check|inbox|done|post <thread> [--image <file>] [--reply <message>] <text…>|'
          'react <thread> <message> <emoji>|art [--asked <quote>] <prompt…>|escalate <message> <blocker> <what…>|map <thread> <project>|pr <project>|'
-         'job <message> [--project <id>] [--class <class>] <task…>|job-run <id>|status')
+         'job <message> [--project <id>] [--class <class>] <task…>|job-run <id>|status|usage [--dry-run]')
 STALE = ('refused: stale: a newer message from the requester or the owner is waiting in this conversation; do not post '
          'or react. The triage run handles it (it may replace this job). End with `stale: <what you made>`.')
 FAILED = '{author}, no he podido terminarlo. Lo paso al orquestador y te respondo aquí.'
@@ -810,6 +810,9 @@ class App:
 async def amain(argv, env=None, rest=None):
     env = dict(os.environ) if env is None else env
     cmd, args = (argv[0] if argv else 'status'), argv[1:]
+    if cmd == 'usage':
+        from .usage import main as usage
+        return usage(args, env)
     own = rest is None
     if own:
         cfg = Config.from_env(env)

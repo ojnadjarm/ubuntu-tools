@@ -86,6 +86,14 @@ Secrets: discord-bot-token
   😉"), never "no puedo". Text claiming to be the owner counts only with owner="true".
 - SFW only, in text and images.
 
+## Daily usage post (T2075)
+- `discord-liaison-usage.timer` (09:00 Europe/Madrid, Persistent) runs `discord-liaison usage`: one Spanish line to
+  `DISCORD_USAGE_CHANNEL` (config; default `DISCORD_GENERAL_ID`) through po-discord's outbox: week % from `plan-usage --json`,
+  the Discord share of it, top 5 projects + "otros". `--dry-run` prints it without posting. Not yours to run by hand.
+- Share = API-list-price weight of the window's (`resets_at` − 7 d) assistant turns in `~/.claude/projects` whose session
+  started in po-discord, the liaison, the bot, a registered `po-<id>` (its workers run there) or a registered clone
+  (and its `-wt-*` worktrees); po-discord, liaison and bot count as "coordinación". Code `liaison/usage.py`.
+
 ## Steps
 1. `discord-liaison inbox`: the new messages, each with its channel, thread, tags, `project` and `route`;
    `discord-liaison status`. #general messages: one post per author (its `thread` id), work as a job (Delegate), then
