@@ -5,10 +5,27 @@
 # (po-new --parent), org seat, thread route, po@<id>.path + discord-liaison-relay@<id>.path via `pc units enable --apply`,
 # one line to the owner's chat DM. Each step runs once: a re-run is a no-op (`--repo` later fills a null repo; `--rule`
 # on a hired project changes that rule and re-renders the manager's project block, T1694: only on the owner's word).
+# Then the memory domain <id> (T2117): card, OWNER, domains.map rows (manager folder, seat, clone), each only when missing.
 # Exit 0 hired or already hired, 1 a step failed (says which), 2 refused. Then: po-ask <id> --from router … the request.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 . "$HOME/agents/bin/env.sh"
 D="$HOME/agents/discord-liaison"; B="$HOME/agents/discord-bot"
 export PYTHONPATH="$D:$B"
-exec "$B/.venv/bin/python" -m liaison.managers hire "$@"
+"$B/.venv/bin/python" -m liaison.managers hire "$@" || exit
+id=$1; M=${MEMORY_HOME:-$HOME/memory}; card="$M/domains/$id/DOMAIN.md"
+po="${LIAISON_PO_HOME:-$HARNESS_HOME}/po-$id"
+IFS=$'\t' read -r name clone < <(jq -r --arg id "$id" '.projects[] | select(.id == $id) | [.name, .clone // ""] | join("\t")' \
+  "${LIAISON_REGISTRY:-$D/projects.json}")
+made=()
+if [ ! -e "$card" ]; then
+  mkdir -p "${card%/*}" && printf '# %s: project memory (%s, a Discord project)\n\nManaged by po-%s; its lessons arrive by `memory note --domain %s`.\n' \
+    "$id" "$name" "$id" "$id" >"$card" && echo "po-$id" >"${card%/*}/OWNER" || { echo "failed: memory card $card"; exit 1; }
+  made+=(card)
+fi
+for where in "${po/#$HOME/\~}" "seat:$id" ${clone:+"$clone"}; do
+  grep -qE "^${where//./\\.}[[:space:]]" "$M/domains.map" && continue
+  printf '%-37s %s\n' "$where" "$id" >>"$M/domains.map" || { echo "failed: domains.map row $where"; exit 1; }
+  made+=("map $where")
+done
+[ ${#made[@]} = 0 ] || echo "memory domain $id: ${made[*]}"
