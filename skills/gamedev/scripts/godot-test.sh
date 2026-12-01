@@ -29,5 +29,9 @@ godot --headless --audio-driver Dummy --path "$proj" -s addons/gut/gut_cmdln.gd 
 rc=$?
 set -e
 grep -E "^\s*(Tests|Passing|Failing|Pending|Asserts|Time)\b|FAILED|---- All tests passed" "$proj/gut.log" | sed 's/^\s*/TEST /'
+# GUT skips a test file that fails to parse and still exits 0
+if grep -E 'Failed to load script "[^"]*"' "$proj/gut.log" | sed 's/^.*Failed to load script/TEST FAILED parse: script/'; then
+	[ "$rc" -ne 0 ] || rc=1
+fi
 echo "TEST junit=$junit rc=$rc"
 exit $rc
