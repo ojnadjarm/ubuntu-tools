@@ -51,6 +51,16 @@ print(n)
 EOF
 )
 is "registry: 12 bad rows and names refused" "$nbad" 12
+meth=$(python3 -I - "$A/lib" <<'EOF'
+import sys; sys.path.insert(0, sys.argv[1]); from vault import registry
+row = {"class": "free", "used_in": "x", "modes": ["proxy"], "hosts": ["a.example"], "paths": ["/"]}
+out = [",".join(registry.entry("x", dict(row, methods=["GET", "PATCH"])).methods)]
+try: registry.entry("x", dict(row, methods=["TRACE"])); out.append("accepted")
+except registry.RegistryError: out.append("refused")
+print(*out)
+EOF
+)
+is "registry: methods may list PATCH; an unknown method (TRACE) still raises" "$meth" "GET,PATCH refused"
 
 # 2. Admin with MemorySealer: add, re-add, replace, unknown, class rules, list and log hold no value.
 adm=$(python3 -I - "$A/lib" "$W/registry.toml" "$W/mem" "$VALUE" <<'EOF'

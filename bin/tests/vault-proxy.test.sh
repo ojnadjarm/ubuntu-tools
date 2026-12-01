@@ -63,7 +63,7 @@ is "policy: openrouter (ruled) needs the requester's words for an AI image; caps
    "$(sed -n 3p <<<"$unit")" "None | True | True | 2.0 10.0 usage.cost"
 
 # 2. Fake upstream: records each call and whether the right credential came with it; echoes it on /echo.
-printf '%s' "$VALUE" >"$W/creds/fleet.openrouter"; printf '%s' "$VALUE" >"$W/creds/fleet.selftest-card"
+for n in openrouter selftest-card selftest-patch selftest-nopatch; do printf '%s' "$VALUE" >"$W/creds/fleet.$n"; done
 cat >"$W/up.py" <<'PY'
 import base64, http.server, json, sys
 w = sys.argv[1]; want = "Bearer " + open(f"{w}/creds/fleet.openrouter").read(); state = {"usage": 1.0}
@@ -84,6 +84,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.note(); self.rfile.read(int(self.headers["Content-Length"])); state["usage"] += 0.12
         self.reply(200, {"data": [{"b64_json": base64.b64encode(b"\x89PNG\r\n\x1a\nmock").decode()}], "usage": {"cost": 0.12}})
+    def do_PATCH(self):
+        self.note(); self.rfile.read(int(self.headers.get("Content-Length") or 0)); self.reply(200, {"patched": True})
 s = http.server.HTTPServer(("127.0.0.1", 0), H); open(f"{w}/up.port", "w").write(str(s.server_port)); s.serve_forever()
 PY
 python3 -I "$W/up.py" "$W" & PIDS+=($!)
@@ -92,12 +94,16 @@ cat >"$W/fake-creds" <<'EOF'
 printf 'FAKESEAL %s\n' "${3#--name=}" >"$5"
 EOF
 chmod +x "$W/fake-creds"
-for n in openrouter selftest-card; do printf 'FAKESEAL fleet.%s\n' "$n" >"$W/store/fleet.$n"; done
+for n in openrouter selftest-card selftest-patch selftest-nopatch; do printf 'FAKESEAL fleet.%s\n' "$n" >"$W/store/fleet.$n"; done
 systemd-socket-activate -l "$W/seal.sock" --inetd -a \
   python3 -I "$A/vault/fleet-vault-seal" --store "$W/store" --creds-bin "$W/fake-creds" --peer "$me" 2>/dev/null &
 PIDS+=($!)
 cp "$A/vault/registry.toml" "$W/registry.toml"
 printf '\n[secret.selftest-card]\nclass = "critical"\nused_in = "fixture card"\nmodes = ["proxy"]\nhosts = ["example.org"]\npaths = ["/"]\n' >>"$W/registry.toml"
+for n in selftest-patch:'"GET", "PATCH"' selftest-nopatch:'"GET", "POST", "PUT", "DELETE"'; do
+  printf '\n[secret.%s]\nclass = "free"\nused_in = "fixture row"\nmodes = ["proxy"]\nhosts = ["example.org"]\npaths = ["/api/v1/"]\nmethods = [%s]\n' \
+    "${n%%:*}" "${n#*:}" >>"$W/registry.toml"
+done
 wait-for --label vault-proxy-up --every 0.1 --until "test -s '$W/up.port' && test -S '$W/seal.sock'" >/dev/null
 python3 -I "$A/vault/fleet-vaultd" --registry "$W/registry.toml" --state "$W/state" --socket "$FLEET_VAULT_SOCKET" \
   --seal-socket "$W/seal.sock" --cred-dir "$W/creds" --clients "$me" --upstream "http://127.0.0.1:$(cat "$W/up.port")" \
@@ -169,6 +175,14 @@ is "list: openrouter sealed, last use set, uses and refusals counted" "$last" "s
 all="$lg$(cat "$W"/g? "$W/c1" "$W/d.out" "$W/state/uses.jsonl" "$W/s.tsv" "$W/ledger.tsv")"
 ev "values: the fake value never in an output, a log or the spend files" '! grep -qF "$VALUE" <<<"$all"'
 ev "leases: no full lease id in the broker's log or output" '! grep -qF -e "$L1" -e "$LC" -e "$LM" "$W/state/uses.jsonl" "$W/d.out"'
+
+# 7b. PATCH: forwarded for a secret that lists it, with the credential; refused (405) where it is not listed.
+LP=$("$S" grant selftest-patch --ticket T9005 2>/dev/null); LN=$("$S" grant selftest-nopatch --ticket T9005 2>/dev/null)
+: >"$W/up.log"
+p1=$(code -X PATCH -H 'Content-Type: application/json' -d '{}' "$FLEET_VAULT_URL/$LP/selftest-patch/api/v1/me")
+p2=$(code -X PATCH -H 'Content-Type: application/json' -d '{}' "$FLEET_VAULT_URL/$LN/selftest-nopatch/api/v1/me")
+is "PATCH listed: 200 forwarded with the credential; not listed: 405, no upstream call" \
+   "$p1 $p2 $(tr '\n' '|' <"$W/up.log")" "200 405 PATCH /api/v1/me True|"
 
 # 8. Live, read-only: the image key's 5 routes for this user (only once the vault is installed).
 if [ -r /etc/fleet-vault/registry.toml ]; then

@@ -10,7 +10,7 @@ HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9]
 LEGACY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 ROW_FIELDS = {"class", "used_in", "modes", "rules", "hosts", "paths", "legacy", "reissue", "max_age_days", "check",
               "cap_usd", "month_cap_usd", "cost", "routes", "methods", "oauth", "scheme", "reissue_then"}
-METHODS = ("GET", "POST", "PUT", "DELETE")
+METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 OAUTH_KEYS = {"client", "token", "authorize"}
 CHECK = re.compile(r"^[a-z][a-z0-9-]{0,40}$")
 SCHEMES = ("Bearer", "Bot")

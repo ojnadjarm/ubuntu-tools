@@ -44,10 +44,7 @@ def make_handler(gate):
             req = Request(self.command, "/" + parts[3], u.query, dict(self.headers.items()), body)
             self._send(gate.forward(parts[1], parts[2], req))
 
-        do_GET = do_POST = do_PUT = do_DELETE = _serve
-
-        def do_PATCH(self):
-            self._plain(405, "method not allowed")
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _serve
 
     return Handler
 
