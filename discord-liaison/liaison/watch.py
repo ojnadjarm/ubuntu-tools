@@ -1,6 +1,8 @@
-"""Read-only polls: new messages in the forum's active threads, and #general messages that mention the bot."""
+"""Read-only polls: new messages in the forum's active threads and mapped threads, and #general messages that mention the bot."""
 import os
 import re
+
+from discordbot.rest import RestError
 
 CDN = ('https://cdn.discordapp.com/', 'https://media.discordapp.net/')
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
@@ -55,8 +57,8 @@ def lost(m):
 
 
 class Watcher:
-    def __init__(self, rest, guild_id, forum_id, cdn=CDN):
-        self.rest, self.guild_id, self.forum_id, self.cdn = rest, guild_id, forum_id, cdn
+    def __init__(self, rest, guild_id, forum_id, cdn=CDN, bound=()):
+        self.rest, self.guild_id, self.forum_id, self.cdn, self.bound = rest, guild_id, forum_id, cdn, bound
         self.me, self.role = '', None
 
     async def ident(self):
@@ -72,20 +74,45 @@ class Watcher:
         act = await self.rest.call('GET', f'/guilds/{self.guild_id}/threads/active')
         return [t for t in act.get('threads', []) if t.get('parent_id') == self.forum_id]
 
+    async def outside(self, seen):
+        """The `bound` (mapped) threads of the guild outside the forum (T2135); a 403/404 one is skipped."""
+        out = []
+        for tid in self.bound:
+            if tid in seen:
+                continue
+            try:
+                t = await self.rest.channel(tid)
+            except RestError as e:
+                if e.status in (403, 404):
+                    continue
+                raise
+            if t.get('type') in (11, 12) and t.get('guild_id') == self.guild_id and t.get('parent_id') != self.forum_id:
+                out.append(t)
+        return out
+
     async def poll(self, cursor):
         """Return (messages, cursor); an empty cursor only seeds it, so old history never wakes the LLM."""
         if not self.me:
             self.me = (await self.rest.me())['id']
         names = {t['id']: t['name'] for t in (await self.rest.channel(self.forum_id)).get('available_tags', [])}
         seed, cur, out = not cursor, dict(cursor, _seeded='1'), []
-        for t in await self.threads():
+        forum = await self.threads()
+        bound = await self.outside({t['id'] for t in forum})
+        for t in forum + bound:
             tid, last = t['id'], cursor.get(t['id'], '0')
+            # A mapped thread seen for the first time only seeds: its history predates the map.
+            quiet = seed or (t in bound and tid not in cursor)
             params = {'limit': '50'} if last == '0' else {'limit': '50', 'after': last}
-            msgs = await self.rest.call('GET', f'/channels/{tid}/messages', params=params)
+            try:
+                msgs = await self.rest.call('GET', f'/channels/{tid}/messages', params=params)
+            except RestError as e:
+                if t not in bound or e.status not in (403, 404):
+                    raise
+                continue
             for m in sorted((m for m in msgs if int(m['id']) > int(last)), key=lambda m: int(m['id'])):
                 cur[tid] = m['id']
                 a = m.get('author', {})
-                if seed or a.get('id') == self.me:
+                if quiet or a.get('id') == self.me:
                     continue
                 out.append({'id': m['id'], 'thread_id': tid, 'thread': t.get('name', ''),
                             'tags': [names[i] for i in t.get('applied_tags', []) if i in names],

@@ -182,7 +182,8 @@ class App:
         return msgs, cur
 
     async def poll(self, save):
-        w = Watcher(self.rest, self.guild, self.forum, self.cdn)
+        bound = [tid for tid, th in self.state.threads.items() if th.get('project')]
+        w = Watcher(self.rest, self.guild, self.forum, self.cdn, bound)
         msgs, cur = await w.poll(self.state.cursor)
         gid = await self.general_id(save)
         if gid:
@@ -381,8 +382,8 @@ class App:
         return 0
 
     async def allowed(self, tid):
-        """True for a thread of the forum or #general: the only places the liaison may post or react. A lookup error
-        other than 403/404 is raised (transient: the caller may retry)."""
+        """True for a thread of the forum, a guild thread mapped to a project (T2135) or #general: the only places the
+        liaison may post or react. A lookup error other than 403/404 is raised (transient: the caller may retry)."""
         if self.general and tid == self.general:
             return True
         try:
@@ -391,7 +392,10 @@ class App:
             if e.status in (403, 404):
                 return False
             raise
-        return bool(self.forum) and ch.get('parent_id') == self.forum
+        if bool(self.forum) and ch.get('parent_id') == self.forum:
+            return True
+        return (ch.get('type') in (11, 12) and ch.get('guild_id') == self.guild
+                and bool((self.state.thread(tid) or {}).get('project')))
 
     def image_ok(self, path):
         """A PNG/JPEG made by `art` (<= 10 MB), or a PNG/JPEG/GIF/WebP/MP4/PDF inside a job's folder or a `media_roots`
@@ -793,12 +797,16 @@ class App:
             f.write(f'AI image grant: "{" ".join(asks[0].split())[:500]}"\n' if asks else '')
         return path
 
-    def map(self, args):
+    async def map(self, args):
         if len(args) != 2 or self.registry.get(args[1]) is None:
             print(f'refused: unknown project; known: {", ".join(self.registry.projects)}')
             return 3
-        self.state.put_thread(args[0], project=args[1])
-        print(f'thread {args[0]} -> {args[1]}')
+        try:
+            parent = (await self.rest.channel(args[0])).get('parent_id', '')
+        except RestError:
+            parent = ''
+        self.state.put_thread(args[0], project=args[1], **({'parent': parent} if parent else {}))
+        print(f'thread {args[0]} -> {args[1]}' + (f' (outside the forum, parent {parent})' if parent and parent != self.forum else ''))
         return 0
 
     def pr(self, args):
@@ -829,6 +837,9 @@ class App:
             print(f'project {p["id"]}  {p["repo"]}  route {self.registry.route(p["id"])}')
         print(f'friend bots {" ".join(sorted(self.friends))}' if self.friends else
               'friend bots none (DISCORD_FRIEND_BOTS empty: id needed)')
+        for tid, th in self.state.threads.items():
+            if th.get('project') and th.get('parent', self.forum) != self.forum:
+                print(f'thread {tid} -> {th["project"]}  outside the forum (parent {th["parent"]})')
         return 0
 
 
@@ -844,7 +855,7 @@ async def amain(argv, env=None, rest=None):
         rest = make_rest(cfg, env, 'discord-liaison')
     app = App(env, rest)
     try:
-        if cmd in ('tick', 'post', 'react'):
+        if cmd in ('tick', 'post', 'react', 'map'):
             return await getattr(app, cmd)(args)
         if cmd == 'job-run':
             return await app.job_run(args)
@@ -856,7 +867,7 @@ async def amain(argv, env=None, rest=None):
             return 0
         if cmd in ('inbox', 'status'):
             return getattr(app, cmd)()
-        if cmd in ('map', 'pr', 'art', 'job'):
+        if cmd in ('pr', 'art', 'job'):
             return getattr(app, cmd)(args)
         if cmd == 'escalate':
             return app.escalate(args)
