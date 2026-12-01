@@ -135,6 +135,12 @@ out=$(st T924 "Edit $P/gam/two/y."); rc=$?
   && ok 'status: mapped project with no status folder fails' || nok 'status none' "rc=$rc $out"
 out=$(st T925 "Edit $P/ownd/a, $P/sec/b, $S/bin/c and $S/po-zeb/state/RUNS.md."); rc=$?
 [ "$rc" = 0 ] && ok 'status: PO, protected and harness folders are quiet' || nok 'status quiet' "rc=$rc $out"
+# T2078: a folder named only inside the Out of scope item is fenced off, not worked on.
+out=$(st T926 $'2. **Where**: ~/x.\n4. **Out of scope, never touch**: '"$P/zeb"$',\n   '"$P/gam/two"$'.\n5. **Claim**: none.'); rc=$?
+[ "$rc" = 0 ] && ok 'status: folders only in Out of scope pass' || nok 'status out of scope' "rc=$rc $out"
+out=$(st T927 $'2. **Where**: '"$P/zeb/src"$'.\n4. **Out of scope**: '"$P/zeb"'.'); rc=$?
+[ "$rc" = 1 ] && grep -qx "FAIL $WORK/T927.md: missing status $S/po-zeb/state/BACKLOG.md" <<<"$out" \
+  && ok 'status: the same folder in Where still needs its status' || nok 'status where and out of scope' "rc=$rc $out"
 
 [ "$bad" = 0 ] && echo "all brief-check cases pass" || echo "FAILURES"
 exit "$bad"

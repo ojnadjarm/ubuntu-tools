@@ -140,6 +140,7 @@ def missing(path):
 
 PATHS = re.compile(r'(?:~|\$\{?HOME\}?)(?:/[^\s`\'"()<>|;,*]*)+|(?<![\w:/.~}-])/[\w.@+-]+(?:/[^\s`\'"()<>|;,*]*)*')
 FOLDERS = re.compile(r'^Folders:(.*)$', re.M)
+OUT_OF_SCOPE = re.compile(r'^\s*\d+\.\s*\**\s*(?i:out of scope).*(?:\n(?!\s*\d+\.\s|[A-Z][\w-]*:).*)*', re.M)
 
 
 def _abs(w):
@@ -177,7 +178,7 @@ def status_misses(text):
     po_domains = {d for w, d, _ in rows if os.path.dirname(_abs(w)) == harness and os.path.basename(_abs(w)).startswith('po-')
                   and po(os.path.basename(_abs(w))[3:])} | {d for _, d, _ in rows if po(d)}
     out = []
-    for m in PATHS.finditer(text):
+    for m in PATHS.finditer(OUT_OF_SCOPE.sub('', text)):
         path = _abs(m.group(0).rstrip('.:'))
         hits = [k for k in owners if path == k or path.startswith(k.rstrip('/') + '/')]
         if not hits:
