@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T1591: test-changes on throwaway git repos: no change, new test files, pure additions, renames, changed test with/without a note, removed/weakened/skipped/deleted tests in 5 dialects, --ticket base, --scope, dir notes, non-repo.
+# T1591: test-changes on throwaway git repos (T2148: GUT test_*.gd): no change, new test files, pure additions, renames, changed test with/without a note, removed/weakened/skipped/deleted tests in 5 dialects, --ticket base, --scope, dir notes, non-repo.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
@@ -102,6 +102,13 @@ out=$("$TC" --repo "$R" --ticket T4 --scope py); is '--ticket --scope py: dirty 
 out=$("$TC" --repo "$R" --ticket T4); is '--ticket: dirty js in' "$(grep -c '^- ' <<<"$out")" 2
 "$TC" --repo "$R" --ticket T3 >/dev/null; is '--ticket T3 (new file only, js dirty): exit 1 for js' $? 1
 "$TC" --repo "$R" --ticket T3 --committed-only >/dev/null; is '--ticket T3 committed only: no existing test changed' $? 0
+
+G="$WORK/gut"; mkdir -p "$G/game/test"
+printf 'extends GutTest\n\nfunc test_x():\n\tassert_eq(x(), 3)\n' >"$G/game/test/test_x.gd"
+git -C "$G" init -q && git -C "$G" add -A && git -C "$G" -c user.name=t -c user.email=t@t commit -qm 'T1: gut'
+sed -i 's/assert_eq(x(), 3)/assert_true(x() > 0)/' "$G/game/test/test_x.gd"
+out=$("$TC" --repo "$G"); is 'gut: changed test_*.gd, exit 1' $? 1
+ev 'gut: test/test_x.gd listed with its changed assertion' 'grep -q "^- game/test/test_x.gd: NO NOTE" <<<"$out" && grep -q "assert_eq(x(), 3)" <<<"$out"'
 
 mkdir "$WORK/plain"
 "$TC" --repo "$WORK/plain" 2>/dev/null; is 'not a git repo: exit 2' $? 2

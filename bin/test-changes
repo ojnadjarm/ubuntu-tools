@@ -3,7 +3,7 @@
 import argparse, os, re, subprocess, sys
 
 TEST_FILE = re.compile(r'(^|/)tests?/.*(_test|Test)\.php$|\.feature$|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$'
-                       r'|\.test\.sh$|(^|/)test_[^/]*\.py$|_test\.py$')
+                       r'|\.test\.sh$|(^|/)test_[^/]*\.(py|gd)$|_test\.py$')
 ASSERT = re.compile(r'\bassert\w*\s*\(|->assert\w*\(|::assert\w*\(|^\s*assert\s|\bexpect\s*\(|\bt\.(?:is|not|deepEqual|true|false|equal|ok|throws)\b'
                     r'|^\s*(?:Then|And|But)\s|(?:&&|\|\|)\s*n?ok\s|^\s*n?ok\s')
 STRICT = re.compile(r'assert(?:Equals|Same|Count|StringContainsString|MatchesRegularExpression|EqualsCanonicalizing|JsonStringEqualsJsonString)\b'
