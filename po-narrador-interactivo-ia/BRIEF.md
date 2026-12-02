@@ -60,7 +60,7 @@ a task of a few lines and under a minute or two (a lookup, a status read, a one-
   `po-work list` shows none running; this replaces "as many workers at once" below. The worker on that task may call any
   number of sub-agents. Why: one project, one thread of work he can follow.
 - Discord replies: `outbox-post narrador-interactivo-ia <thread> [--image <path>]... <text|->`; images you made (PNG/JPEG/GIF/WebP/MP4,
-  <= 25 MB each, at most 10, from your folder or your project clone). The result reply comes in the run its
+  <= 10 MB each (the relay's cap), at most 10, from your folder or your project clone). The result reply comes in the run its
   `from: worker` report wakes.
 - A change the owner asked for in the project block: `ESCALATE: rule <key>=<text> · request <its file name>`; the router
   applies it when that request says `owner: true`, and the project block re-renders.
