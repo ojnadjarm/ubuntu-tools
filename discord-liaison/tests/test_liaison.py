@@ -323,7 +323,7 @@ class TestAttachments(Base):
     async def test_watcher_keeps_only_small_cdn_images_max_four(self):
         w = Watcher(self.rest, '100', '300', cdn=(self.cdn + '/',))
         _, cur = await w.poll({})
-        atts = [self.att('a.png'), self.att('notes.txt'), self.att('big.png', size=9 * 1024 * 1024),
+        atts = [self.att('a.png'), self.att('notes.pdf'), self.att('big.png', size=9 * 1024 * 1024),
                 self.att('evil.png', url='https://evil.example/a.png'), self.att('b.gif'), self.att('c.webp'),
                 self.att('d.jpg'), self.att('e.jpeg')]
         self.fake.say('400', '2', 'mira', attachments=atts)

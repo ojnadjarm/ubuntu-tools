@@ -20,7 +20,7 @@ from discordbot.store import save_json
 
 from .cli import App
 from .runlock import run_lock
-from .watch import AUDIO_EXT, lost
+from .watch import AUDIO_EXT, FILE_EXT, lost
 
 UPLOAD_MAX = 10 * 1024 * 1024
 FRESH = 5
@@ -62,19 +62,20 @@ async def handoff(app, env):
 
 
 async def deliver(app, env, to, m, pid):
-    """File one message with po-ask, its downloaded images and audio attached; when po-ask refuses the audio, filed again
-    without it and a note. The liaison keeps no copy. True when filed."""
+    """File one message with po-ask, its downloaded images, audio and .zip/.md/.txt files attached; when po-ask refuses
+    the audio or files, filed again without them and a note each. The liaison keeps no copy. True when filed."""
     await app.fetch_images([m])
     imgs = app.images(m['id'])
     notes = ''.join(f'\n[image {i + 1}: {app.note(p)}]' for i, p in enumerate(imgs) if app.note(p)) + lost(m)
-    audio = [p for p in imgs if os.path.splitext(p)[1].lower() in AUDIO_EXT]
+    audio = [p for p in imgs if os.path.splitext(p)[1].lower() in AUDIO_EXT + FILE_EXT]
     try:
         if subprocess.call(ask(env, to, m, pid, imgs, notes), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) == 0:
             return True
         if not audio:
             return False
-        names = [m['attachments'][int(os.path.splitext(p)[0].rsplit('-', 1)[1])]['filename'] for p in audio]
-        notes += ''.join(f'\n[audio {n} not passed: po-ask refused it]' for n in names)
+        for p in audio:
+            n = m['attachments'][int(os.path.splitext(p)[0].rsplit('-', 1)[1])]['filename']
+            notes += f'\n[{"audio" if os.path.splitext(p)[1].lower() in AUDIO_EXT else "file"} {n} not passed: po-ask refused it]'
         return subprocess.call(ask(env, to, m, pid, [p for p in imgs if p not in audio], notes),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) == 0
     finally:
@@ -126,14 +127,20 @@ async def approvals(app, env):
 
 def ask(env, to, m, pid, images=(), notes=''):
     """The po-ask command that files one Discord message for agent `to` (the router also gets the thread's project), audio
-    as `--audio`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
+    as `--audio`, .zip/.md/.txt as `--file`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
     where = f'thread "{m["thread"]}"' + (f', project {pid or "none"}' if to != f'po-{pid}' else '')
     owner = ['--owner'] if env.get('DISCORD_OWNER_ID') and m.get('author_id') == env['DISCORD_OWNER_ID'] else []
     return shlex.split(env.get('LIAISON_PO_ASK', 'po-ask')) + [
         to.removeprefix('po-'), '--from', 'liaison', '--channel', 'discord', '--thread', m['thread_id'],
-        *[a for p in images for a in ('--audio' if os.path.splitext(p)[1].lower() in AUDIO_EXT else '--image', p)],
+        *[a for p in images for a in (flag(p), p)],
         *owner, '--copy',
         f'{m["author"]} (Discord, {where}, message {m["id"]}): {m["content"]}{notes}']
+
+
+def flag(path):
+    """The po-ask flag for a downloaded attachment."""
+    ext = os.path.splitext(path)[1].lower()
+    return '--audio' if ext in AUDIO_EXT else '--file' if ext in FILE_EXT else '--image'
 
 
 def outbox_files(app, env):

@@ -32,7 +32,7 @@ from .runlock import run_lock
 from .state import State
 from .threads import batch, key, merge, newer
 from .wake import debounce
-from .watch import AUDIO_EXT, CDN, VIDEO_EXT, Watcher, cap, lost
+from .watch import AUDIO_EXT, CDN, TEXT_EXT, VIDEO_EXT, Watcher, cap, lost
 
 GENERAL = '#general'
 ME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,6 +99,15 @@ def still(path):
     if not note and os.path.exists(png):
         os.unlink(png)
     return note
+
+
+def utf8(data):
+    """True when the bytes decode as UTF-8."""
+    try:
+        data.decode('utf-8')
+        return True
+    except UnicodeDecodeError:
+        return False
 
 
 def audio_magic(data):
@@ -270,8 +279,8 @@ class App:
             shutil.rmtree(self.work, ignore_errors=True)
 
     async def fetch_images(self, msgs=None):
-        """Download the messages' (default: the inbox's) images, videos and audio into state/work: CDN only, no token,
-        images <= 8 MB, videos and audio <= 25 MB, magic checked; a failed one (60 s total) is skipped."""
+        """Download the messages' (default: the inbox's) images, videos, audio, .zip and .md/.txt into state/work: CDN only,
+        no token, caps as `cap`, magic checked (.zip PK, .md/.txt UTF-8 without NUL); a failed one (60 s total) is skipped."""
         os.makedirs(self.work, exist_ok=True)
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
             for m in self.state.inbox if msgs is None else msgs:
@@ -293,6 +302,10 @@ class App:
                         video = ext in VIDEO_EXT and (data[4:8] == b'ftyp' or data.startswith(b'\x1a\x45\xdf\xa3'))
                         audio = ext in AUDIO_EXT and audio_magic(data)
                         seen = audio if ext in AUDIO_EXT else data.startswith(SEEN_MAGIC) or webp or video
+                        if ext == '.zip':
+                            seen = data.startswith(ZIP_MAGIC)
+                        elif ext in TEXT_EXT:
+                            seen = b'\0' not in data and utf8(data)
                         if 0 < len(data) <= limit and seen:
                             with open(dest, 'wb') as f:
                                 f.write(data)
