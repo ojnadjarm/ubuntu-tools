@@ -197,6 +197,10 @@ case "$p_lid" in state:*) p_lid="${p_lid#state:}"; p_lid="${p_lid#"${p_lid%%[![:
 : "${p_lid:=n/a}"
 
 IFS=$'\t' read -r r_disk r_dfree < <(df -Ph / | awk 'NR==2{gsub("%","",$5); printf "%s\t%s\n", $5, $4}')
+# /tmp is tmpfs: a test suite's mkdtemp leak runs out its inodes long before its bytes (T2238).
+TMP_ROOT=${PC_TMP_ROOT:-/tmp}
+read -r t_itot t_ifree < <(stat -f -c '%c %d' "$TMP_ROOT" 2>/dev/null)
+t_ipct=$(( ${t_itot:-0} > 0 ? 100 * (t_itot - t_ifree) / t_itot : 0 ))
 IFS=$'\t' read -r r_ramav r_ramtot r_swap r_swpct < <(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2}
      /^SwapTotal:/{s=$2} /^SwapFree:/{f=$2}
      END{printf "%d\t%d\t%d MB / %d MB\t%d\n", a/1024, t/1024, (s-f)/1024, s/1024, (s>0 ? 100*(s-f)/s : -1)}' "$PC_PROC/meminfo")
@@ -344,6 +348,7 @@ gate orchestrator _orch_bad
 # band <tag> <value> <warn-at> <fail-at> — WARN/FAIL once value reaches the threshold, else OK.
 band() { if [ "$2" -ge "$4" ]; then V[$1]=FAIL; elif [ "$2" -ge "$3" ]; then V[$1]=WARN; else V[$1]=OK; fi; }
 if [ "$r_swpct" -lt 0 ]; then V[swap]=-; else band swap "$r_swpct" 80 95; fi
+band tmp_inodes "$t_ipct" 70 80
 # Failed units that are known harmless and stay failed by design; space-separated, empty by default.
 FAILED_UNITS_IGNORE=${FAILED_UNITS_IGNORE:-}
 # CI verdict units (same default as maintenance-run, T1039): a red night is a ci_verdict WARN, not a host fault.
@@ -668,6 +673,11 @@ add power lid "$p_lid"
 add resources ram_available "${r_ramav} MB of ${r_ramtot} MB" "${V[ram]}"
 add resources swap "$([ "$r_swpct" -ge 0 ] && echo "$r_swpct% ($r_swap)" || echo none)" "${V[swap]}"
 add resources disk_root "${r_disk}% used, ${r_dfree} free" "${V[disk]}"
+# The top-level /tmp entries with the most files, read only once inode use is high.
+_tmp_top() { find "$TMP_ROOT" -xdev -mindepth 1 -printf '%P\n' 2>/dev/null | sed 's|/.*||' | sort | uniq -c | sort -rn | head -3 | sed -E 's/^ *([0-9]+) (.*)/\2 \1/' | paste -sd, | sed 's/,/, /g'; }
+t_iv="$t_ipct% of ${t_itot:-0} inodes"
+[ "$t_ipct" -ge 70 ] && t_iv+="; most files: $(cached tmp_top 300 _tmp_top)"
+add resources tmp_inodes "$t_iv" "${V[tmp_inodes]}"
 add resources temp_max "${r_temp} C" "${V[temp]}"
 
 add disk smart "$s_health" "${V[smart_health]}"

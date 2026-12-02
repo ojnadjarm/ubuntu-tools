@@ -237,6 +237,10 @@ for s in runaway waits transient pipewire status total; do
 done
 ok "--profile prints CPU ms per step"
 "$SCRIPT" --bogus >/dev/null 2>&1; [ $? = 2 ] && ok "an unknown flag is rc 2" || nok "unknown flag" "not rc 2"
+# T2238: /tmp inodes past 80 % get one pc tmp sweep, no escalation once it clears.
+rm -rf "$ST/tries"; tick 'resources.tmp_inodes=85% of 1048576 inodes; most files: x 900000' ''
+{ [ "$rc" = 0 ] && grep -qx 'pc tmp --apply' "$CALLS" && ! grep -q 'agent-run\|notify-owner' "$CALLS"; } \
+  && ok "tmp inodes FAIL: pc tmp --apply, no escalation" || nok "tmp inodes fix" "rc=$rc $(cat "$CALLS")"
 [ "$bad" = 0 ] || { echo "sentinel-check: FAIL — T347-10 cases" >&2; exit 1; }
 
 if [ -n "$RECORD" ]; then cp "$out" "$RECORD"; echo "recorded $RECORD"; exit 0; fi

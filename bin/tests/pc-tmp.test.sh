@@ -102,6 +102,37 @@ k=; for d in new/node_modules run/node_modules lck/node_modules; do [ -d "$J/$d"
 is 'job: young, running and locked jobs untouched' "$k" 111
 unset PC_TMP_JOBS
 
+# T2238: a test suite's mkdtemp without cleanup leaves a family of <prefix><6 random chars> entries.
+for i in $(seq -w 1 22); do mkdir -p "$R/root/wt-x-aB3d$i/s"; echo x >"$R/root/wt-x-aB3d$i/s/f"; done
+for i in $(seq -w 1 19); do mkdir -p "$R/root/few-aB3d$i"; done
+for i in $(seq -w 1 25); do echo x >"$R/root/frame0000$i"; done
+for p in "$R"/root/wt-x-* "$R"/root/few-* "$R"/root/frame*; do age "$p" 3; done
+touch "$R/root/wt-x-aB3d22/s/f"
+python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$R/root/wt-x-aB3d20/s/sock"; touch -h -d "-3 hours" "$R/root/wt-x-aB3d20/s/sock"
+(cd "$R/root/wt-x-aB3d21/s" && exec sleep 600) & LKH=$!
+python3 -I -c 'import time; time.sleep(600)' --user-data-dir="$R/root/wt-x-aB3d19" >/dev/null 2>&1 & LKC=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(readlink "/proc/$LKH/cwd")" = "$R/root/wt-x-aB3d21/s" ] && grep -qF wt-x-aB3d19 "/proc/$LKC/cmdline" && break; sleep 0.1; done
+dry=$("$BIN/pc-tmp")
+is 'leak: one row for the family of 18 idle members' "$(awk '$1 == "leak" {print $2, $4}' <<<"$dry" | sed "s#$R/root/##" | tr '\n' ';')" 'wt-x-XXXXXX 3h;'
+grep -q '18 entries wt-x-XXXXXX idle > 2h, kept: 3 open, 1 young' <<<"$dry" && ok 'leak: reason counts entries, held and young' || nok 'leak reason' "$dry"
+out=$("$BIN/pc-tmp" --apply); rc=$?
+is 'leak: apply exits 0 and counts the family as one path' "$rc $(grep -o 'deleted [0-9]*, failed [0-9]*' <<<"$out")" '0 deleted 1, failed 0'
+is 'leak: the held, named, socket and young members stay' "$(cd "$R/root" && ls -d wt-x-* | tr '\n' ' ')" 'wt-x-aB3d19 wt-x-aB3d20 wt-x-aB3d21 wt-x-aB3d22 '
+is 'leak: a family of 19 and a non-random suffix stay' "$(ls -d "$R"/root/few-* "$R"/root/frame* | wc -l)" 44
+kill "$LKH" "$LKC" 2>/dev/null
+
+# --if-inodes-over gates on df's IUse%, alone or with --if-over (either limit passed runs the sweep).
+mkdir -p "$R/stubi"; printf '#!/bin/sh\ncase "$*" in *ipcent*) printf "IUse%%%%\\n %%s%%%%\\n" "$STUB_IPCT";; *) printf "Used\\n%%s\\n" "$STUB_USED";; esac\n' >"$R/stubi/df"; chmod +x "$R/stubi/df"
+n=$(wc -l <"$PC_LEDGER")
+under=$(PATH="$R/stubi:$PATH" STUB_IPCT=10 "$BIN/pc-tmp" --apply --if-inodes-over 30); rc=$?
+is 'inodes under the limit: nothing line, exit 0' "$rc|$under" '0|nothing: /tmp inodes 10% < 30%'
+under=$(PATH="$R/stubi:$PATH" STUB_IPCT=10 STUB_USED=1073741824 "$BIN/pc-tmp" --apply --if-over 2G --if-inodes-over 30)
+is 'both under: one nothing line' "$under" 'nothing: /tmp 1.0 GB < 2.0 GB, inodes 10% < 30%'
+is 'under the limits writes no ledger' "$(wc -l <"$PC_LEDGER")" "$n"
+over=$(PATH="$R/stubi:$PATH" STUB_IPCT=40 STUB_USED=1073741824 "$BIN/pc-tmp" --if-over 2G --if-inodes-over 30)
+is 'inodes over, size under: the sweep runs' "$(tail -1 <<<"$over" | cut -d' ' -f1)" 'would:'
+PATH="$R/stubi:$PATH" STUB_IPCT=1 "$BIN/pc-tmp" --if-inodes-over x >/dev/null 2>&1; is 'bad percent exits 2' "$?" 2
+
 L="$R/root/tmp.locked"; mkdir -p "$L/d" "$R/root/tmp.free"; echo x >"$L/d/f"; echo x >"$R/root/tmp.free/f"
 age "$L" 30; age "$R/root/tmp.free" 30; chmod 000 "$L/d"
 if [ -r "$L/d" ]; then ok 'skip: chmod 000 is readable (root), rm failure not testable'; else

@@ -423,6 +423,15 @@ sed 's/^_spawn() {$/_spawn() { return 0/' "$PCS" >"$WORK/mut/pc-status"; chmod +
 ms=$(par "$WORK/mut/pc-status")
 [ "$ms" -ge 2400 ] && ok "mutation: without _spawn the readers run in series ($ms ms)" || nok "mutation red" "mutant took $ms ms"
 
+# --- T2238: /tmp inode use (tmpfs) is WARN at 70 %, FAIL at 80 %, naming the entries with most files
+mkdir -p "$WORK/ibin" "$WORK/itmp/big/a" "$WORK/itmp/small"; touch "$WORK/itmp/big/a/1" "$WORK/itmp/big/2" "$WORK/itmp/small/1"
+printf '#!/bin/sh\n[ "$1" = -f ] && [ -n "$FX_IFREE" ] && { echo "1000 $FX_IFREE"; exit 0; }\nexec /usr/bin/stat "$@"\n' >"$WORK/ibin/stat"; chmod +x "$WORK/ibin/stat"
+ti() { PATH="$WORK/ibin:$PATH" PC_TMP_ROOT="$WORK/itmp" FX_IFREE=$1 run_faults "${@:2}"; }
+has "tmp inodes 10% is OK"                "$(st "$(ti 900 --json)" resources tmp_inodes)" "OK 10% of 1000 inodes"
+has "tmp inodes 75% is WARN with top dirs" "$(st "$(ti 250 --json)" resources tmp_inodes)" "WARN 75% of 1000 inodes; most files: big 4, small 2"
+has "tmp inodes 85% is FAIL"              "$(st "$(ti 150 --json)" resources tmp_inodes)" "FAIL 85% of 1000 inodes; most files: big 4, small 2"
+has "brief lists tmp_inodes at 85%"       "$(ti 150 --brief)" "tmp_inodes"
+
 # --- 6. the fixture wrote only into its own cache dir ------------------------
 # The real timer may refresh the real entry mid-run; a leak would be the fixture's exact entry.
 { [ "$(sed -n 2p "$WORK/pc-status/internet")" = unreachable ] \

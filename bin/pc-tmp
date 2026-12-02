@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# pc tmp [--apply] [--if-over <size>] — /tmp (tmpfs, RAM) leftovers: leaked test dirs, finished tickets' scratch, old build caches; finished liaison jobs' caches and frames (disk); dry run lists them.
+# pc tmp [--apply] [--if-over <size>] [--if-inodes-over <pct>] — /tmp (tmpfs, RAM) leftovers: leaked test dirs, finished tickets' scratch, old build caches; finished liaison jobs' caches and frames (disk); dry run lists them.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 . "$BIN/pclib.sh"
 
-pc_usage 'usage: pc tmp [--apply] [--if-over <size>]
+pc_usage 'usage: pc tmp [--apply] [--if-over <size>] [--if-inodes-over <pct>]
 
 Lists KIND PATH MB AGE REASON for what is safe to delete from $PC_TMP_ROOT (default /tmp):
   test-dir  tmp*, orbit-test-*, run-tests.*, night-probe-*, t<n>-* directories idle > 24 h
@@ -14,6 +14,8 @@ Lists KIND PATH MB AGE REASON for what is safe to delete from $PC_TMP_ROOT (defa
   scratch-idle  <scratchpad>/<dir>/ with no T<n> in its name idle > 24h, any session
             (live ones too); names or sessions with a protected word (`protected entries text`) or char3d are never read
   build     remotion-webpack-bundle-* and cc*.ltrans* idle > 24 h
+  leak      a family of >= 20 top-level entries <prefix><6 random chars> (a mkdtemp without
+            cleanup): one row, its members idle > 2 h, not held, on no command line, holding no socket
   daemon    watchman whose TMPDIR is a dir under the root, gone or idle > 1 h (PATH = that TMPDIR,
             MB = RSS); --apply sends TERM, the git fsmonitor hook starts one again on demand
   job       in $PC_TMP_JOBS/<id>/ (default $LIAISON_PAPERS/jobs, disk) whose job.json is
@@ -22,24 +24,33 @@ Lists KIND PATH MB AGE REASON for what is safe to delete from $PC_TMP_ROOT (defa
   job-frames  same jobs: a subdirectory holding >= 50 png/jpg/jpeg/wav files; --apply deletes those
             files only, the directory and its other files stay
 --if-over 2G  exits 0 with "nothing: /tmp X GB < limit" while df used on /tmp is below <size>.
+--if-inodes-over 30  the same on df IUse%; with both flags either limit passed runs the sweep.
 Idle = newest mtime anywhere in the tree. A path a process holds open (fd or cwd) is skipped.
 --apply deletes the listed paths (daemon rows: TERM; job-frames rows: the frame files) and appends one ledger entry (after: "deleted N, failed M");
 a path still present after rm -rf is named on stderr and exits 1; nothing to roll back (scratch only).' "$@"
 
-PC_SUB='pc tmp'; PC_EXTRA_FLAGS=(--if-over:)
+PC_SUB='pc tmp'; PC_EXTRA_FLAGS=(--if-over: --if-inodes-over:)
 pc_opt "$@"
 # A fixture root never reads the real job store.
 [ -n "${PC_TMP_ROOT-}" ] || : "${PC_TMP_JOBS=$LIAISON_PAPERS/jobs}"
 : "${PC_TMP_ROOT:=/tmp}" "${PC_TMP_HISTORY:=$HOME/agent-work/history.md}" "${PC_TMP_CLAIMS:=$HOME/agents/FILE-CLAIMS.md}"
 ROOT=$(readlink -f -- "$PC_TMP_ROOT")
 case $ROOT in /tmp|/tmp/*) ;; *) echo "pc tmp: refused, PC_TMP_ROOT must be under /tmp ($ROOT)" >&2; exit 2;; esac
+GATE=; OVER=
 if [ -n "${PC_OPT[--if-over]-}" ]; then
   limit=$(numfmt --from=iec -- "${PC_OPT[--if-over]}" 2>/dev/null) || { echo "pc tmp: bad --if-over size ${PC_OPT[--if-over]}" >&2; exit 2; }
   used=$(df -B1 --output=used -- "$ROOT" | tail -1)
-  if [ "$used" -lt "$limit" ]; then
-    awk -v u="$used" -v l="$limit" 'BEGIN {printf "nothing: /tmp %.1f GB < %.1f GB\n", u / 2^30, l / 2^30}'; exit 0
-  fi
+  [ "$used" -lt "$limit" ] || OVER=1
+  GATE=$(awk -v u="$used" -v l="$limit" 'BEGIN {printf "/tmp %.1f GB < %.1f GB", u / 2^30, l / 2^30}')
 fi
+if [ -n "${PC_OPT[--if-inodes-over]-}" ]; then
+  pct=${PC_OPT[--if-inodes-over]%\%}
+  [[ $pct =~ ^[0-9]+$ ]] || { echo "pc tmp: bad --if-inodes-over percent ${PC_OPT[--if-inodes-over]}" >&2; exit 2; }
+  iu=$(df --output=ipcent -- "$ROOT" | tail -1 | tr -dc 0-9)
+  [ "${iu:-0}" -lt "$pct" ] || OVER=1
+  if [ -n "$GATE" ]; then GATE+=", inodes"; else GATE="/tmp inodes"; fi; GATE+=" ${iu:-0}% < $pct%"
+fi
+if [ -n "$GATE" ] && [ -z "$OVER" ]; then echo "nothing: $GATE"; exit 0; fi
 JOBS=; [ -d "${PC_TMP_JOBS-}" ] && JOBS=$(readlink -f -- "$PC_TMP_JOBS")
 FRAMES=(-iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.wav')
 CACHES=(-name node_modules -o -name .venv -o -name target)
@@ -71,6 +82,40 @@ done
 for p in "$ROOT"/remotion-webpack-bundle-* "$ROOT"/cc*.ltrans*; do
   [ -e "$p" ] && [ -O "$p" ] || continue
   h=$(idle_h "$p"); [ "$h" -ge 24 ] && add build "$p" "$h" "idle ${h}h > 24h"
+done
+# leak: top-level entries named <prefix><6 chars with a lowercase and an uppercase or digit>, >= 20 per
+# prefix; prints <prefix> TAB <name> TAB <idle h | held> for every member (one find over all of them).
+# A member named on a process command line (--user-data-dir=…) or holding a socket (Chrome's
+# SingletonSocket dir: a live daemon's endpoint) counts as held.
+declare -A LEAK=()
+leak_members() {
+  local names
+  names=$(find "$ROOT" -mindepth 1 -maxdepth 1 -uid "$me" ! -type l -printf '%f\n' 2>/dev/null | awk '
+    /^[A-Za-z0-9._-]+$/ && length($0) > 6 { s = substr($0, length($0) - 5); k = substr($0, 1, length($0) - 6)
+      if (s ~ /^[A-Za-z0-9]+$/ && s ~ /[a-z]/ && s ~ /[A-Z0-9]/) { n[k]++; m[k] = m[k] $0 "\n" } }
+    END { for (k in n) if (n[k] >= 20) printf "%s", m[k] }')
+  [ -n "$names" ] || return 0
+  { { printf '%s\n' "$OPEN"; cat "$PC_PROC"/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n'; } |
+      awk -v r="$ROOT/" 'i = index($0, r) {p = substr($0, i + length(r)); sub(/\/.*/, "", p); print "O\t" p}'
+    while IFS= read -r n; do printf '%s\0' "$ROOT/$n"; done <<<"$names" | find -files0-from - -printf 'T\t%T@\t%p\t%y\n' 2>/dev/null
+  } | awk -F'\t' -v r="$ROOT/" -v now="$NOW" '
+    $1 == "O" { held[$2] = 1; next }
+    { p = substr($3, length(r) + 1); sub(/\/.*/, "", p); if (!(p in t) || $2 > t[p]) t[p] = $2; if ($4 == "s") held[p] = 1 }
+    END { for (p in t) print substr(p, 1, length(p) - 6) "\t" p "\t" ((p in held) ? "held" : int((now - int(t[p])) / 3600)) }'
+}
+declare -A LN=() LH=() LY=() LK=()
+while IFS=$'\t' read -r k n h; do
+  LN[$k]=$(( ${LN[$k]:-0} + 0 ))
+  if [ "$h" = held ]; then LK[$k]=$(( ${LK[$k]:-0} + 1 ))
+  elif [ "$h" -lt 2 ]; then LY[$k]=$(( ${LY[$k]:-0} + 1 ))
+  else LEAK[$k]+="$ROOT/$n"$'\n'; LN[$k]=$(( LN[$k] + 1 )); [ -n "${LH[$k]-}" ] && [ "${LH[$k]}" -le "$h" ] || LH[$k]=$h
+  fi
+done < <(leak_members)
+for k in "${!LN[@]}"; do
+  [ "${LN[$k]}" -gt 0 ] || continue
+  SKIPPED=$(( SKIPPED + ${LK[$k]:-0} ))
+  mb=$(tr '\n' '\0' <<<"${LEAK[$k]%$'\n'}" | du -smc --files0-from=- 2>/dev/null | tail -1 | cut -f1)
+  ROWS+=("leak"$'\t'"$ROOT/${k}XXXXXX"$'\t'"$mb"$'\t'"${LH[$k]}h"$'\t'"${LN[$k]} entries ${k}XXXXXX idle > 2h, kept: ${LK[$k]:-0} open, ${LY[$k]:-0} young")
 done
 for p in "$ROOT"/claude-"$me"/*/*/scratchpad/T[0-9]*/; do
   p=${p%/}; [ -d "$p" ] || continue
@@ -139,6 +184,13 @@ for r in ${ROWS[@]+"${ROWS[@]}"}; do
   if [ "$k" = job-frames ]; then
     find "$p" -maxdepth 1 -type f \( "${FRAMES[@]}" \) -delete 2>/dev/null
     if [ -n "$(find "$p" -maxdepth 1 -type f \( "${FRAMES[@]}" \) -print -quit 2>/dev/null)" ]; then FAILED+=("$p"); else deleted=$((deleted + 1)); fi
+    continue
+  fi
+  if [ "$k" = leak ]; then
+    key=${p#"$ROOT"/}; key=${key%XXXXXX}; left=
+    tr '\n' '\0' <<<"${LEAK[$key]%$'\n'}" | xargs -0 rm -rf -- 2>/dev/null
+    while IFS= read -r m; do [ -e "$m" ] && left=1; done <<<"${LEAK[$key]}"
+    if [ -n "$left" ]; then FAILED+=("$p"); else deleted=$((deleted + 1)); fi
     continue
   fi
   case $p in "$ROOT"/?*|"${JOBS:-$ROOT}"/?*) rm -rf -- "$p" 2>/dev/null;; esac

@@ -70,6 +70,7 @@ FAULTS=(
   'docker.*           bounded fix_stack'
   'keepalive.*        bounded fix_keepalive'
   'agents.orchestrator fix_orch'
+  'resources.tmp_inodes pc tmp --apply'
 )
 # Faults only the owner clears (a pending reboot, swap, a dead fleet unit): pc status and the dashboard
 # show them; the sentinel never repairs or escalates them. "<key glob> [push once after N s]".
