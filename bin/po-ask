@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# usage: po-ask <p> [--from owner|orchestrator|liaison|pick|chat|router|manager|worker] [--channel <ch>] [--thread <id>] [--image <file>]… [--audio <file>]… [--owner] [--intent|--copy] "<text>"|-
+# usage: po-ask <p> [--from owner|orchestrator|liaison|pick|chat|router|manager|worker] [--channel <ch>] [--thread <id>] [--image <file>]… [--audio <file>]… [--file <file>]… [--owner] [--intent|--copy] "<text>"|-
 # Queue one request for the product-owner agent po-<p>: writes po-<p>/inbox/<utc>-<from>-<rand>.md (front matter + the
 # verbatim text; `-` reads stdin) and prints its path. The po@<p>.path unit wakes the PO. Exit 2: unknown PO or bad usage.
 # --from worker (T1626): a detached worker's report, filed by po-work. --from router|manager (agent to agent, T1515 P31) counts one of seat <p>'s wakes today in chat's counters (no limit, P38).
 # --image (repeatable, T1515 P32): a PNG/JPEG/GIF/WebP copied into po-<p>/state/images/, listed as `images:` in the front matter.
 # --audio (repeatable, T2092): an mp3/wav/flac/ogg/m4a up to 25 MB copied into po-<p>/state/audio/, listed as `audio:`.
+# --file (repeatable, T2242): a .zip (PK magic, <= 10 MB) or .md/.txt (UTF-8, no NUL, <= 1 MB) copied into po-<p>/state/files/,
+# listed as `files:`; never extracted or run.
 # --owner (T1546-L2): `owner: true` in the front matter (else `owner: false`); a body line `---` is written as `\---`.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
@@ -12,7 +14,7 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/polib.sh"
 p="$1"; shift
 dir=$(po_dir po-ask "$p") || exit 2
-from=orchestrator channel=none thread='' quote=copy owner=false images=() audios=()
+from=orchestrator channel=none thread='' quote=copy owner=false images=() audios=() files=()
 while [ $# -gt 1 ]; do
   case "$1" in
     --from) from="$2"; shift 2 ;;
@@ -20,6 +22,7 @@ while [ $# -gt 1 ]; do
     --thread) thread="$2"; shift 2 ;;
     --image) images+=("$2"); shift 2 ;;
     --audio) audios+=("$2"); shift 2 ;;
+    --file) files+=("$2"); shift 2 ;;
     --owner) owner=true; shift ;;
     --intent) quote=intent; shift ;;
     --copy) quote=copy; shift ;;
@@ -40,6 +43,17 @@ done
 for a in "${audios[@]}"; do
   ext=${a##*.}; case "${ext,,}" in mp3|wav|flac|ogg|m4a) ;; *) echo "po-ask: --audio takes an mp3/wav/flac/ogg/m4a file: $a" >&2; exit 2 ;; esac
   [ -f "$a" ] && [ "$(stat -c %s "$a")" -le $((25*1024*1024)) ] || { echo "po-ask: --audio file missing or over 25 MB: $a" >&2; exit 2; }
+done
+for f in "${files[@]}"; do
+  [ -f "$f" ] || { echo "po-ask: --file missing: $f" >&2; exit 2; }
+  ext=${f##*.}; size=$(stat -c %s "$f")
+  case "${ext,,}" in
+    zip) [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = 504b0304 ] && [ "$size" -le $((10*1024*1024)) ] ||
+           { echo "po-ask: --file zip without PK magic or over 10 MB: $f" >&2; exit 2; } ;;
+    md|txt) [ "$size" -le $((1024*1024)) ] && [ "$(tr -d '\000' <"$f" | wc -c)" = "$size" ] && iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 ||
+           { echo "po-ask: --file text over 1 MB, with a NUL or not UTF-8: $f" >&2; exit 2; } ;;
+    *) echo "po-ask: --file takes a .zip/.md/.txt file: $f" >&2; exit 2 ;;
+  esac
 done
 case "$from" in router|manager) python3 "$(dirname "$(readlink -f "$0")")/../lib/po_count.py" add "$p" ;; esac
 
@@ -62,6 +76,15 @@ for n in "${!audios[@]}"; do
   acopies+=" $c"
 done
 [ -z "$acopies" ] || copies+="audio:$acopies"$'\n'
+fcopies=''
+for n in "${!files[@]}"; do
+  # The source name only survives as [A-Za-z0-9._-], so it cannot leave state/files/.
+  base=$(basename "${files[$n]}"); base=${base%.*}; base=${base//[!A-Za-z0-9._-]/_}; ext=${files[$n]##*.}
+  mkdir -p "$dir/state/files"; c="$dir/state/files/${name%.md}-$n-$base.${ext,,}"
+  cp "${files[$n]}" "$c" || { echo "po-ask: could not copy ${files[$n]}" >&2; exit 1; }
+  fcopies+=" $c"
+done
+[ -z "$fcopies" ] || copies+="files:$fcopies"$'\n'
 printf -- '---\nfrom: %s\nchannel: %s\nthread: %s\nquote: %s\nowner: %s\n%sreceived: %s\n---\n%s\n' \
   "$from" "$channel" "$thread" "$quote" "$owner" "$copies" "$(date -Is)" "$text" >"$tmp"
 mv -n "$tmp" "$dir/inbox/$name"
