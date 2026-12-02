@@ -47,6 +47,7 @@ STALE = ('refused: stale: a newer message from the requester or the owner is wai
          'or react. The triage run handles it (it may replace this job). End with `stale: <what you made>`.')
 FAILED = '{author}, no he podido terminarlo. Lo paso al orquestador y te respondo aquí.'
 IMAGE_MAGIC = (b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff')
+ZIP_MAGIC = b'PK\x03\x04'
 SEEN_MAGIC = IMAGE_MAGIC + (b'GIF87a', b'GIF89a')
 MAX_IMAGE = 10 * 1024 * 1024
 MAX_MEDIA = 25 * 1024 * 1024
@@ -399,7 +400,7 @@ class App:
 
     def image_ok(self, path):
         """A PNG/JPEG made by `art` (<= 10 MB), or a PNG/JPEG/GIF/WebP/MP4/PDF inside a job's folder or a `media_roots`
-        folder (<= 25 MB)."""
+        folder (<= 25 MB); a ZIP (PK magic, <= 10 MB) only inside a `media_roots` folder."""
         real = os.path.realpath(path)
         if not os.path.isfile(real):
             return False
@@ -412,7 +413,7 @@ class App:
         media = head.startswith(SEEN_MAGIC) or (head[:4] == b'RIFF' and head[8:12] == b'WEBP') or head[4:8] == b'ftyp'
         media = media or head.startswith(b'%PDF-')
         if any(real.startswith(os.path.realpath(r) + os.sep) for r in self.media_roots):
-            return media and size <= MAX_MEDIA
+            return media and size <= MAX_MEDIA or head.startswith(ZIP_MAGIC) and size <= MAX_IMAGE
         return not rel.startswith('..') and os.sep in rel and media and size <= MAX_MEDIA
 
     async def post(self, args):
@@ -441,7 +442,7 @@ class App:
             return 4
         if len(images) > MAX_FILES or not all(map(self.image_ok, images)):
             print(f'refused: --image (at most {MAX_FILES}) takes a PNG/JPEG made by `discord-liaison art` (max 10 MB) '
-                  'or a PNG/JPEG/GIF/WebP/MP4/PDF in your job folder (max 25 MB)')
+                  'or a PNG/JPEG/GIF/WebP/MP4/PDF in your job folder (max 25 MB); a PO relay also a ZIP from its own folder (max 10 MB)')
             return 3
         if has_owner_name(text):
             print("refused: the text holds the owner's name or e-mail (D481); write it without them")

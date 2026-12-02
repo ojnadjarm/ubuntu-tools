@@ -157,7 +157,7 @@ async def relay(app, env, kept=None):
     to sent/ or refused/ (with a `<name>.why` line and a line in the agent's REPORT.md; the router may post in any forum
     thread or #general, a manager only in its own projects' threads). A transient error on the thread lookup leaves the
     file in the outbox (added to `kept`) for the next relay; a file with no text younger than FRESH seconds (half written)
-    waits for a later pass. Images must sit in the agent's own folder or its clone."""
+    waits for a later pass. Images must sit in the agent's own folder or its clone; a ZIP (PK magic, <= cap) only there."""
     n, kept = 0, set() if kept is None else kept
     cap = int(env.get('LIAISON_UPLOAD_MAX') or UPLOAD_MAX)
     for f in outbox_files(app, env):
