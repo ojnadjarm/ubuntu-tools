@@ -8,8 +8,8 @@ import unittest
 
 from discordbot.vault import LeaseSource, NoLease, ask
 
-AGENT = '0::/user.slice/user-1000.slice/user@1000.service/agents.slice/run-p1-i2.scope\n'
-UNIT = '0::/user.slice/user-1000.slice/user@1000.service/app.slice/discord-liaison-relay.service\n'
+AGENT = f'0::/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/agents.slice/run-p1-i2.scope\n'
+UNIT = f'0::/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice/discord-liaison-relay.service\n'
 GRANT = {'op': 'grant', 'name': 'discord-bot-token', 'ticket': 'discord-bot', 'agent': 'discord-bot', 'ttl': 60}
 
 

@@ -28,7 +28,7 @@ PYCALL = [
     re.compile(r'(?<![\w\])\]])\[\s*["\'](?:timeout["\']\s*,\s*["\'][\d.]+["\']\s*,\s*["\'])?([A-Za-z][\w.+-]*)["\']\s*[,\]]'),
     re.compile(r'\b(?:which|system|getoutput|getstatusoutput|check_output|run|Popen|call)\(\s*f?["\']([A-Za-z][\w.+-]*)'),
 ]
-DATA_LIST = re.compile(r'\bmodes["\']?\s*[:=]\s*$')  # vault registry delivery modes ("proxy", "op"), not commands
+DATA_LIST = re.compile(r'\b(?:modes|methods)["\']?\s*[:=]\s*$')  # vault registry modes ("proxy") and methods ("GET"), not commands
 PYIMPORT = re.compile(r'^\s*(?:import|from)\s+(\w+)', re.M)
 SHIMPORT = re.compile(r'python3 -c\s*["\'][^"\']*?\bimport\s+(\w+)|python3 -m\s+(\w+)')
 HEREDOC = re.compile(r'<<-?\s*([\'"]?)(\w+)\1')
