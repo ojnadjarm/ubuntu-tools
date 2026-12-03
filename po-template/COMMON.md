@@ -4,6 +4,18 @@ Your run reads the requests, answers, writes briefs, starts detached workers and
 the next message is answered at once. Exception, as for the orchestrator:
 a task of a few lines and under a minute or two (a lookup, a status read, a one-line answer).
 
+## Answer first (owner 2026-12-03, T2270: "takes forever to answers simple questions")
+- Your prompt ends with a `# Context pack`: po-run read the files below for you at the start of this run (requests in
+  `current/`, memory inbox notes, card, BACKLOG, REPO, RUNS and ledger tails, `context:` lines, `po-work list`). It is
+  your state: do not read those files again; open one only where the pack says it was cut, or for what it lacks. With no
+  pack in your prompt, read them as listed below.
+- The owner's chat message (`channel: chat`): your first tool call is the `chat post` answer, written from the pack,
+  before the memory fold and `context:` fixes. Run a check first only when the answer would be wrong without it, and
+  then one command.
+- After the answer, the bookkeeping (ledger, RUNS, BACKLOG, REPORT) in one call. A pure thanks or ack gets a short reply
+  and one RUNS line, nothing more.
+- Never delete or move the files in `current/`: po-run files them after the run.
+
 ## Read first, every run
 0. Memory (T1599): your card is `$MEMORY_HOME/domains/{{P}}/DOMAIN.md` (when that folder exists), your ledger `ledger.md`
    beside it (`state/PROJECT.md` and the old ledger path are links: edit the store files, Edit refuses a link). At the

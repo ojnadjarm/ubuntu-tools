@@ -1,7 +1,7 @@
 # Product-owner agents: one PO per busy project (po-ask, po-run, po-status, po-push, deploy-lock)
 
 Ticket: T1412 (plan T1410), T2076 (projects without a PO), T1515 P31 (managers), P32 (images), P36 (reply images), T1547 (discord-hire), T1557 (manager context), T1626
-(detached workers), T1694 (own domain), T1754 (slim templates, PO tools) · Last verified: 2026-11-17 (T1754-E: templates
+(detached workers), T1694 (own domain), T1754 (slim templates, PO tools), T2270 (context pack) · Last verified: 2026-12-03 (T2270: `po-pack.test.sh` 29, `po.test.sh` 96, `po-context.test.sh` 49, `po-work.test.sh` 63, liaison 164, fixture runs before/after); before: 2026-11-17 (T1754-E: templates
 slimmed, `po-new --refresh` on the managers and po-mooblox, `po.test.sh`, `po-work.test.sh`, `po-context.test.sh`, liaison tests); before: 2026-11-12 (T1694: `TestOwnDomain` 3 + a `discord-hire --rule` test, 123 liaison tests,
 `po.test.sh`, `po-work.test.sh`, `chat-wake-po.test.sh` 41 ok, `po-context check` no rule miss on the 7 POs); before: 2026-11-11 by `po-work.test.sh` (46 ok) and `po.test.sh` (88 ok), a live po-mosaico proof; before: 2026-11-10 by `po-context check` ok for the 4 managers, po-discord and po-mooblox (0.09-0.14 s each), after the C5-C8 migration; by
 `discord-liaison/tests` (85, `test_hire.py` 4) and a live hire of po-narrador-interactivo-ia; before: `po.test.sh` (71 ok) and
@@ -35,6 +35,16 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   hand-written and refused, exit 2; since T1694 it starts its own workers for Discord-domain work). ARCH: `$AGENT_WORK/research/2026-11-11/T1626/done.md`.
 - Clean context every run: BRIEF + `state/PROJECT.md` (≤ 80 lines, 6 KB), `BACKLOG.md`, `RUNS.md`, the ledger
   `~/agent-work/decisions/<p>.md`. Requests keep his words verbatim (`quote: copy|intent`).
+- Context pack (T2270, owner 2026-12-03: "takes forever to answers simple questions"): before each `agent-run`, po-run
+  writes `state/pack.md` with `po_pack` (polib.sh): the requests in `current/`, memory inbox notes, card (DOMAIN.md, else
+  PROJECT.md), Discord RULES.md when the brief names it, BACKLOG, REPO, RUNS last 20, ledger last 40, `context:` lines of
+  REPORT.md (agent-run empties REPORT.md at its start, so the pack is the only way the run sees them), `po-work list`;
+  `AGENT_PROMPT_APPEND` makes agent-run put it after BRIEF.md in the prompt (`state/prompt.md`). Each file is cut at
+  `PO_PACK_CAP` (8 KB: every capped state file fits whole) at a line, with a pointer; po-carlos's pack is ~10 KB. The
+  brief's "Answer first" block (COMMON.md, hand-copied into po-discord): the pack is the state, an owner chat message's
+  first tool call is the `chat post` answer, bookkeeping after it in one call, `current/` is po-run's to file. Fixture
+  measure (one opus run each, "is anything running?"): reply 20.1 s -> 4.4 s, tool calls 5 -> 2; what is left is the
+  CLI cold start and the first model turn (~3 s). Evidence: `$AGENT_WORK/evidence/T2270/`.
 - No plan-usage stop (owner ruling 2, T1754): po-run reads no plan usage; a stop or a burn is his call. `po-status`
   shows `ESCALATE:` lines to the orchestrator.
 - Owner pushes: `po-push` (≤ 3/day, `[<p>]` prefix) via `notify-owner -a`; pick buttons are ntfy `http` actions that POST
@@ -189,5 +199,5 @@ bash ~/agents/bin/tests/po.test.sh      # fixture: bwrap no-net, fake ntfy, fake
 ## Links
 - Code: `~/agents/bin/po-{ask,run,new,status,push,picks,context,work}`, `bin/outbox-post`, `bin/spawn-gate`, `bin/polib.sh`, `lib/po_cap.py`, `discord-liaison/liaison/managers.py`, `bin/discord-hire`, `bin/deploy-lock`, `units/po@.{path,service}`,
   `units/po-picks.service`, `po-template/` (`MANAGER.tmpl.md`), `discord-liaison/liaison/po.py`
-- Tests: `bin/tests/po.test.sh`, `bin/tests/brief-check.test.sh` (section 8, T2076), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
+- Tests: `bin/tests/po.test.sh`, `bin/tests/po-pack.test.sh` (T2270), `bin/tests/brief-check.test.sh` (section 8, T2076), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
 - Design: `~/agent-work/research/2026-10-27/T1410/PLAN.md`; manager context `~/agent-work/research/2026-11-10/T1557/PLAN.md`; pilot `~/agents/po-mooblox/`

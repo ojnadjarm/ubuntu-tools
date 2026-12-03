@@ -44,6 +44,11 @@ else
   printf 'start\tend\texit\tseconds\tcost_usd\tlog\t%s\n' "$cols" >"$idx"
 fi
 start="$(date -Is)"; t0=$SECONDS
+# AGENT_PROMPT_APPEND (po-run's context pack, T2270): a file whose text follows BRIEF.md in this run's prompt.
+prompt="$dir/BRIEF.md"
+if [ -n "${AGENT_PROMPT_APPEND:-}" ] && [ -r "$AGENT_PROMPT_APPEND" ]; then
+  prompt="$dir/state/prompt.md"; cat "$dir/BRIEF.md" "$AGENT_PROMPT_APPEND" >"$prompt"
+fi
 : >"$dir/REPORT.md"   # rewritten from scratch every run; the agent appends its own lines
 
 # tokens_in tokens_out cache_r tool_calls histogram, from the adapter meta, else the raw result.
@@ -80,11 +85,11 @@ finish() {
 
 # HARNESS_AGENT set (config.env) -> the adapter layer; unset -> the pre-GH07 direct call.
 if [ -n "${HARNESS_AGENT:-}" ]; then
-  cmd=("$HARNESS_HOME/bin/agent-exec" --prompt-file "$dir/BRIEF.md" --system-file "$HOME/agents/AGENT-PREAMBLE.md"
+  cmd=("$HARNESS_HOME/bin/agent-exec" --prompt-file "$prompt" --system-file "$HOME/agents/AGENT-PREAMBLE.md"
        --model "$MODEL" --cwd "$dir" --name "$name" --timeout "$TIMEOUT"
        --raw-out "$out" --meta-out "$meta" --pid-file "$dir/state/pid" --secrets-from "$dir/BRIEF.md")
 else
-  cmd=(timeout "$TIMEOUT" claude -p "$(cat "$dir/BRIEF.md")"
+  cmd=(timeout "$TIMEOUT" claude -p "$(cat "$prompt")"
        --model "$MODEL" --permission-mode bypassPermissions --name "agent-$name"
        --append-system-prompt "$(cat "$HOME/agents/AGENT-PREAMBLE.md")" --output-format json)
 fi

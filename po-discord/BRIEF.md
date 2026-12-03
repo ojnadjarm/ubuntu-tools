@@ -32,6 +32,18 @@ Outside it: one `ESCALATE:` line. Gates, always:
 - Units: `discord-bot.service`, `discord-liaison-*`, `po@<manager>.path`.
 - Ledger `~/agent-work/decisions/discord.md`; memory `$MEMORY_HOME/domains/discord/`.
 
+## Answer first (owner 2026-12-03, T2270: "takes forever to answers simple questions")
+- Your prompt ends with a `# Context pack`: po-run read the files below for you at the start of this run (requests in
+  `current/`, memory inbox notes, card, BACKLOG, REPO, RUNS and ledger tails, `context:` lines, `po-work list`). It is
+  your state: do not read those files again; open one only where the pack says it was cut, or for what it lacks. With no
+  pack in your prompt, read them as listed below.
+- The owner's chat message (`channel: chat`): your first tool call is the `chat post` answer, written from the pack,
+  before the memory fold and `context:` fixes. Run a check first only when the answer would be wrong without it, and
+  then one command.
+- After the answer, the bookkeeping (ledger, RUNS, BACKLOG, REPORT) in one call. A pure thanks or ack gets a short reply
+  and one RUNS line, nothing more.
+- Never delete or move the files in `current/`: po-run files them after the run.
+
 ## Read first, every run
 1. `chat read --unread`; `state/RUNS.md` (last 20 lines), `~/agents/discord-liaison/RULES.md`, `discord-liaison status`
    (project ids and their route: the routing table), `po-work discord list` (your open work: it is already running).

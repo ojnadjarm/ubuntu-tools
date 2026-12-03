@@ -9,6 +9,8 @@
 # wrapped by `po-context repo <p>` before (state/REPO.md) and `po-context check <p>` after: each miss becomes one
 # `context: ...` line at the end of REPORT.md, which the next run reads and fixes first (T1557-C3).
 # Workers run detached (`po-work`, T1626): each po-run starts with `po-work <p> reap`, which files a dead worker's end once.
+# Context pack (T2270): before each run `po_pack` (polib.sh) writes state/pack.md (requests, card, state tails, open work)
+# and agent-run appends it to BRIEF.md in the prompt, so the run answers without reading its files first.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 { # one block: bash parses it whole before running, so an edit of this file cannot break a running po-run
@@ -45,7 +47,8 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   [ ${#reqs[@]} -gt 0 ] || break
   mv -n "${reqs[@]}" "$dir/current/"
   [ -z "$parent" ] || po-context repo "$1" >/dev/null 2>&1 9>&-
-  PO_RUN="$1" CHAT_SEAT="$1" agent-run "$name" 9>&-; rc=$?
+  po_pack "$1" >"$dir/state/pack.md" 2>/dev/null 9>&-
+  PO_RUN="$1" CHAT_SEAT="$1" AGENT_PROMPT_APPEND="$dir/state/pack.md" agent-run "$name" 9>&-; rc=$?
   [ -z "$parent" ] || { escalate; context "$1"; }
   for f in "$dir"/current/*.md; do
     printf '\noutcome: left in current/ by the run (agent-run exit %s); see REPORT.md\n' "$rc" >>"$f"
