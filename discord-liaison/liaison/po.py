@@ -20,7 +20,7 @@ from discordbot.store import save_json
 
 from .cli import App
 from .runlock import run_lock
-from .watch import AUDIO_EXT, FILE_EXT, lost
+from .watch import AUDIO_EXT, FILE_EXT, lost, unpack
 
 UPLOAD_MAX = 10 * 1024 * 1024
 FRESH = 5
@@ -62,10 +62,11 @@ async def handoff(app, env):
 
 
 async def deliver(app, env, to, m, pid):
-    """File one message with po-ask, its downloaded images, audio and .zip/.md/.txt files attached; when po-ask refuses
-    the audio or files, filed again without them and a note each. The liaison keeps no copy. True when filed."""
+    """File one message with po-ask, a payload.json's text as its text, its downloaded images, audio and .zip/.md/.txt
+    files attached; when po-ask refuses the audio or files, filed again without them and a note each. The liaison keeps
+    no copy. True when filed."""
     await app.fetch_images([m])
-    imgs = app.images(m['id'])
+    m, imgs = unpack(m, app.images(m['id']))
     notes = ''.join(f'\n[image {i + 1}: {app.note(p)}]' for i, p in enumerate(imgs) if app.note(p)) + lost(m)
     audio = [p for p in imgs if os.path.splitext(p)[1].lower() in AUDIO_EXT + FILE_EXT]
     try:

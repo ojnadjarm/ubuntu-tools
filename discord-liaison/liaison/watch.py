@@ -1,4 +1,5 @@
 """Read-only polls: new messages in the forum's active threads and mapped threads, and #general messages that mention the bot."""
+import json
 import os
 import re
 
@@ -9,6 +10,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 VIDEO_EXT = ('.mp4', '.mov', '.webm')
 AUDIO_EXT = ('.mp3', '.wav', '.flac', '.ogg', '.m4a')
 TEXT_EXT, FILE_EXT = ('.md', '.txt'), ('.zip', '.md', '.txt')
+PAYLOAD = 'payload.json'
 MAX_ZIP, MAX_DOC = 10 * 1024 * 1024, 1024 * 1024
 MAX_ATTACHMENT, MAX_VIDEO, MAX_ATTACHMENTS, MAX_TEXT = 8 * 1024 * 1024, 25 * 1024 * 1024, 4, 1500
 TYPED = re.compile(r'(?<![\w@./:`>-])@agents?\b(?![@.]\w)', re.IGNORECASE)
@@ -23,32 +25,67 @@ def addressed(m, me, role):
 
 
 def cap(name):
-    """The download cap for an attachment's extension (image, video, audio, .zip, .md/.txt); 0 for any other."""
+    """The download cap for an attachment's extension (image, video, audio, .zip, .md/.txt) or payload.json; 0 for any other."""
     ext = os.path.splitext(name)[1].lower()
-    return (MAX_ATTACHMENT if ext in IMAGE_EXT else MAX_VIDEO if ext in VIDEO_EXT + AUDIO_EXT else MAX_ZIP if ext == '.zip'
+    return (MAX_DOC if name == PAYLOAD else MAX_ATTACHMENT if ext in IMAGE_EXT else MAX_VIDEO if ext in VIDEO_EXT + AUDIO_EXT else MAX_ZIP if ext == '.zip'
             else MAX_DOC if ext in TEXT_EXT else 0)
 
 
 def images(m, cdn=CDN):
-    """The message's image, video, audio, .zip and .md/.txt attachments worth downloading: Discord CDN, images <= 8 MB,
-    videos and audio <= 25 MB, .zip <= 10 MB, .md/.txt <= 1 MB, at most 4."""
+    """The message's image, video, audio, .zip, .md/.txt and (text empty) payload.json attachments worth downloading:
+    Discord CDN, images <= 8 MB, videos and audio <= 25 MB, .zip <= 10 MB, .md/.txt/payload.json <= 1 MB, at most 4."""
     out = [{'filename': a['filename'], 'url': a['url'], 'size': a.get('size', 0)} for a in m.get('attachments', [])
-           if a.get('url', '').startswith(tuple(cdn)) and 0 < cap(a.get('filename', '')) >= a.get('size', 0)]
+           if a.get('url', '').startswith(tuple(cdn)) and 0 < cap(a.get('filename', '')) >= a.get('size', 0)
+           and not (a['filename'] == PAYLOAD and m.get('content', '').strip())]
     return out[:MAX_ATTACHMENTS]
 
 
 def entry(m, text, cdn=CDN):
-    """The message's text (cut to MAX_TEXT) and images, plus `skipped` attachments and the `cut` full length when any."""
+    """The message's text (cut to MAX_TEXT) and images, plus `skipped` attachments (not a payload.json beside own text)
+    and the `cut` full length when any."""
     kept = images(m, cdn)
     out = {'content': text[:MAX_TEXT], 'attachments': kept}
     urls = {a['url'] for a in kept}
     skipped = [{'filename': a.get('filename', '?'), 'size': a.get('size', 0)}
-               for a in m.get('attachments', []) if a.get('url') not in urls]
+               for a in m.get('attachments', []) if a.get('url') not in urls
+               and not (a.get('filename') == PAYLOAD and m.get('content', '').strip())]
     if skipped:
         out['skipped'] = skipped
     if len(text) > MAX_TEXT:
         out['cut'] = len(text)
     return out
+
+
+def payload_text(data):
+    """The text a payload_json upload carries: its `content`, then each embed's title and description, one per line;
+    '' for invalid UTF-8 or JSON, a non-object or no text. Parsed as data only."""
+    try:
+        d = json.loads(data.decode('utf-8'))
+    except (ValueError, RecursionError):
+        return ''
+    if not isinstance(d, dict):
+        return ''
+    embeds = d.get('embeds') if isinstance(d.get('embeds'), list) else []
+    parts = [d.get('content')] + [e.get(k) for e in embeds if isinstance(e, dict) for k in ('title', 'description')]
+    return '\n'.join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+
+
+def unpack(m, paths):
+    """`m` with its downloaded payload.json's text appended to its content (cut to MAX_TEXT), or the payload.json as
+    skipped when none was downloaded; and `paths` without the payload file."""
+    i = next((i for i, a in enumerate(m.get('attachments', [])) if a['filename'] == PAYLOAD), None)
+    if i is None:
+        return m, paths
+    path = next((p for p in paths if os.path.basename(p).startswith(f'{m["id"]}-{i}.')), None)
+    if path is None:
+        a = m['attachments'][i]
+        return dict(m, skipped=m.get('skipped', []) + [{'filename': PAYLOAD, 'size': a.get('size', 0)}]), paths
+    with open(path, 'rb') as f:
+        full = m['content'] + payload_text(f.read())
+    out = dict(m, content=full[:MAX_TEXT])
+    if len(full) > MAX_TEXT:
+        out['cut'] = len(full)
+    return out, [p for p in paths if p != path]
 
 
 def lost(m):
