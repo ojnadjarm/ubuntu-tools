@@ -1,0 +1,16 @@
+[Unit]
+Description=po-gate: remote sessions ask a PO over HTTP, one key per PO (0.0.0.0:8479, tailscale serve https 8478; bwrap, T2301)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=PATH=%h/agents/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/agents/bin/po-gate serve
+UMask=0077
+NoNewPrivileges=true
+Restart=always
+RestartSec=5
+MemoryMax=200M
+
+[Install]
+WantedBy=default.target

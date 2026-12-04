@@ -137,11 +137,11 @@ listeners_json() {
 # check_listeners — tcp listeners reachable off loopback/tailnet whose port is not allow-listed; exit 1 on any.
 check_listeners() {
   local bad
-  bad=$(listeners_json | jq -r --arg allow "${PC_NET_ALLOW-22 19998 8045 5445}" '
+  bad=$(listeners_json | jq -r --arg allow "${PC_NET_ALLOW-22 19998 8045 5445 8479}" '
     ($allow | split(" ") | map(select(length>0) | tonumber)) as $ok
     | .[] | select(.proto=="tcp" and (.scope=="lan" or .scope=="all") and ((.port) as $p | $ok | index($p) | not))
     | "\(.addr):\(.port)\t\(.scope)\t\(.comm)\t\(.unit)"' | sort -u)
-  if [ -z "$bad" ]; then echo "ok: no tcp listener outside loopback/tailnet (allow: ${PC_NET_ALLOW-22 19998 8045 5445})"; return 0; fi
+  if [ -z "$bad" ]; then echo "ok: no tcp listener outside loopback/tailnet (allow: ${PC_NET_ALLOW-22 19998 8045 5445 8479})"; return 0; fi
   sed 's/^/exposed: /' <<<"$bad"
   return 1
 }

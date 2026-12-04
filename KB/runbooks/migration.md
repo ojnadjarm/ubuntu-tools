@@ -225,7 +225,7 @@ sudo tailscale up --ssh                 # owner: log in, then in the admin conso
   `~/.config/pc-harness/config.env` (`HARNESS_LAN_IP`, `HARNESS_TAILNET_FQDN`); `grep -rl '<old-tailnet-ip>' ~/.config /etc/systemd` must print nothing after.
 - tailscale serve (lives in tailscaled state, not in a file; owner, `sudo`):
   `--https=8445 http://127.0.0.1:8045` · `--https=8452 http://127.0.0.1:8052` · `--https=8470 http://<ts-ip>:8070` · `--https=8472 http://<ts-ip>:8072` · `--https=8474 http://127.0.0.1:8475` ·
-  `--https=8498 http://127.0.0.1:19998` · `--https=8499 http://127.0.0.1:19999` · `--https=8644 http://127.0.0.1:8644`, each as `sudo tailscale serve --bg <flag> <target>`.
+  `--https=8498 http://127.0.0.1:19998` · `--https=8499 http://127.0.0.1:19999` · `--https=8644 http://127.0.0.1:8644` · `--https=8478 http://127.0.0.1:8479` (po-gate, T2301), each as `sudo tailscale serve --bg <flag> <target>`.
 - Agent PATH (`fleet_path` in `bin/fleetlib.sh`) is `bin/guards:~/.local/bin:~/agents/bin:/usr/local/bin:/usr/bin:/bin` — **no `/usr/sbin`**, so
   `reboot`/`shutdown` resolve to the guards or not at all; the arms safety selftest reports `reboot`/`shutdown` rc=127 because of it. Known, not a migration error.
 - **Verify:** `systemctl --user --failed` empty; `systemctl --user list-timers | grep -c agent@` = the roster count in `KB/orchestrator.md`; `tailscale serve status | grep -c https` = 7; `harness context | head -1` shows `ts=up docker=…`.
