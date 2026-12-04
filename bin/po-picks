@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: po-picks [--once] — files the owner's ntfy button taps as PO requests (no LLM; po-picks.service). Reads the reply topic
 # (NTFY_REPLY_TOPIC, else <topic>-picks) from the last seen id; a body `<p>:<pick-id>:<key>` that matches an unanswered
-# po-<p>/state/picks/<id>.json option becomes `po-ask <p> --from pick --owner` (T1918: his tap is his word); anything else is logged and dropped.
+# po-<p>/state/picks/<id>.json option becomes `po-ask <p> --from pick --owner` (T1918: his tap is his word) and resolves
+# the pick's push on the "need you" list (`pc need resolve <.push> --apply`, T2306); anything else is logged and dropped.
 # --once polls and exits (tests, catch-up); default streams (curl reconnects every hour; systemd restarts it). With no
 # readable ntfy env file the vault broker reads the topic (`secret picks`), polled every PO_PICKS_EVERY s (15).
 case "${1:-}" in -h|--help) awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; exit 0 ;; ''|--once) ;;
@@ -21,7 +22,7 @@ mkdir -p "$(dirname "$SINCE")" "$(dirname "$LOG")"
 log() { printf '%s %s\n' "$(date -Is)" "$1" >>"$LOG"; }
 
 handle() {
-  local id body p pid key f label q
+  local id body p pid key f label q push
   id=$(jq -r 'select(.event == "message") | .id' <<<"$1" 2>/dev/null) || return 0
   [ -n "$id" ] || return 0
   body=$(jq -r '.message // ""' <<<"$1")
@@ -37,6 +38,11 @@ handle() {
   if "$here/po-ask" "$p" --from pick --channel ntfy --owner --copy "Owner pick $pid: $key = $label (question: $q)" >/dev/null; then
     jq --arg k "$key" --arg t "$(date -Is)" '.answer = {key: $k, at: $t}' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
     log "filed $id: $p:$pid -> $key"
+    push=$(jq -r '.push // empty' "$f")
+    if [ -n "$push" ]; then
+      if AGENT_NAME=po-picks "$here/pc-need" resolve "$push" --fixed "owner picked $key = $label (ntfy tap, pick $pid)" --apply >/dev/null 2>&1
+      then log "resolved push $push"; else log "push $push not open"; fi
+    fi
   else
     log "failed $id: po-ask $p"
   fi

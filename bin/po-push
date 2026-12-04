@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # usage: po-push <p> [--pick 'A=<label>;B=<label>[;C=<label>]'] "<message>" — a PO's push to the owner through notify-owner:
 # prefixed "[<p>] ", at most PINGS_PER_DAY a day (po-<p>/agent.env, default 3; log state/pings.tsv; exit 3 when spent).
-# --pick adds up to 3 ntfy buttons; one tap reaches po-picks, which files the pick in po-<p>/inbox/ (state/picks/<id>.json).
+# --pick adds up to 3 ntfy buttons; one tap reaches po-picks, which files the pick in po-<p>/inbox/ (state/picks/<id>.json)
+# and resolves this push on the "need you" list (the record's .push is its dashboard id, T2306).
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 set -uo pipefail
@@ -38,5 +39,20 @@ fi
 args=(-t "$p")
 [ ${#acts[@]} -eq 0 ] || args+=(-a "$(IFS=';'; echo "${acts[*]}")")
 notify-owner "${args[@]}" "$msg" || { echo "po-push: notify-owner failed" >&2; exit 1; }
+if [ -n "$pick" ]; then
+  # The push's dashboard id (push_key of the notify.log line just written), so po-picks can resolve it on his tap.
+  key=$(python3 - "$(dirname "$(readlink -f "$0")")/../dashboard" "${NTFY_LOG_FILE:-$HOME/agents/log/notify.log}" "$msg" <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+from dash.services.system import push_key
+text = sys.argv[3].replace("\n", "\\n")
+rows = [l.rstrip("\n").split("\t") for l in open(sys.argv[2])]
+rows = [r for r in rows if len(r) > 3 and r[1] == "ok" and "\t".join(r[3:]) == text]
+print(push_key({"t": rows[-1][0], "text": rows[-1][3]}) if rows else "")
+EOF
+  )
+  f="$dir/state/picks/$id.json"
+  jq --arg k "$key" '.push = $k' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+fi
 printf '%s\t%s\t%s\n' "$(date +%F)" "$(date -Is)" "$msg" >>"$dir/state/pings.tsv"
 echo "pushed ($((${used:-0} + 1))/$PINGS_PER_DAY today)${id:+; pick $id}"

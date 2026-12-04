@@ -28,11 +28,14 @@ curl -s localhost:19998/api/status | jq '.verdict.needs | length'
 - Any agent resolves an alert the moment it fixes the cause, no owner approval; `--fixed` is required.
 - A failed agent run counts once: while its open `agent <name> failed (exit N)` push (at or after the run's end) is listed,
   `verdict()` skips the id-less agent row; resolving that push brings the agent row back until the next good run (2026-10-15, F19).
+- A PO pick ask (`po-push --pick`) resolves itself on his tap: `po-push` stores the push id as `.push` in the pick record and
+  `po-picks` runs `pc need resolve <.push> --fixed "owner picked A = <label> …" --apply` (by `po-picks`, T2306). A typed reply
+  in the PO's chat or DM has no link to the ask push in the data: resolve that one by hand.
 - A text pattern resolves every open push it matches (both CI pushes matched "ailearning daily ci"); use the id for one.
 - A resolve needs no restart (`verdict()` re-reads the ledger per request); a change to `system.py` itself needs `pc units restart agents-dashboard.service --user --apply`.
 - Tests never touch the real files: the pytest patches `system.HOME`, the shell test sets `HOME` and `PC_LEDGER` to a temp dir.
 
 ## Links
 - Code: `~/agents/bin/pc-need`, `~/agents/dashboard/dash/services/system.py` (`push_key`, `resolved`, `verdict`)
-- Tests: `cd ~/agents/dashboard && python3 -m pytest tests/test_need_resolve.py`; `bash ~/agents/bin/tests/pc-need.test.sh`
+- Tests: `cd ~/agents/dashboard && python3 -m pytest tests/test_need_resolve.py`; `bash ~/agents/bin/tests/pc-need.test.sh`; `bash ~/agents/bin/tests/po-picks-resolve.test.sh`
 - Ledger: `~/agents/log/notify-resolved.jsonl`; skill `/need-resolve`
