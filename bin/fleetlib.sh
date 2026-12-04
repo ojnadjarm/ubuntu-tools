@@ -8,6 +8,7 @@
 #   fleet_path              export the hermetic fleet PATH (a systemd user shell inherits almost none)
 #   fleet_lock <file> <fd>  exclusive non-blocking flock on <file> through <fd>; 1 when another run holds it
 #   agent_name_check <cli> <name>  2 unless <name> is an existing ~/agents/<name>/BRIEF.md
+#   claude_token <who>      export CLAUDE_CODE_OAUTH_TOKEN from the vault for a headless run; 1 + one line = shared login
 [[ ${BASH_SOURCE[0]} != "$0" ]] || { echo 'usage: . "$HOME/agents/bin/fleetlib.sh"   (a library to source; run, it does nothing)'; exit 0; }
 # shellcheck source=/dev/null
 [ -n "${HARNESS_ENV_LOADED:-}" ] || . "$HOME/agents/bin/env.sh"
@@ -36,4 +37,21 @@ agent_name_check() {
   esac
   [ -r "$HARNESS_HOME/$name/BRIEF.md" ] ||
     { echo "$cli: no $HARNESS_HOME/$name/BRIEF.md" >&2; return 2; }
+}
+
+# claude_token <who> — the headless run's own Claude token from the vault's unit door (T2304), asked outside
+# agents.slice; a token already in the environment stays. Door down, refused or empty: one stderr line, return 1.
+claude_token() {
+  [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && return 0
+  local t
+  t=$(timeout 10 python3 -I -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); b = b""
+while c := s.recv(4096): b += c
+sys.stdout.write(b.decode("ascii", "replace").strip())' "${FLEET_VAULT_CLAUDE_SOCKET:-/run/fleet-vault-claude.sock}" 2>/dev/null)
+  if [[ $t =~ ^[A-Za-z0-9_-]{20,}$ ]]; then
+    export CLAUDE_CODE_OAUTH_TOKEN="$t"
+    return 0
+  fi
+  echo "$1: no Claude agents token from the vault (door down, refused or empty); this run uses the shared login" >&2
+  return 1
 }

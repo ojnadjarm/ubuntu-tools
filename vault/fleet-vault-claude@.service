@@ -1,0 +1,28 @@
+[Unit]
+Description=fleet-vault-claude: one Claude agents token to a launcher outside agents.slice (T2304)
+
+[Service]
+Type=oneshot
+User=fleet-vault
+Group=fleet-vault
+EnvironmentFile=/etc/fleet-vault/vault.env
+LoadCredentialEncrypted=fleet.claude-agents-token
+ExecStart=/usr/bin/python3 -I /opt/fleet-vault/bin/fleet-vault-claude
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=

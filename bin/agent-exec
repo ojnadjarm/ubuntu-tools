@@ -72,6 +72,8 @@ if [ -n "$secrets_from" ] && grep -qE '^[[:blank:]]*([-*][[:blank:]]*)?Secrets:|
   done < <("$HARNESS_HOME/bin/secret" leases --from "$secrets_from" --ticket "${ticket:-${name:-agent-exec}}" \
              --ttl "$ttl" --wait "${SECRETS_APPROVAL_WAIT:-900}" </dev/null)
 fi
+# T2304: a Claude run signs in with the agents' own token, never renewing the shared ~/.claude login.
+[ "${HARNESS_AGENT:-}" != claude ] || claude_token "agent-exec ${name:-run}"
 # scope_ok — a user-bus scope can start; a positive probe is cached per boot in $XDG_RUNTIME_DIR/pc-status/scope-ok (T1138).
 scope_ok() {
   local f=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/pc-status/scope-ok} b

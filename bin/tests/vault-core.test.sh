@@ -220,8 +220,8 @@ is "install: modes (daemon, helper, registry, store dir)" \
    "755 755 644 700 "
 is "install: lib modules copied" "$(ls "$FR/opt/fleet-vault/lib/vault" | tr '\n' ' ')" \
    "$(ls "$A/lib/vault" | grep '\.py$' | tr '\n' ' ')"
-ev "install: vault.env names the client; store kept out of etckeeper (once, after 2 runs); 3 units" \
-   'grep -qx FLEET_VAULT_CLIENTS=fixture-user "$FR/etc/fleet-vault/vault.env" && [ "$(grep -cx /credstore.encrypted/ "$FR/etc/.gitignore")" = 1 ] && [ "$(ls "$FR/etc/systemd/system" | wc -l)" = 3 ]'
+ev "install: vault.env names the client; store kept out of etckeeper (once, after 2 runs); 5 units" \
+   'grep -qx FLEET_VAULT_CLIENTS=fixture-user "$FR/etc/fleet-vault/vault.env" && [ "$(grep -cx /credstore.encrypted/ "$FR/etc/.gitignore")" = 1 ] && [ "$(ls "$FR/etc/systemd/system" | wc -l)" = 5 ]'
 FLEET_VAULT_ROOT="$FR" bash "$A/vault/install" --remove --apply >/dev/null 2>&1
 is "install --remove: code, config and units gone" \
    "$(find "$FR/opt" "$FR/etc/fleet-vault" "$FR/etc/systemd/system" -type f 2>/dev/null | wc -l)" 0

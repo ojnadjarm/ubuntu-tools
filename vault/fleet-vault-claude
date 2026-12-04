@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""fleet-vault-claude: hand the Claude agents token (unit mode, T2304) to one launcher on stdin; never to an agent."""
+import os
+import pwd
+import socket
+import struct
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+from vault.caller import Callers  # noqa: E402
+
+CRED = "fleet.claude-agents-token"
+
+
+def clients(names):
+    """The uids of the comma list of user names allowed to ask."""
+    out = set()
+    for n in filter(None, (x.strip() for x in names.split(","))):
+        try:
+            out.add(pwd.getpwnam(n).pw_uid)
+        except KeyError:
+            pass
+    return out
+
+
+def main():
+    conn = socket.socket(fileno=os.dup(0))
+    pid, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    if uid not in clients(os.environ.get("FLEET_VAULT_CLIENTS", "")):
+        print(f"fleet-vault-claude: refused uid {uid}: not a vault client", file=sys.stderr)
+        return 1
+    unit = Callers().agent_unit(pid, uid)
+    if unit:
+        print(f"fleet-vault-claude: refused pid {pid}: inside an agent ({unit})", file=sys.stderr)
+        return 1
+    with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], CRED), "rb") as f:
+        conn.sendall(f.read().strip())
+    print(f"fleet-vault-claude: handed to pid {pid}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -12,7 +12,12 @@ Design B of `~/agent-work/research/2026-11-11/T1634/PLAN.md`: a broker `fleet-va
 every value, sealed to the TPM in `/etc/credstore.encrypted` (root 600). An agent never holds a value: it calls
 `http://127.0.0.1:$FLEET_VAULT_PORT/<lease>/<name>/<path>` with a lease, and the broker adds the credential. Four
 delivery modes: `proxy` (openrouter, Spotify, Discord REST), `op` (ntfy pushes), `exchange` (Salesforce: a session
-token out), `unit` (Discord gateway, backup password: systemd hands the value to that unit only). Classes: `free`
+token out), `unit` (Discord gateway, backup password: systemd hands the value to that unit only).
+Headless Claude runs (T2304): `claude-agents-token` (class critical, a hand-added row) reaches them in unit mode through
+`fleet-vault-claude.socket`: systemd loads the sealed token into one `fleet-vault-claude@` instance per connection,
+which hands it to a vault client outside agents.slice (journal: `handed to pid N`); `claude_token` (fleetlib) exports
+it as CLAUDE_CODE_OAUTH_TOKEN in agent-exec (every agent@, po@, po-work, liaison run), the cryptodesk chief and alert
+desk, and pcbench-weekly. Door down or empty: one stderr line, the run keeps the shared login. Classes: `free`
 (any agent, logged), `ruled` (inside its rules, e.g. the image opt-in), `critical` (each use waits for the owner's or
 the orchestrator's approval). Every use, refusal, lease and scan is one line in the broker's log.
 `~/agents/secrets` is retired (empty); `secret-mask` has no caller left (the mask broke `sudo` and nested bwrap).
@@ -31,6 +36,7 @@ secret approve|deny <ref>; secret pending     # critical leases
 secret reissue <name>|--all                   # where to make each credential anew and what follows
 secret scan [--all] [path…]                   # 0 live values in the logs (--all: transcripts, drop, papers, memory, history)
 sudo -n ~/agents/vault/install --apply && pc units restart fleet-vault --system --apply   # after a vault code change
+bash ~/agents/bin/tests/claude-agent-token.test.sh   # the agents' Claude token: door, launcher, fallback
 bash ~/agents/bin/tests/vault-retire.test.sh  # and vault-core, vault-proxy, vault-op, vault-exchange, vault-grant
 ```
 

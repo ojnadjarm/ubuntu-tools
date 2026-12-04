@@ -1,0 +1,10 @@
+[Unit]
+Description=fleet-vault-claude: the Claude agents token's door for headless launchers (unit mode, T2304)
+
+[Socket]
+ListenStream=/run/fleet-vault-claude.sock
+SocketMode=0666
+Accept=yes
+
+[Install]
+WantedBy=sockets.target

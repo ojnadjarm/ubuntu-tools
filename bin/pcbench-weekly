@@ -74,6 +74,8 @@ fi
 cmd+=(--allow-stale-arm)
 
 pc idle --seconds 60 --tsv >>"$BENCH/BASELINE-IDLE.tsv" 2>>"$LOG" || say "idle sample failed"
+# T2304: trials and judge sign in with the agents' own token, never renewing the shared ~/.claude login.
+. "$HOME/agents/bin/fleetlib.sh"; claude_token pcbench-weekly 2>>"$LOG"
 say "start: ${cmd[*]}"
 out="$(mktemp)"
 "${cmd[@]}" >"$out" 2>>"$LOG"; rc=$?

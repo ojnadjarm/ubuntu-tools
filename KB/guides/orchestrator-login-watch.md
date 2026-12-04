@@ -16,6 +16,10 @@ Existing: `notify-owner` (ntfy, 24 h dedup on -p high), `claude auth status --js
 - State `~/agents/log/orchestrator-login-watch.state` (`<since> <last push>`), log `~/agents/log/orchestrator-login-watch.log`
   (one line per push or recovery). Never types into the pane, restarts nothing, prints no token or email.
 
+- T2304: headless runs (agent-exec, cryptodesk chief and alert desk, pcbench-weekly) sign in with their own one-year
+  token from the vault (`guide secrets-vault`), so they no longer renew the shared `~/.claude/.credentials.json`; a run
+  that logs "no Claude agents token from the vault" fell back to that shared login.
+
 ## Exact commands
 ```bash
 orchestrator-login-watch --dry-run            # auth=… pane=… incident=… → decision
