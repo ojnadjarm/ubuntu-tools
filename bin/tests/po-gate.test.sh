@@ -45,6 +45,7 @@ is 'no key: 401' "$(code -X POST --data-binary hi "$U/ask")" 401; b1=$(cat "$WOR
 is 'unknown key: 401' "$(code -H 'Authorization: Bearer pog_wrong' --data-binary hi "$U/ask")" 401
 is 'no and unknown key get the same answer' "$(cat "$WORK/body")" "$b1"
 is 'GET /ask/<id> without a key: 401' "$(code "$U/ask/0123456789abcdef")" 401
+is 'refused request on a kept-alive connection leaves the next one intact' "$(curl -s -o /dev/null -o /dev/null -w '%{http_code}' --data-binary hi "$U/ask" "$U/ask")" 401401
 is 'no route lists POs or keys' "$(code -H "Authorization: Bearer $KA" "$U/keys")" 404
 
 is 'key A: 200' "$(code -H "Authorization: Bearer $KA" --data-binary 'hello A' "$U/ask")" 200

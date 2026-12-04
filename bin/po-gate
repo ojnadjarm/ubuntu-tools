@@ -176,13 +176,14 @@ class Gate(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(size) if size <= MAX else None
+        self.close_connection = raw is None
         p = self.po()
         if self.path != "/ask":
             return self.say(404, "not found", size=size)
         if not p:
             return self.say(401, "unauthorized", size=size)
         if size > MAX:
-            self.close_connection = True
             return self.say(413, f"body over {MAX} bytes", p, size=size)
         with Gate.lock:
             q, t = Gate.hits[p], time.monotonic()
@@ -192,7 +193,7 @@ class Gate(http.server.BaseHTTPRequestHandler):
                 return self.say(429, f"over {RATE} asks a minute", p, size=size)
             q.append(t)
         try:
-            text = self.rfile.read(size).decode().strip()
+            text = raw.decode().strip()
         except UnicodeDecodeError:
             text = ""
         if not text:
