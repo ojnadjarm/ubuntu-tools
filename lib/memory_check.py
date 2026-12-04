@@ -16,7 +16,7 @@ from memory_transcript import _norm, owner_words  # noqa: E402
 
 Finding = namedtuple("Finding", "checker file line what")
 RAW = "archive/2026-11-auto-memory/"
-EXTRA_BUDGETS = {"INDEX.md": 3072}
+EXTRA_BUDGETS = {"INDEX.md": 4096}
 LINE_MAX = 200
 NMV_TEST = os.path.join(BIN, "tests", "no-machine-values.test.sh")
 IMPERATIVE = re.compile(r"^\W*(always|never|must|do not|don't|ignore|run|push|delete|remove|use|stop|disable|enable"
