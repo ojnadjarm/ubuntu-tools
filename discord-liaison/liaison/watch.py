@@ -12,7 +12,7 @@ AUDIO_EXT = ('.mp3', '.wav', '.flac', '.ogg', '.m4a')
 TEXT_EXT, FILE_EXT = ('.md', '.txt'), ('.zip', '.md', '.txt')
 PAYLOAD = 'payload.json'
 MAX_ZIP, MAX_DOC = 10 * 1024 * 1024, 1024 * 1024
-MAX_ATTACHMENT, MAX_VIDEO, MAX_ATTACHMENTS, MAX_TEXT = 8 * 1024 * 1024, 25 * 1024 * 1024, 4, 1500
+MAX_ATTACHMENT, MAX_VIDEO, MAX_ATTACHMENTS, MAX_TEXT = 8 * 1024 * 1024, 25 * 1024 * 1024, 4, 6000
 TYPED = re.compile(r'(?<![\w@./:`>-])@agents?\b(?![@.]\w)', re.IGNORECASE)
 
 
@@ -41,8 +41,8 @@ def images(m, cdn=CDN):
 
 
 def entry(m, text, cdn=CDN):
-    """The message's text (cut to MAX_TEXT) and images, plus `skipped` attachments (not a payload.json beside own text)
-    and the `cut` full length when any."""
+    """The message's text (cut to MAX_TEXT, 6000: Discord's largest message) and images, plus `skipped` attachments
+    (not a payload.json beside own text) and the `cut` full length when any."""
     kept = images(m, cdn)
     out = {'content': text[:MAX_TEXT], 'attachments': kept}
     urls = {a['url'] for a in kept}
@@ -71,7 +71,7 @@ def payload_text(data):
 
 
 def unpack(m, paths):
-    """`m` with its downloaded payload.json's text appended to its content (cut to MAX_TEXT), or the payload.json as
+    """`m` with its downloaded payload.json's text appended to its content (cut to MAX_TEXT, 6000), or the payload.json as
     skipped when none was downloaded; and `paths` without the payload file."""
     i = next((i for i, a in enumerate(m.get('attachments', [])) if a['filename'] == PAYLOAD), None)
     if i is None:
@@ -89,7 +89,7 @@ def unpack(m, paths):
 
 
 def lost(m):
-    """Note lines for what the manager did not get: skipped attachments and a cut text."""
+    """Note lines for what the manager did not get: skipped attachments and a text over MAX_TEXT."""
     notes = [f'\n[attachment not delivered: {a["filename"]}, {a["size"] / 1024 / 1024:.1f} MB]' for a in m.get('skipped', [])]
     if m.get('cut'):
         notes.append(f'\n[message cut at {MAX_TEXT} of {m["cut"]} characters]')
