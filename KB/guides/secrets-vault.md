@@ -17,7 +17,9 @@ Headless Claude runs (T2304): `claude-agents-token` (class critical, a hand-adde
 `fleet-vault-claude.socket`: systemd loads the sealed token into one `fleet-vault-claude@` instance per connection,
 which hands it to a vault client outside agents.slice (journal: `handed to pid N`); `claude_token` (fleetlib) exports
 it as CLAUDE_CODE_OAUTH_TOKEN in agent-exec (every agent@, po@, po-work, liaison run), the cryptodesk chief and alert
-desk, and pcbench-weekly. Door down or empty: one stderr line, the run keeps the shared login. Classes: `free`
+desk, and pcbench-weekly. Door down or empty: one stderr line, the run keeps the shared login. `claude_token` does
+not ask the door from inside agents.slice (T2332) or, on the default socket, under a test file (T2333): a test
+points FLEET_VAULT_CLAUDE_SOCKET at a sandbox door. Classes: `free`
 (any agent, logged), `ruled` (inside its rules, e.g. the image opt-in), `critical` (each use waits for the owner's or
 the orchestrator's approval). Every use, refusal, lease and scan is one line in the broker's log.
 `~/agents/secrets` is retired (empty); `secret-mask` has no caller left (the mask broke `sudo` and nested bwrap).
