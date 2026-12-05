@@ -44,6 +44,11 @@ agent_name_check() {
 claude_token() {
   [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && return 0
   local t
+  # Inside an agent the door refuses by design (T2332): do not ask it, so no failed fleet-vault-claude@ unit.
+  if grep -q '/agents\.slice/' "${FLEET_CGROUP:-/proc/self/cgroup}" 2>/dev/null; then
+    echo "$1: no Claude agents token from the vault (inside agents.slice, not asked); this run uses the shared login" >&2
+    return 1
+  fi
   t=$(timeout 10 python3 -I -c 'import socket, sys
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); b = b""
 while c := s.recv(4096): b += c

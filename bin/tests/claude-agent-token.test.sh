@@ -39,11 +39,13 @@ EOS
 python3 -I "$SB/door.py" "$SB/door.sock" "$FAKE" & door_pid=$!
 for _ in $(seq 50); do [ -S "$SB/door.sock" ] && break; sleep 0.1; done
 printf 'say ok\n' >"$SB/p.md"
+# The launcher's own cgroup, outside agents.slice (T2332: inside, claude_token does not ask); the suite runs this file in it.
+printf '0::/user.slice/user-%s.slice/user@%s.service/app.slice/x.scope\n' "$UID" "$UID" >"$SB/cg-out"
 
 run() {  # run [VAR=value...]: agent-exec in the sandbox; stderr to $SB/stderr.log
   rm -f "$SB/claude-token.sha"
   env -i HOME="$SB" PATH=/usr/bin:/bin TERM=dumb HARNESS_CONFIG=/nonexistent HARNESS_HOME="$SB/agents" \
-    HARNESS_AGENT=claude FLEET_VAULT_CLAUDE_SOCKET="$SB/door.sock" X_TOKEN=1 "$@" \
+    HARNESS_AGENT=claude FLEET_VAULT_CLAUDE_SOCKET="$SB/door.sock" FLEET_CGROUP="$SB/cg-out" X_TOKEN=1 "$@" \
     bash "$SB/agents/bin/agent-exec" --prompt-file "$SB/p.md" --cwd "$SB/work" --name demo \
     --raw-out "$SB/raw.json" --meta-out "$SB/meta.json" >"$SB/stdout.log" 2>"$SB/stderr.log"
 }
