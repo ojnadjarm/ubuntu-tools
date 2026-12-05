@@ -49,10 +49,25 @@ claude_token() {
     echo "$1: no Claude agents token from the vault (inside agents.slice, not asked); this run uses the shared login" >&2
     return 1
   fi
+  local sock=${FLEET_VAULT_CLAUDE_SOCKET:-/run/fleet-vault-claude.sock}
+  # Under a test file (T2333, contract 5.6) the real door is never asked, whatever env -i dropped: only a sandbox socket.
+  if [ "$sock" = /run/fleet-vault-claude.sock ] || [ "$sock" -ef /run/fleet-vault-claude.sock ]; then
+    local p=$$ a k v hit=
+    while [ -z "$hit" ] && [ "${p:-0}" -gt 1 ] 2>/dev/null; do
+      while IFS= read -r -d '' a; do
+        case ${a##*/} in *.test.sh|*.test.py|*.test.js|test_*.py|test_*.js) hit=${a##*/}; break ;; esac
+      done <"/proc/$p/cmdline" 2>/dev/null
+      while read -r k v; do [ "$k" = PPid: ] && break; done <"/proc/$p/status" 2>/dev/null; p=$v; v=
+    done
+    if [ -n "$hit" ]; then
+      echo "$1: no Claude agents token from the vault (under test $hit, real door not asked); this run uses the shared login" >&2
+      return 1
+    fi
+  fi
   t=$(timeout 10 python3 -I -c 'import socket, sys
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); b = b""
 while c := s.recv(4096): b += c
-sys.stdout.write(b.decode("ascii", "replace").strip())' "${FLEET_VAULT_CLAUDE_SOCKET:-/run/fleet-vault-claude.sock}" 2>/dev/null)
+sys.stdout.write(b.decode("ascii", "replace").strip())' "$sock" 2>/dev/null)
   if [[ $t =~ ^[A-Za-z0-9_-]{20,}$ ]]; then
     export CLAUDE_CODE_OAUTH_TOKEN="$t"
     return 0
