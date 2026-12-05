@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """po-gate — a session on another computer asks a PO over HTTP; one API key per PO (T2301).
 
+usage:
   po-gate serve                       HTTP on $PO_GATE_BIND:$PO_GATE_PORT (0.0.0.0:8479) inside bwrap; PO_GATE_SANDBOX=0 runs it bare
   po-gate key new <p>                 print a new key for po-<p> once (replaces its old one); only its sha256 is stored
   po-gate key list                    PO, created, last used; never a key
