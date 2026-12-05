@@ -32,7 +32,7 @@ from .runlock import run_lock
 from .state import State
 from .threads import batch, key, merge, newer
 from .wake import debounce
-from .watch import AUDIO_EXT, CDN, PAYLOAD, TEXT_EXT, VIDEO_EXT, Watcher, cap, lost, payload_text
+from .watch import AUDIO_EXT, CDN, PATCH_EXT, PAYLOAD, TEXT_EXT, VIDEO_EXT, Watcher, cap, lost, payload_text
 
 GENERAL = '#general'
 ME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -279,9 +279,9 @@ class App:
             shutil.rmtree(self.work, ignore_errors=True)
 
     async def fetch_images(self, msgs=None):
-        """Download the messages' (default: the inbox's) images, videos, audio, .zip, .md/.txt and payload.json into
-        state/work: CDN only, no token, caps as `cap`, magic checked (.zip PK, .md/.txt UTF-8 without NUL, payload.json
-        a JSON object with text); a failed one (60 s total) is skipped."""
+        """Download the messages' (default: the inbox's) images, videos, audio, .zip, .md/.txt/.patch/.diff and payload.json
+        into state/work (.patch/.diff as .patch.txt/.diff.txt): CDN only, no token, caps as `cap`, magic checked (.zip PK,
+        text kinds UTF-8 without NUL, payload.json a JSON object with text); a failed one (60 s total) is skipped."""
         os.makedirs(self.work, exist_ok=True)
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
             for m in self.state.inbox if msgs is None else msgs:
@@ -290,7 +290,7 @@ class App:
                         continue
                     ext = os.path.splitext(a['filename'])[1].lower()
                     limit = cap(a['filename'])
-                    dest = os.path.join(self.work, f'{m["id"]}-{i}{ext}')
+                    dest = os.path.join(self.work, f'{m["id"]}-{i}{ext}' + ('.txt' if ext in PATCH_EXT else ''))
                     try:
                         async with http.get(a['url'], allow_redirects=False) as r:
                             data = b''

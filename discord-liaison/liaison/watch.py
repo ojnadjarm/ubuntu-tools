@@ -9,7 +9,7 @@ CDN = ('https://cdn.discordapp.com/', 'https://media.discordapp.net/')
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
 VIDEO_EXT = ('.mp4', '.mov', '.webm')
 AUDIO_EXT = ('.mp3', '.wav', '.flac', '.ogg', '.m4a')
-TEXT_EXT, FILE_EXT = ('.md', '.txt'), ('.zip', '.md', '.txt')
+TEXT_EXT, FILE_EXT, PATCH_EXT = ('.md', '.txt', '.patch', '.diff'), ('.zip', '.md', '.txt'), ('.patch', '.diff')
 PAYLOAD = 'payload.json'
 MAX_ZIP, MAX_DOC = 10 * 1024 * 1024, 1024 * 1024
 MAX_ATTACHMENT, MAX_VIDEO, MAX_ATTACHMENTS, MAX_TEXT = 8 * 1024 * 1024, 25 * 1024 * 1024, 4, 6000
@@ -25,15 +25,15 @@ def addressed(m, me, role):
 
 
 def cap(name):
-    """The download cap for an attachment's extension (image, video, audio, .zip, .md/.txt) or payload.json; 0 for any other."""
+    """The download cap for an attachment's extension (image, video, audio, .zip, .md/.txt/.patch/.diff) or payload.json; 0 for any other."""
     ext = os.path.splitext(name)[1].lower()
     return (MAX_DOC if name == PAYLOAD else MAX_ATTACHMENT if ext in IMAGE_EXT else MAX_VIDEO if ext in VIDEO_EXT + AUDIO_EXT else MAX_ZIP if ext == '.zip'
             else MAX_DOC if ext in TEXT_EXT else 0)
 
 
 def images(m, cdn=CDN):
-    """The message's image, video, audio, .zip, .md/.txt and (text empty) payload.json attachments worth downloading:
-    Discord CDN, images <= 8 MB, videos and audio <= 25 MB, .zip <= 10 MB, .md/.txt/payload.json <= 1 MB, at most 4."""
+    """The message's image, video, audio, .zip, .md/.txt/.patch/.diff and (text empty) payload.json attachments worth downloading:
+    Discord CDN, images <= 8 MB, videos and audio <= 25 MB, .zip <= 10 MB, .md/.txt/.patch/.diff/payload.json <= 1 MB, at most 4."""
     out = [{'filename': a['filename'], 'url': a['url'], 'size': a.get('size', 0)} for a in m.get('attachments', [])
            if a.get('url', '').startswith(tuple(cdn)) and 0 < cap(a.get('filename', '')) >= a.get('size', 0)
            and not (a['filename'] == PAYLOAD and m.get('content', '').strip())]

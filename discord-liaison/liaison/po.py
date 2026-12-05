@@ -75,7 +75,7 @@ async def deliver(app, env, to, m, pid):
         if not audio:
             return False
         for p in audio:
-            n = m['attachments'][int(os.path.splitext(p)[0].rsplit('-', 1)[1])]['filename']
+            n = m['attachments'][int(os.path.basename(p).split('.')[0].rsplit('-', 1)[1])]['filename']
             notes += f'\n[{"audio" if os.path.splitext(p)[1].lower() in AUDIO_EXT else "file"} {n} not passed: po-ask refused it]'
         return subprocess.call(ask(env, to, m, pid, [p for p in imgs if p not in audio], notes),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL) == 0
@@ -128,7 +128,7 @@ async def approvals(app, env):
 
 def ask(env, to, m, pid, images=(), notes=''):
     """The po-ask command that files one Discord message for agent `to` (the router also gets the thread's project), audio
-    as `--audio`, .zip/.md/.txt as `--file`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
+    as `--audio`, .zip/.md/.txt (.patch/.diff as .patch.txt/.diff.txt) as `--file`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
     where = f'thread "{m["thread"]}"' + (f', project {pid or "none"}' if to != f'po-{pid}' else '')
     owner = ['--owner'] if env.get('DISCORD_OWNER_ID') and m.get('author_id') == env['DISCORD_OWNER_ID'] else []
     return shlex.split(env.get('LIAISON_PO_ASK', 'po-ask')) + [
