@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Lint a plan (T2393): placeholder words (TBD, TODO, FIXME, "implement later", "fill in details", "similar to Task N"), a non-empty Verify cell on every row of a ticket table (header cell `#`, `Ticket` or `Task`), and a named common-rules file (`*RULES*.md`) that exists next to the plan. Exit 1 on a FAIL."""
+import argparse, os, re, sys
+
+PLACEHOLDER = re.compile(r'\b(?:TBD|TODO|FIXME)\b|\b(?i:implement later|fill in (?:the )?details|similar to (?:task|ticket|step) \w+)\b')
+RULES_FILE = re.compile(r'(?:~?[\w./-]*/)?[\w.-]*RULES[\w.-]*\.md', re.I)
+TICKET_HEAD = {'#', 'ticket', 'task'}
+
+
+def cells(line):
+    """Cells of a markdown table row; `\\|` stays inside a cell."""
+    return [c.strip() for c in re.split(r'(?<!\\)\|', line.strip().strip('|'))]
+
+
+def lint(path):
+    """FAIL lines for one plan."""
+    lines = open(path, encoding='utf-8').read().split('\n')
+    fails = [f'{i}: placeholder "{m.group(0)}"' for i, l in enumerate(lines, 1) for m in [PLACEHOLDER.search(l)] if m]
+    i = 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith('|') and i + 1 < len(lines) and re.match(r'^\s*\|[\s:|-]+\|\s*$', lines[i + 1]):
+            head = [c.lower() for c in cells(lines[i])]
+            j = i + 2
+            if head[0] in TICKET_HEAD or 'verify' in head:
+                col = head.index('verify') if 'verify' in head else None
+                while j < len(lines) and lines[j].lstrip().startswith('|'):
+                    row = cells(lines[j])
+                    if col is None:
+                        fails.append(f'{j + 1}: ticket table has no Verify column')
+                    elif col >= len(row) or not row[col]:
+                        fails.append(f'{j + 1}: ticket {row[0]} has no Verify cell')
+                    j += 1
+            i = j
+        else:
+            i += 1
+    named = [m.group(0) for l in lines for m in RULES_FILE.finditer(l)]
+    base = os.path.dirname(os.path.abspath(path))
+    if not named:
+        fails.append('0: no common-rules file named (*RULES*.md)')
+    elif not any(os.path.isfile(os.path.join(base, os.path.expanduser(n))) for n in named):
+        fails.append(f'0: common-rules file {named[0]} not found next to the plan')
+    return fails
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('plans', nargs='+')
+    rc = 0
+    for p in ap.parse_args().plans:
+        fails = lint(p)
+        for f in fails:
+            print(f'FAIL {p}:{f}')
+        if not fails:
+            print(f'ok   {p}')
+        rc = rc or (1 if fails else 0)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main())
