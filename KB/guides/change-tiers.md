@@ -25,7 +25,11 @@ Chosen: a deterministic path classifier plus a nightly full run; no model, reuse
 - Safety net: `fleet-ci-daily` (02:10, the fleet suite) and `tier-nightly` (03:30 user timer, `ci-window --quiet` first): Mooblox HEAD as a
   `git archive` in a temp dir, `npm ci`, `npm test`, the perf gate under `flock /tmp/mooblox-perf.lock timeout 1500` (T1407: 1000 s measured); then `mci full` on
   every plugin with an mci log since the last pass (never under `~/moodle-envs/<project>` or `~/moodle-envs/4.5`). A red row exits 1: the
-  failed unit shows in `pc status` FAIL and the 08:00 digest; no push of its own.
+  failed unit shows in `pc status` FAIL and the 08:00 digest; no push of its own. Summary `PASS|FAIL <red>/<rows> rows red`.
+- T2353: a red `npm test` or gate reruns once (the gate only its failed shapes and tiers): green = machine noise, row 0; red again =
+  red, or `skip` when the unit's cgroup waited for CPU >= 10 % of the rerun (cpu.pressure, `TIER_STALL_PCT`). Pitfalls (measured):
+  the Saturday `agent@code-review` swarm (03:00-06:36, app-agent.slice, 5 cores) is invisible to `heavy idle` and `ci-window`
+  (12-05: vitest 77 s vs 31 s, 5 gate misses); single 50 ms crossing frames on a quiet machine (12-06, 11-28) pass on a rerun.
 
 ## Exact commands
 ```bash
