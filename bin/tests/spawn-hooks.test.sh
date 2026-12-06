@@ -77,6 +77,30 @@ ev "gate: an absent gate allows" '[ ! -s "$T/out" ]'
 gate 'sleep 5; exit 3'; s=$(date +%s%N); pre "T1" >/dev/null; ms=$(( ($(date +%s%N) - s) / 1000000 ))
 ev "gate: a slow gate allows in under 1 s (${ms} ms)" '[ ! -s "$T/out" ] && [ "$ms" -lt 1000 ]'
 
+# 2b. agent-spawn-gate lints the brief the prompt names (T2383)
+mkdir -p "$T/briefs"; : >"$T/briefs/T9-x.md"; : >"$T/notes.md"
+lint() { printf '#!/usr/bin/env bash\necho "$*" >"%s/lint.log"\n%s\n' "$T" "$1" >"$T/lint"; chmod +x "$T/lint"; }
+lpre() { rm -f "$T/gate.log" "$T/lint.log"; python3 -c 'import json,sys; print(json.dumps({"tool_name": "Agent",
+  "tool_input": {"description": sys.argv[1], "prompt": sys.argv[2]}}))' "$1" "$2" \
+  | SPAWN_GATE_BIN="$T/gate" BRIEF_LINT_BIN="$T/lint" "$HK/agent-spawn-gate" >"$T/out"; echo $?; }
+gate 'exit 0'
+lint 'echo "FAIL $1: missing claim, report"; exit 1'
+is "lint: a red brief exits 0" "$(lpre "T9 x" "Your brief: $T/briefs/T9-x.md, read it.")" 0
+ev "lint: a red brief is denied with its FAIL line and the way out" \
+  'deny | grep -qF "brief-lint: FAIL $T/briefs/T9-x.md: missing claim, report" && deny | grep -q "brief.template.md" && [ ! -e "$T/gate.log" ]'
+lpre "T9 [light] x" "Brief $T/briefs/T9-x.md" >/dev/null
+ev "lint: [light] does not skip the brief lint" 'deny | grep -q "^brief-lint: FAIL"'
+lint 'echo "WARN $1: sets a time limit"; exit 0'; lpre "T9" "Brief $T/briefs/T9-x.md" >/dev/null
+ev "lint: a WARN-only brief is allowed" '[ ! -s "$T/out" ] && [ -e "$T/lint.log" ] && [ -e "$T/gate.log" ]'
+lint 'echo "FAIL x"; exit 1'; lpre "T9" "Fix the typo in README, no brief." >/dev/null
+ev "lint: no brief path is allowed without calling brief-lint" '[ ! -s "$T/out" ] && [ ! -e "$T/lint.log" ]'
+lpre "T9" "Read $T/notes.md and $T/briefs/absent.md" >/dev/null
+ev "lint: a .md outside briefs/ or a missing brief is not linted" '[ ! -s "$T/out" ] && [ ! -e "$T/lint.log" ]'
+lint 'echo boom; exit 2'; lpre "T9" "Brief $T/briefs/T9-x.md" >/dev/null
+ev "lint: a broken brief-lint allows" '[ ! -s "$T/out" ]'
+lint 'sleep 5; exit 1'; s=$(date +%s%N); lpre "T9" "Brief $T/briefs/T9-x.md" >/dev/null; ms=$(( ($(date +%s%N) - s) / 1000000 ))
+ev "lint: a slow brief-lint allows in under 1.5 s (${ms} ms)" '[ ! -s "$T/out" ] && [ "$ms" -lt 1500 ]'
+
 # 3. send-message-guard
 S="$T/proj/sess"; mkdir -p "$S/subagents/workflows/wf_1"; : >"$S/subagents/workflows/wf_1/agent-a1b2c3d4e5f6a7b8c.jsonl"
 : >"$S/subagents/agent-afedcba9876543210.jsonl"

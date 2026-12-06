@@ -1,30 +1,59 @@
 #!/usr/bin/env -S python3 -S
-"""PreToolUse hook on Agent (T1754): `spawn-gate` exit 3 (CPU busy) denies the spawn unless its description says [light].
+"""PreToolUse hook on Agent (T1754, T2383): denies a spawn whose prompt names a brief `brief-lint` fails, then runs the CPU gate.
 
-Gate: $SPAWN_GATE_BIN, else bin/spawn-gate. Absent, slow, any other exit or any error: allow (no output, exit 0).
+Brief: the first existing .md file under a `briefs/` folder the prompt names; $BRIEF_LINT_BIN, else bin/brief-lint. A FAIL
+denies with its line; WARN only, no brief, a slow lint or any error: allow. CPU: `spawn-gate` exit 3 denies unless the
+description says [light]; $SPAWN_GATE_BIN, else bin/spawn-gate. Absent, slow, any other exit or any error: allow.
 """
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 
-GATE = os.environ.get("SPAWN_GATE_BIN") or os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))), "bin", "spawn-gate")
+BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))), "bin")
+GATE = os.environ.get("SPAWN_GATE_BIN") or os.path.join(BIN, "spawn-gate")
+LINT = os.environ.get("BRIEF_LINT_BIN") or os.path.join(BIN, "brief-lint")
 TIMEOUT = 0.7
+LINT_TIMEOUT = 1.0
+BRIEF_PATH = re.compile(r"(?:~|/)[\w./@+-]*/briefs/[\w.@+-]+\.md\b")
+
+
+def deny(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": reason}}))
+
+
+def brief_fail(prompt):
+    """The FAIL line of the first existing brief the prompt names, else None."""
+    for path in BRIEF_PATH.findall(prompt)[:5]:
+        path = os.path.expanduser(path)
+        if not os.path.isfile(path):
+            continue
+        with contextlib.suppress(Exception):
+            r = subprocess.run([LINT, path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                               timeout=LINT_TIMEOUT)
+            if r.returncode == 1:
+                return next((ln for ln in r.stdout.splitlines() if ln.startswith("FAIL")), None)
+        return None
+    return None
 
 
 def main():
     hook = json.load(sys.stdin)
-    if "[light]" in str((hook.get("tool_input") or {}).get("description") or ""):
+    tool = hook.get("tool_input") or {}
+    fail = brief_fail(str(tool.get("prompt") or ""))
+    if fail:
+        deny(f"brief-lint: {fail}. Fix the brief (form: KB/brief.template.md), re-run brief-lint on it, then spawn.")
+        return
+    if "[light]" in str(tool.get("description") or ""):
         return
     r = subprocess.run([GATE], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=TIMEOUT)
     if r.returncode != 3:
         return
     why = (r.stdout.strip().splitlines() or ["cpu busy"])[0]
-    reason = f"{why}: wait for CPU to free up, or put [light] in the Agent description for one light ticket."
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                             "permissionDecisionReason": reason}}))
+    deny(f"{why}: wait for CPU to free up, or put [light] in the Agent description for one light ticket.")
 
 
 if __name__ == "__main__":
