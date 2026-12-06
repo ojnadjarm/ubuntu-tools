@@ -72,6 +72,7 @@ t "pcbench run --require-away exists and skips"
 
 # --- 3. the runner's own gate ----------------------------------------------
 W=$(mktemp -d); export PCBENCH_WEEKLY_STATE="$W" PCBENCH_WEEKLY_LOG="$W/log"
+export PCBENCH_WEEKLY_WAIT_S=5  # T2351: the start-clearance wait stays short in tests
 
 t "runner skips and counts when the owner is present"
 PATH="$FIX:$BIN:$PATH" PCFAKE_STATUS="$FIX/present-player.json" bash "$RUNNER" >"$W/o1" 2>&1
@@ -128,6 +129,53 @@ PATH="$S/bin:$FIX:$BIN:$PATH" PCFAKE_STATUS="$FIX/away.json" PCBENCH_WEEKLY_BENC
   PCBENCH_WEEKLY_STATE="$S/state" bash "$RUNNER" >"$W/o5" 2>&1; rc=$?
 { [ "$rc" = 0 ] && [ "$(cat "$S/tree/v")" = 2 ] && grep -q "run: $S/run" "$W/o5" &&
   "$BIN/pcbench" run --help 2>&1 | grep -q -- --allow-stale-arm; } && ok || no "rc=$rc $(cat "$W/o5")"
+
+# --- 3b. T2351: the start waits for a clear window (fake timers, fake clock) ---
+# shift_to <phase> <s>: a PCBENCH_CLOCK_SHIFT that puts the fake now <s> seconds before a 15-min tick at <phase>.
+shift_to() { local n; n=$(date +%s); echo $(( (($1 - $2 - n) % 900 + 900) % 900 )); }
+export PCBENCH_WEEKLY_EVERY=1 WAIT_FOR_DIR="$W/waits"
+
+t "dry run 3 s before a 15-min tick waits, then would run"
+s0=$(date +%s)
+PATH="$FIX:$BIN:$PATH" PCFAKE_STATUS="$FIX/away.json" PCBENCH_FAKE_TIMERS="cryptodesk-smchealth.timer:900:240" \
+  PCBENCH_CLOCK_SHIFT=$(shift_to 240 3) PCBENCH_WEEKLY_WAIT_S=30 bash "$RUNNER" --dry-run >"$W/o6" 2>&1; rc=$?
+el=$(( $(date +%s) - s0 ))
+{ [ "$rc" = 0 ] && grep -q 'waiting up to 30s for a clear start window: cryptodesk-smchealth.timer fires in' "$W/o6" &&
+  grep -q 'would run: pcbench run' "$W/o6" && [ "$el" -ge 2 ]; } && ok || no "rc=$rc ${el}s $(cat "$W/o6")"
+
+# A stub pcbench: away and guard are the real ones, the run exits $RUN_RC.
+P="$W/p"; mkdir -p "$P/bin" "$P/bench"
+cat >"$P/bin/pcbench" <<STUB
+#!/usr/bin/env bash
+case "\$1" in
+  away|guard) exec "$BIN/pcbench" "\$@";;
+  run) echo run >>"$P/calls"; [ "\${RUN_RC:-0}" = 0 ] || exit "\$RUN_RC"
+       mkdir -p "$P/run"; echo '{}' >"$P/run/rows.jsonl"; echo "$P/run";;
+esac
+STUB
+printf '#!/bin/sh\n[ "$1" = idle ] && exit 0\nexec "%s/pc" "$@"\n' "$FIX" >"$P/bin/pc"; chmod +x "$P/bin/pcbench" "$P/bin/pc"
+prun() { PATH="$P/bin:$FIX:$BIN:$PATH" PCFAKE_STATUS="$FIX/away.json" PCBENCH_WEEKLY_BENCH="$P/bench" \
+  PCBENCH_WEEKLY_STATE="$P/state" bash "$RUNNER" >"$W/o7" 2>&1; }
+
+t "no clear window in the bound: one skip line, exit 0, streak+1"
+rm -f "$P/calls"; mkdir -p "$P/state"; echo 0 >"$P/state/weekly-skips"
+PCBENCH_FAKE_TIMERS="cryptodesk-smcstudy.timer:3600:$(( ($(date +%s) + 300) % 3600 ))" PCBENCH_WEEKLY_WAIT_S=2 prun; rc=$?
+{ [ "$rc" = 0 ] && [ "$(grep -c 'skipped:' "$W/o7")" = 1 ] &&
+  grep -q 'skipped: no clear start window in 2s: cryptodesk-smcstudy.timer fires in .* skip 1 in a row' "$W/o7" &&
+  [ ! -e "$P/calls" ] && [ "$(cat "$P/state/weekly-skips")" = 1 ]; } && ok || no "rc=$rc $(cat "$W/o7")"
+
+t "a run the guard still refuses (exit 75) is a skip, exit 0"
+RUN_RC=75 PCBENCH_WEEKLY_WAIT_S=5 prun; rc=$?
+{ [ "$rc" = 0 ] && grep -q 'skipped: pcbench run refused the start (75): .* skip 2 in a row' "$W/o7"; } && ok || no "rc=$rc $(cat "$W/o7")"
+
+t "a real run failure (exit 3) stays red"
+RUN_RC=3 PCBENCH_WEEKLY_WAIT_S=5 prun; rc=$?
+{ [ "$rc" = 1 ] && grep -q 'FAIL: pcbench run exited 3' "$W/o7"; } && ok || no "rc=$rc $(cat "$W/o7")"
+
+t "the service timeout leaves room for the wait plus the run"
+to=$(sed -n 's/^TimeoutStartSec=//p' "$UNITS/pcbench-weekly.service")
+w=$(sed -n 's/^WAIT_S="\${PCBENCH_WEEKLY_WAIT_S:-\([0-9]*\)}"/\1/p' "$RUNNER")
+[ -n "$w" ] && [ "$to" -ge $(( 5400 + w )) ] && ok || no "TimeoutStartSec=$to wait=$w"
 
 t "the idle row is sampled after the gate, never on a dry run"
 IDLE="$BIN/../bench/BASELINE-IDLE.tsv"

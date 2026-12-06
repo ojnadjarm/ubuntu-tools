@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pcbench — run a task pack against a toolbox arm, classify the trajectory, report the A/B.
 
-Subcommands: list · validate · arm (status|build) · parse · run · away · report.  Design: PLAN-PCBENCH §2, corrected
+Subcommands: list · validate · arm (status|build) · parse · run · guard · away · report.  Design: PLAN-PCBENCH §2, corrected
 by bench/spike/SPIKE.md (no --max-turns; no spend cap, the timeout is the only bound; `< /dev/null`;
 --setting-sources user; --disallowedTools Agent).  Task schema: bench/SCHEMA.md.
 """
@@ -576,6 +576,12 @@ def owner_presence():
     return bool(reasons), reasons
 
 
+def cmd_guard(args):
+    why = guard_start(args)
+    print(why or "clear")
+    return 75 if why else 0
+
+
 def cmd_away(args):
     present, reasons = owner_presence()
     if args.json:
@@ -622,7 +628,7 @@ def guard_start(args):
         timers = json.loads(out or "[]")
     except ValueError:
         timers = []
-    now_us = time.time() * 1e6
+    now_us = (time.time() + float(os.environ.get("PCBENCH_CLOCK_SHIFT") or 0)) * 1e6
     for tm in timers:
         unit, nxt, last = tm.get("unit") or "?", tm.get("next") or 0, tm.get("last") or 0
         line = "%s %s" % (unit, tm.get("activates") or "")
@@ -632,9 +638,9 @@ def guard_start(args):
         if last > 0 and nxt - last <= 600e6:
             continue
         secs = int(max(0, nxt - now_us) / 1e6)
-        # sentinel-check ticks every 15 min and is cheap: 60 s of clearance is enough.
-        # Everything else in the fleet is a long job: keep 10 min.
-        limit = 60 if "sentinel-check" in unit else 600
+        # 15-min ticks (sentinel-check, cryptodesk-smchealth: ~2 s CPU, no model) land inside every run
+        # anyway, so only the start keeps 60 s clear (T2351). Everything slower is a long job: keep 10 min.
+        limit = 60 if last > 0 and nxt - last <= 900e6 else 600
         if secs < limit:
             return "%s fires in %ds (need %ds clearance)" % (unit, secs, limit)
     return None
@@ -1017,7 +1023,7 @@ def cmd_run(args):
     if not args.force:
         why = guard_start(args)
         if why:
-            die("refusing to start: %s (--force overrides)" % why, 3)
+            die("refusing to start: %s (--force overrides)" % why, 75)
     why = selftest_ok(arms_used, args.verbose)
     if why:
         die("refusing to start: %s (PB11: no override)" % why, 3)
@@ -1108,6 +1114,10 @@ def main():
     a.add_argument("--require-away", action="store_true",
                    help="exit 0 without running when the owner is at the machine")
     a.set_defaults(fn=cmd_run)
+
+    a = sub.add_parser("guard", help="the run's start guard now: clear (0) or why not (75, try later)",
+                       parents=[common])
+    a.set_defaults(fn=cmd_guard)
 
     a = sub.add_parser("away", help="is the owner away from the machine?", parents=[common])
     a.add_argument("--json", action="store_true")

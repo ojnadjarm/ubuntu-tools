@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# fixture systemctl: list-timers JSON from PCBENCH_FAKE_TIMERS on the PCBENCH_CLOCK_SHIFT clock; anything else answers nothing.
+# PCBENCH_FAKE_TIMERS="unit:period:phase …": the timer fires at every epoch t with t % period == phase.
+case "$*" in *list-timers*json*) ;; *) exit 0;; esac
+now=$(( $(date +%s) + ${PCBENCH_CLOCK_SHIFT:-0} )); js=""
+for t in ${PCBENCH_FAKE_TIMERS:-}; do
+  IFS=: read -r u p ph <<<"$t"
+  d=$(( ((ph - now) % p + p) % p )); [ "$d" = 0 ] && d=$p
+  nx=$(( now + d ))
+  js="$js${js:+,}{\"next\":${nx}000000,\"last\":$(( nx - p ))000000,\"unit\":\"$u\",\"activates\":\"${u%.timer}.service\"}"
+done
+echo "[$js]"

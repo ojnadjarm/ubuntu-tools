@@ -12,6 +12,8 @@ STREAK="$STATE/weekly-skips"
 LOG="${PCBENCH_WEEKLY_LOG:-$HOME/agents/log/pcbench-weekly.log}"
 TRIALS="${PCBENCH_WEEKLY_N:-3}"
 MODEL="${PCBENCH_WEEKLY_MODEL:-opus}"
+WAIT_S="${PCBENCH_WEEKLY_WAIT_S:-900}"
+EVERY="${PCBENCH_WEEKLY_EVERY:-10}"
 
 case "${1:-}" in
   -h|--help)
@@ -23,10 +25,14 @@ included), both arms, -n 3, opus. Both arms are rebuilt from the live tree first
 (`pcbench arm build --arm both`), then `pcbench report --baseline` into
 bench/BASELINE-PCBENCH.md and bench/LAST.json.
 
-  --dry-run  print the gate verdict and the command; no run, log, streak or push
+  --dry-run  print the gate verdict, wait for the start window, print the command; no run, log,
+             streak or push
   --force    run even if the gate says the owner is present (never used by the timer)
 
-Env: PCBENCH_WEEKLY_N, PCBENCH_WEEKLY_MODEL, PCBENCH_AWAY_IDLE_S,
+The start waits (bounded, PCBENCH_WEEKLY_WAIT_S, default 900 s) until `pcbench guard` is clear;
+no window in time, or a run the guard still refuses (exit 75), is a skip, not a failure.
+
+Env: PCBENCH_WEEKLY_N, PCBENCH_WEEKLY_MODEL, PCBENCH_AWAY_IDLE_S, PCBENCH_WEEKLY_WAIT_S,
      PCBENCH_WEEKLY_STATE, PCBENCH_WEEKLY_LOG, PCBENCH_WEEKLY_BENCH.
 Log: ~/agents/log/pcbench-weekly.log · skip streak: $BENCH_PAPERS/state/weekly-skips
 USAGE
@@ -42,6 +48,27 @@ esac; done
 say() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG"; }
 if [ "$DRY" = 1 ]; then LOG=/dev/null; else mkdir -p "$STATE" "$(dirname "$LOG")"; fi
 
+# skip <why>: one line, counted; the owner is pushed once at three skips in a row.
+skip() {
+  local n
+  n=$(( $(cat "$STREAK" 2>/dev/null || echo 0) + 1 ))
+  printf '%s\n' "$n" > "$STREAK"
+  say "skipped: $1 — skip $n in a row"
+  [ "$n" = 3 ] && notify-owner -t pcbench "weekly bench skipped 3 weeks running, last: ${1:0:80}. Run it by hand: pcbench-weekly --force" || true
+  exit 0
+}
+
+# T2351: wait for the start guard's clear window instead of refusing on a tick due soon.
+clear_window() {
+  local why
+  why=$(pcbench guard 2>&1) && return 0
+  say "waiting up to ${WAIT_S}s for a clear start window: $why"
+  timeout "$WAIT_S" wait-for --label "pcbench-weekly start window" --every "$EVERY" --until 'pcbench guard' >/dev/null 2>&1 && return 0
+  why=$(pcbench guard 2>&1) && return 0
+  [ "$DRY" = 1 ] && { say "would skip: no clear start window in ${WAIT_S}s: $why"; exit 0; }
+  skip "no clear start window in ${WAIT_S}s: $why"
+}
+
 # --- the "nobody home" gate ------------------------------------------------
 verdict="$(pcbench away --json 2>/dev/null)"
 # `.present // true` is wrong here: jq's // treats a literal false as empty.
@@ -50,11 +77,7 @@ present=$(printf '%s' "$verdict" | jq -r 'if has("present") then .present else t
 why=$(printf '%s' "$verdict" | jq -r '(.reasons // []) | join("; ")' 2>/dev/null)
 if [ "$present" != false ] && [ "$FORCE" = 0 ]; then
   [ "$DRY" = 1 ] && { say "would skip: owner present (${why:-unknown})"; exit 0; }
-  n=$(( $(cat "$STREAK" 2>/dev/null || echo 0) + 1 ))
-  printf '%s\n' "$n" > "$STREAK"
-  say "skipped: owner present (${why:-unknown}) — skip $n in a row"
-  [ "$n" = 3 ] && notify-owner -t pcbench "weekly bench skipped 3 weeks running: owner present. Run it by hand: pcbench-weekly --force" || true
-  exit 0
+  skip "owner present (${why:-unknown})"
 fi
 [ "$present" = false ] && g=away || g="present (${why:-unknown}), forced"
 say "gate: $g (force=$FORCE)"
@@ -62,7 +85,7 @@ say "gate: $g (force=$FORCE)"
 # --tier is omitted on purpose: every tier runs, so the confirming C02/C04 re-run is included.
 cmd=(pcbench run --arm both -n "$TRIALS" --model "$MODEL" --set night)
 [ "$FORCE" = 1 ] || cmd+=(--require-away)
-if [ "$DRY" = 1 ]; then say "would run: ${cmd[*]}"; exit 0; fi
+if [ "$DRY" = 1 ]; then clear_window; say "would run: ${cmd[*]}"; exit 0; fi
 
 say "rebuilding both arms from the live tree"
 timeout 600 pcbench arm build --arm both >>"$LOG" 2>&1; rc=$?
@@ -76,11 +99,13 @@ cmd+=(--allow-stale-arm)
 pc idle --seconds 60 --tsv >>"$BENCH/BASELINE-IDLE.tsv" 2>>"$LOG" || say "idle sample failed"
 # T2304: trials and judge sign in with the agents' own token, never renewing the shared ~/.claude login.
 . "$HOME/agents/bin/fleetlib.sh"; claude_token pcbench-weekly 2>>"$LOG"
+clear_window
 say "start: ${cmd[*]}"
 out="$(mktemp)"
 "${cmd[@]}" >"$out" 2>>"$LOG"; rc=$?
 run_dir="$(tail -1 "$out")"; rm -f "$out"
 case "$run_dir" in skipped:*) say "$run_dir"; exit 0;; esac
+[ "$rc" = 75 ] && skip "pcbench run refused the start (75): $(grep 'refusing to start' "$LOG" | tail -1 | sed 's/^pcbench: //')"
 if [ "$rc" != 0 ] || [ ! -s "${run_dir:-/nonexistent}/rows.jsonl" ]; then
   say "FAIL: pcbench run exited $rc (run_dir='${run_dir:-none}')"
   exit 1
