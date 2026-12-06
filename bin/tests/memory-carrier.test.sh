@@ -141,8 +141,9 @@ fi
 # 6. brief-lint: a brief naming a domains.map project folder and no Memory: line warns; rc unchanged.
 #    zebra gets a PO so the project-status rule (T2076, brief-check.test.sh) stays out of these cases.
 mkdir -p "$H/agents/po-zebra"; printf '# po-zebra\n' >"$H/agents/po-zebra/BRIEF.md"
-bl() { printf '# %s\nClaims on FILE-CLAIMS, test changes none. Report: max 5 lines.\n%s\nCHECK: true\n' "$1" "$2" >"$WORK/$1.md"
-       fx "$BIN/brief-lint" "$WORK/$1.md"; }
+#    T2382: the brief is the PO's own (T<n>-zebra-…) and carries the other items, so only the Memory: rule speaks.
+bl() { printf '# %s\nClaims on FILE-CLAIMS, test changes none. Report: max 5 lines.\nGoal (*intent*): x\nWhere: x\nOut of scope: x\nReport: x\nGuides: none\n%s\nCHECK: true\n' "$1" "$2" >"$WORK/T1-zebra-$1.md"
+       fx "$BIN/brief-lint" "$WORK/T1-zebra-$1.md"; }
 out=$(bl B1 'Edit ~/proj/zebra/src/a.py.'); rc=$?
 ev "brief-lint: project named, no Memory: line -> WARN, rc 0" \
   '[ "$rc" = 0 ] && grep -q "^WARN .*B1.md: names the zebra project but has no \`Memory:\` line; add \`Memory: memory load zebra\`" <<<"$out"'

@@ -6,15 +6,16 @@ FIX="$BIN/tests/fixtures/brief-check"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 export AGENT_WORK="$WORK" MEMORY_HOME="$WORK/memory"
 . "$HOME/agents/bin/tests/lib/assert.sh"
+ITEMS=$'Goal (*intent*): x\nWhere: x\nOut of scope: x\nClaim: x\nReport: x\nMemory: memory load x · Guides: none\n'  # T2382: the 8 items
 
 # 1. lint: green (rules via _common include) and red pass; bare misses the CHECK; a CHECK alone passes (T1754).
 "$BIN/brief-lint" "$FIX/T901-green.md" "$FIX/T902-red.md" >/dev/null && ok 'lint passes complete briefs' || nok 'lint complete' 'rc != 0'
 out=$("$BIN/brief-lint" "$FIX/T903-bare.md"); rc=$?
-[ "$rc" = 1 ] && grep -q 'missing check$' <<<"$out" && ok 'lint flags the missing CHECK on bare brief' || nok 'lint bare' "rc=$rc $out"
+[ "$rc" = 1 ] && grep -q 'missing goal (copy/intent), where, out of scope, claim, report, guides, check$' <<<"$out" && ok 'lint flags the missing CHECK on bare brief' || nok 'lint bare' "rc=$rc $out"
 printf 'CHECK: true\n' >"$WORK/T906-check-only.md"
 out=$("$BIN/brief-lint" "$WORK/T906-check-only.md"); rc=$?
-[ "$rc" = 0 ] && [ "$out" = "ok   $WORK/T906-check-only.md" ] && ok 'lint passes a brief with a CHECK and no fixed sentences' || nok 'lint check only' "rc=$rc $out"
-[ "$("$BIN/brief-lint" --summary "$FIX"/T90*.md)" = 'pass 2/3 · check 2/3' ] \
+[ "$rc" = 1 ] && [ "$out" = "FAIL $WORK/T906-check-only.md: missing goal (copy/intent), where, out of scope, claim, report, guides" ] && ok 'lint fails a brief with a CHECK and none of the other items (T2382)' || nok 'lint check only' "rc=$rc $out"
+[ "$("$BIN/brief-lint" --summary "$FIX"/T90*.md)" = 'pass 2/3 · goal (copy/intent) 2/3 · where 2/3 · out of scope 2/3 · claim 2/3 · report 2/3 · guides 2/3 · check 2/3' ] \
   && ok 'summary counts' || nok 'summary' "$("$BIN/brief-lint" --summary "$FIX"/T90*.md)"
 
 # 2. verify green: rc 0, backticks stripped, json ok=true under the temp AGENT_WORK.
@@ -70,7 +71,7 @@ out=$("$BIN/brief-lint" "$FIX/T914-notimelimit.md"); rc=$?
 [ "$rc" = 0 ] && ! grep -q WARN <<<"$out" && ok 'lint quiet on "no time limit, time box"' || nok 'time limit quiet' "rc=$rc $out"
 
 # 6b. change tiers (T1399): a CHECK at the full tier (perf gate, whole run.sh) without `Class: engine` warns, rc stays 0.
-tb() { printf '# %s\nFILE-CLAIMS, test changes noted. Report: max 5 lines.\n%sCHECK: %s\n' "$1" "$2" "$3" >"$WORK/$1.md"; "$BIN/brief-lint" "$WORK/$1.md"; }
+tb() { printf '# %s\nFILE-CLAIMS, test changes noted. Report: max 5 lines.\n%s%sCHECK: %s\n' "$1" "$ITEMS" "$2" "$3" >"$WORK/$1.md"; "$BIN/brief-lint" "$WORK/$1.md"; }
 out=$(tb T1 '' 'cd ~/m/client && npm run test:perf'); rc=$?
 [ "$rc" = 0 ] && grep -q "^WARN .*T1.md: CHECK runs test:perf but the brief has no \`Class: engine\` line" <<<"$out" && ok 'tier: test:perf without Class warns' || nok 'tier perf' "rc=$rc $out"
 out=$(tb T2 '' 'bash ~/agents/bin/tests/run.sh -j 8'); grep -q 'CHECK runs tests/run.sh without --only' <<<"$out" && ok 'tier: full run.sh warns' || nok 'tier run.sh' "$out"
@@ -119,7 +120,7 @@ printf '%s zeb\n%s gam\n%s gam\n%s own\n%s own\n%s sec protected\nseat:zeb zeb\n
 printf '# zeb: backlog\n' >"$S/po-zeb/state/BACKLOG.md"
 printf '# one: backlog\nFolders: %s, %s/film\n' "$P/gam/one" "$S/skills/film" >"$S/po-one/state/BACKLOG.md"
 printf '# own\n' >"$S/po-own/BRIEF.md"; printf '# own: backlog\nFolders: %s\n' "$P/ownd" >"$S/po-own/state/BACKLOG.md"
-st() { printf '# %s\n%s\nMemory: memory load x\nCHECK: true\n' "$1" "$2" >"$WORK/$1.md"; HARNESS_HOME="$S" "$BIN/brief-lint" "$WORK/$1.md"; }
+st() { printf '# %s\n%s\n%sCHECK: true\n' "$1" "$2" "$ITEMS" >"$WORK/$1.md"; HARNESS_HOME="$S" "$BIN/brief-lint" "$WORK/$1.md"; }
 out=$(st T920 "Edit $P/zeb/src/a.py."); rc=$?
 [ "$rc" = 1 ] && grep -qx "FAIL $WORK/T920.md: missing status $S/po-zeb/state/BACKLOG.md" <<<"$out" \
   && ok 'status: project folder without its status path fails' || nok 'status zeb miss' "rc=$rc $out"
@@ -133,8 +134,8 @@ out=$(st T923 "Edit $P/gam/one/y. Status: $S/po-one/state/BACKLOG.md"); rc=$?
 out=$(st T924 "Edit $P/gam/two/y."); rc=$?
 [ "$rc" = 1 ] && grep -qx "FAIL $WORK/T924.md: missing status (no project status covers $P/gam/two: make $S/po-<p>/state/ from po-template, guide product-owner-agents)" <<<"$out" \
   && ok 'status: mapped project with no status folder fails' || nok 'status none' "rc=$rc $out"
-out=$(st T925 "Edit $P/ownd/a, $P/sec/b, $S/bin/c and $S/po-zeb/state/RUNS.md."); rc=$?
-[ "$rc" = 0 ] && ok 'status: PO, protected and harness folders are quiet' || nok 'status quiet' "rc=$rc $out"
+out=$(st T925 "Edit $P/sec/b, $S/bin/c and $S/po-zeb/state/RUNS.md."); rc=$?
+[ "$rc" = 0 ] && ok 'status: protected and harness folders are quiet (PO folders: brief-lint.test.sh, T2382)' || nok 'status quiet' "rc=$rc $out"
 # T2078: a folder named only inside the Out of scope item is fenced off, not worked on.
 out=$(st T926 $'2. **Where**: ~/x.\n4. **Out of scope, never touch**: '"$P/zeb"$',\n   '"$P/gam/two"$'.\n5. **Claim**: none.'); rc=$?
 [ "$rc" = 0 ] && ok 'status: folders only in Out of scope pass' || nok 'status out of scope' "rc=$rc $out"
