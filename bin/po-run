@@ -11,9 +11,8 @@
 # Workers run detached (`po-work`, T1626): each po-run starts with `po-work <p> reap`, which files a dead worker's end once.
 # Context pack (T2270): before each run `po_pack` (polib.sh) writes state/pack.md (requests, card, state tails, open work)
 # and agent-run appends it to BRIEF.md in the prompt, so the run answers without reading its files first.
-# Before each run (T2386): each memory inbox note that fits one card line (not untrusted, <= 200 characters) becomes a
-# `- <text> (yy-mm-dd) ^<id>` line of domains/<p>/DOMAIN.md and is filed in archive/notes/, only while `memory check
-# domains/<p>` stays green (red: the card is restored, the notes stay for the run); current/ is read-only during the run.
+# Before each run (T2386): `memory check domains/<p>` (findings in state/memory-check.txt, a red one named on stderr;
+# the inbox notes stay for the run to fold); current/ is read-only during the run.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 { # one block: bash parses it whole before running, so an edit of this file cannot break a running po-run
@@ -38,61 +37,10 @@ context() {
   { grep -v '^context: ' "$r" 2>/dev/null; po-context check "$1" 2>&1 | sed -n "s/^miss: $1: /context: /p"; } >"$r.tmp"
   mv "$r.tmp" "$r"
 }
-fold() {
-  local mem="${MEMORY_HOME:-$HOME/memory}" card bak notes
-  card="$mem/domains/$1/DOMAIN.md"; bak="$dir/state/card.bak"
-  [ -f "$card" ] && compgen -G "$mem/domains/$1/inbox/*.md" >/dev/null || return 0
-  memory check "domains/$1" >/dev/null 2>&1 || { echo "po-run: memory check domains/$1 red before the fold; no fold" >&2; return 0; }
-  cp "$card" "$bak"
-  mapfile -t notes < <(python3 - "$card" "$mem" "$1" <<'PY'
-import collections, os, re, sys, time
-card, mem, dom = sys.argv[1:4]
-inbox, arch = os.path.join(mem, "domains", dom, "inbox"), os.path.join(mem, "archive", "notes")
-text = open(card, encoding="utf-8").read()
-ids = re.findall(r"[ \t]\^([A-Za-z]+)(\d+)[ \t]*$", text, re.M)
-if not ids:
-    sys.exit()
-pre = collections.Counter(p for p, _ in ids).most_common(1)[0][0]
-width = max(len(n) for p, n in ids if p == pre)
-reg = os.path.join(mem, "checks", "ids.tsv")
-reg = open(reg, encoding="utf-8").read() if os.path.isfile(reg) else ""
-nxt = max([int(n) for p, n in ids if p == pre] + [int(n) for n in re.findall(rf"^{pre}(\d+)\t", reg, re.M)]) + 1
-add = []
-for f in sorted(os.listdir(inbox)):
-    path = os.path.join(inbox, f)
-    if not f.endswith(".md") or not os.path.isfile(path):
-        continue
-    if os.path.exists(os.path.join(arch, f)) and open(os.path.join(arch, f), "rb").read() != open(path, "rb").read():
-        continue
-    d = dict(l.split(": ", 1) for l in open(path, encoding="utf-8").read().splitlines() if ": " in l)
-    body = " ".join(d.get("text", "").split())
-    if not body or d.get("source") == "untrusted":
-        continue
-    if not re.search(r"\(\d\d-\d\d-\d\d\)$", body):
-        date = d.get("date", "")
-        day = date[2:10] if re.match(r"\d{4}-\d\d-\d\d", date) else time.strftime("%y-%m-%d")
-        body += f" ({day})"
-    if len(body) + 2 > 200:
-        continue
-    add.append(f"- {body} ^{pre}{nxt:0{width}d}\n"); nxt += 1
-    print(path)
-if add:
-    with open(card, "a", encoding="utf-8") as fh:
-        fh.write(("" if text.endswith("\n") else "\n") + "".join(add))
-PY
-)
-  if [ ${#notes[@]} -gt 0 ]; then
-    if memory check "domains/$1" >"$dir/state/memory-check.txt" 2>&1; then
-      mkdir -p "$mem/archive/notes"
-      for f in "${notes[@]}"; do
-        if cmp -s "$f" "$mem/archive/notes/${f##*/}"; then rm -f "$f"; else mv -n "$f" "$mem/archive/notes/"; fi
-      done
-    else
-      cat "$bak" >"$card"
-      echo "po-run: memory check domains/$1 red after the fold; card restored, notes left (state/memory-check.txt)" >&2
-    fi
-  fi
-  rm -f "$bak"
+memcheck() {
+  [ -f "${MEMORY_HOME:-$HOME/memory}/domains/$1/DOMAIN.md" ] || return 0
+  memory check "domains/$1" >"$dir/state/memory-check.txt" 2>&1 ||
+    echo "po-run: memory check domains/$1 red (state/memory-check.txt)" >&2
 }
 done_dir=$(po_done "$1")
 mkdir -p "$dir/current" "$done_dir"
@@ -106,7 +54,7 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   reqs=("$dir"/inbox/*.md)
   [ ${#reqs[@]} -gt 0 ] || break
   mv -n "${reqs[@]}" "$dir/current/"
-  fold "$1" 9>&-
+  memcheck "$1" 9>&-
   [ -z "$parent" ] || po-context repo "$1" >/dev/null 2>&1 9>&-
   po_pack "$1" >"$dir/state/pack.md" 2>/dev/null 9>&-
   chmod -R a-w "$dir/current"
