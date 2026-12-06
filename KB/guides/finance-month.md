@@ -1,5 +1,7 @@
 # Monthly finances: bank export (.xlsx) → categorised ledger → private spending page (T147)
 
+Index: monthly bank export (.xlsx Movimientos) → dedup ledger → rules.yaml categories → private spending page on tailnet :8474 with a secret path (T147); page upload, add expense, agent categorises Unknown rows (T150, service finance-web); "The Pantry" look with jars, coins, tins (T1440); skill /finance-month · triggers: finance, finances, money, spending, expenses, gastos, bank, banco, movimientos, export, xlsx, budget, categories, merchants, subscriptions, recurring, monthly analysis, ledger, upload, add expense, unknown, categorise, finance-web · verified 2026-11-01
+
 Ticket: T147, page redesign T149, page actions T150, Pantry look T1440 · Last verified: 2026-11-01 by T1441 (`test_finance.py` 14/14, `test_web.py` 7/7, live page 200, woff2 fonts); by T1440 (`test_finance.py` 14/14, `test_web.py` 7/7, live page 200); 2026-10-20 by T846 audit (`finance-month --help`, paths, units active, 11 + 7 tests defined); 2026-10-01 by `tests/test_finance.py` (4/4) and `tests/test_web.py` (7/7) on synthetic fixtures and the September 2026 run
 (76 rows, 0 running-balance gaps, net matches closing − opening balance).
 

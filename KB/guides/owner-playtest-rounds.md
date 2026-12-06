@@ -1,5 +1,7 @@
 # Owner play-test rounds: collect his flaws, split into fix lanes, ship live the same hour
 
+Index: owner plays a live build: FLAWS<n>.md with *copy*/*intent* quotes + stills, close on his word, lanes by file area the same hour, fix the class with a validator, deploy live with a version bump, fresh test account per round; he audits looks, agents audit sound/placement (T1405, Mooblox rounds: 39 items, 20 min-2 h 45 to live) · triggers: play-test, playtest, play test, owner testing, flaws, nitpicks, glitches, feedback round, owner feedback, he found, screenshot, still, fix lanes, test account, verdict, approved · verified 2026-10-27
+
 Ticket: T1405 (from Mooblox play-test rounds T1379-T1403, 2026-10-26) · Last verified: 2026-10-27 from playtest/FLAWS*.md,
 HUB-FEEDBACK.md, the Mooblox `git log` and the session transcript (6 rounds, 39 items, all fixed and live the same day)
 

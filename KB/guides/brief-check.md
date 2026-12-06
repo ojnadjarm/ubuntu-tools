@@ -1,5 +1,7 @@
 # Brief check: lint a brief for its CHECK line, run the CHECK before handback
 
+Index: every brief carries `CHECK: <command>`; `brief-lint` checks the CHECK and warns on a time limit, Memory:, Secrets:, tier; shape KB/brief.template.md (T1754), `agent-verify` runs the CHECK and writes evidence/<ticket>/check.json before handback (T381) · triggers: brief, brief lint, CHECK line, verify, handback, done check, evidence, check.json, pass/fail, stop gate, --backlog, backlog lint, planner backlog, time box, time limit · skill: CLI brief-lint, agent-verify · verified 2026-11-17
+
 Ticket: T381, T419, T488, T633, T913, T1631, T1754 · Last verified: 2026-11-17 (T1754: `bin/tests/brief-check.test.sh` all green, `brief-lint KB/brief.template.md` ok); before: 2026-11-11 (T1631: `bin/tests/brief-check.test.sh` all green, 60 newest briefs linted); before: 2026-10-20 (T947: `brief-lint --help`, `unniced_heavy` code read, `--backlog` on 2 live backlogs); before: 2026-10-20 by `bin/tests/brief-check.test.sh` (13/13), `bin/tests/agent-verify.test.sh` (37/37), `adapters/claude/hooks/subagent-stop-gate.test.py` (13/13) and a lint of the 50 newest briefs
 
 ## When to use

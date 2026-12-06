@@ -1,5 +1,7 @@
 # Research swarm, spikes or mockups in parallel, then a judge and a critic (Workflow scripts)
 
+Index: Workflow scripts: parallel research lanes, spikes or mockups, then judge and adversarial critic; never SendMessage to workflow agents; resume a stalled run; skill /research-swarm (T65, T69, T70, T71) · triggers: swarm, research, lanes, workflow, spikes, mockups, judge, critic, verify, adversarial, options, compare, parallel agents, sendmessage, stalled, resume, resumeFromRunId · verified 2026-10-20
+
 Ticket: T65, T69, T70, T70b, T71, T391 · Last verified: 2026-10-20 (T846) by paths, `template.js` read and a script-dir count; 2026-10-19 (T487) by a stubbed run of the skill template (4 agents, lanes → judge → critic, guide line 4/4, a null lane logged 1/2) and the `jq` lane-state line on `wf_ca0b15d4-36d` (10 done)
 
 ## When to use

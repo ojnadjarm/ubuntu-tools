@@ -1,5 +1,7 @@
 # Planner seeds: which FOLLOWUPS.md lines are shipped, due or still open
 
+Index: `followups [--open] [--json] [FILE]`: each FOLLOWUPS.md seed line as struck / shipped? (later history line re-touches or names its T-id with a shared code word) / due (named date or next nightly passed) / open, last line `N open, M due, K shipped?`; fleet-survey `### followups` shows counts + due rows (T953) · triggers: followups, FOLLOWUPS.md, seeds, planner seeds, shipped lines, due, next nightly, strike · skill: CLI followups · verified 2026-10-20
+
 Ticket: T953, T996 · Last verified: 2026-10-20 (T996) by bin/tests/followups.test.sh (50 ok) and `followups --run --line N` on each of the 17 T566 check lines (against the 10-20 nightly: 12 fail, 5 error `not yet`, 0 syntax errors)
 
 ## When to use

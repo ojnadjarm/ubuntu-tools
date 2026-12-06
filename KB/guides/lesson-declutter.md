@@ -1,5 +1,7 @@
 # Lesson declutter: ≤ 7 labelled things per step, checked by `npm run declutter`
 
+Index: every ailearning lesson step ≤ 7 labelled things, chapter end = its result, 0 leftovers/strays/duplicates/overlaps/crossing leaders; `npm run declutter -- <NN>` walks every step headless and exits 1 on a fault; covers the reviewed U01–U07 only (CHECKED in rules.mjs), owner exceptions named (EXCEPTIONS); wired into test:changed, ci, /make-lesson and /explainer-engine; skill /make-lesson (T325, T328) · triggers: declutter, clutter, orphan leader, exempt, CHECKED, crowded, too many elements, too many things, budget, labelled things, working memory, leftovers, stray controls, duplicates, crossing leaders, chapter end, recap, erase working marks, clean up, sheet, lesson, unit, ailearning, lesson brief · verified 2026-10-20
+
 Ticket: T325, T328 · Last verified: 2026-10-20 by T846 audit (paths, package.json scripts, rules.mjs), 2026-10-18 (T368 parallel pages), 2026-10-12 by `npm run declutter` on U01–U07 at 1366x768, 1920x1080 and 2560x1440 plus `node --test tests/unit/declutter.test.mjs`
 
 ## When to use

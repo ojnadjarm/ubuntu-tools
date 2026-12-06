@@ -1,5 +1,7 @@
 # Paint a 3D or 4D scene as oil and judge a change on stills (painted-film engine, `film qa`)
 
+Index: paint a scripted 3D/4D scene as oil strokes tied to surfaces from an EEVEE reference (atelier, CLI film) and judge a change on stills with film qa (golden pair, crop, wedge, clay, fml, turntable selftest); the ladder, criteria, stop lines, ledger; stills only (T2019, T2051, T2104) · triggers: painted film, atelier, film qa, golden pair, loupe, wedge, turntable, look key, oil-tight, The Well, fourd, painted 3D, painted 4D, Meier · skill /painted-film · verified 2026-12-01
+
 Ticket: T2104 (plan T2051 F2) · Last verified: 2026-12-01 by the engine suite and `film qa turntable` (32.5 s, 8 views)
 
 ## When to use

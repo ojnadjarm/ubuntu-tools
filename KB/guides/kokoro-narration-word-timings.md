@@ -1,5 +1,7 @@
 # Narrate with local Kokoro TTS, word timings and a cue sheet that drives the animation
 
+Index: offline Kokoro af_heart narration with {cue} marks, word timings, cues.json and −16 LUFS Opus/AAC clips; Spanish via --engine edge (es-ES-AlvaroNeural, needs network); audio clock drives the animation; skill /kokoro-narration (T65, T1428) · triggers: spanish, espanol, español, castellano, voz, edge, edge-tts, alvaro, narration, narrate, voice-over, voiceover, tts, text to speech, kokoro, af_heart, word timings, timestamps, cue sheet, cues.json, lip sync, audio clock, loudnorm, lufs, opus, forced alignment, explainer, narrated explainer, word-synced, synced, sync, word sync, captions, subtitles, lesson, tutorial, web page, bitrate, audio budget · verified 2026-10-29
+
 Ticket: T65 (narration lane), used by T65 mockups, T69, T70 ports; T1428 added `--engine edge` for Spanish · Last verified: 2026-10-29 by T1428 (8/8 skill tests; real renders: es-ES-AlvaroNeural clip, marks botón 0.515 s, cambiar 4.49 s, 6.4 s wall; English fixture unchanged, tubes 0.515 s, input 4.065 s); before: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-19 by rendering the SKILL.md fixture offline with the skill script (marks tubes 0.515 s, input 4.065 s, 42 s wall at load ~9), the Ogg command and `test -e` on every path
 
 ## When to use

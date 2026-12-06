@@ -1,5 +1,7 @@
 # Back up the laptop to the USB stick, restore it, turn it off (fleet-backup)
 
+Index: nightly restic backup of laptop-only data (finance, invoices, memories, papers, state, newest Moodle dumps, then newest transcripts/research) to the USB stick, its key beside it (stick alone opens it); never keys, tokens or passwords (one list, --check red on a hit, purge for old snapshots); check, list, restore one file or a whole new machine, turn it off; protected projects never touched (T1580, T1623) · triggers: backup, usb backup, restic, restore, stick, snapshot, fleet-backup, disaster recovery, new machine, lost laptop, secrets in backup, purge · verified 2026-11-11
+
 Ticket: T1580, T1597, T1603, T1623, T1634-V9 · Last verified: 2026-11-11 by bin/tests/fleet-backup.test.sh (36/36) and a stick-only restore
 
 ## When to use

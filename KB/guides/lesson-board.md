@@ -1,5 +1,7 @@
 # Track every ailearning lesson's stage (not started, in development, in review, approved) on the lesson board
 
+Index: every ailearning lesson in one of 4 stages (not started, dev, review, approved): `content/board.json` + board page at :8472/ailearning/board/ (review mode) + CLI `lesson-board show|set <id> <stage> [--owner]`; skill /make-lesson (T272); units git-ignored until approved, `lesson-board sync` (T281) · triggers: lesson board, local only, gitignore, pushable, lesson status, lesson progress, approved, in review, in development, not started, kanban, U05 approved, how is development going · verified 2026-10-20
+
 Ticket: T272, T281 (local-only) · Last verified: 2026-10-20 by `lesson-board --help`/`show` and file checks; 2026-10-07 by T281 temp-clone CI 4/4 rc 0, lesson-board.test.sh PASS; earlier T272: node tests 441/441 (board 5/5), CLI fixture test PASS, headless board check (43 = 29+0+13+1, 15/15 links 200, 5 widths 0 overflow)
 
 ## When to use

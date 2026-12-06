@@ -1,5 +1,7 @@
 # Daily ailearning full suite on a timer
 
+Index: the ailearning suite (npm run ci:core + declutter of units changed since their last green run) daily at 01:00, full declutter weekly Sun 05:30 (--full), on an rsync copy (minus content/.render, out/), headless, --mute-audio, one push on a failure (T140, T340) · red runs go to one ci-fix agent attempt via ci-autofix before any push (T402) · triggers: ailearning, npm run ci, full suite, daily, nightly, weekly, declutter, changed units, ci, timer, e2e, test suite, mute-audio, ci-autofix, auto-fix, autofix, ci failed, fixer, ci-fix, load, contention, frame budget, ci-window, ci window, quiet machine · verified 2026-10-20
+
 Ticket: T140, T340 · Last verified: 2026-10-20 by `--help`, unit files, `systemctl --user list-timers`, `ailearning-ci.jsonl` (T846); earlier: 2026-09-29 by a hand run (`systemctl --user start ailearning-ci-daily.service`): rc 0, 423 s; dumps 2026-10-11 (T314); changed-only declutter 2026-10-12 by `bin/tests/ailearning-ci-daily.test.sh` (T340); oldest-marker-first order 2026-10-17 (F46); auto-fix first 2026-10-18 by `bin/tests/ci-autofix.test.sh` (T402); load guard 2026-10-19 by `ci-autofix.test.sh`, `ailearning-ci-daily.test.sh`, `ci-window.test.sh` (T407); shared wait budget 2026-10-19 by the same three suites (T408); weekly full timing 2026-11-07 by `ailearning-ci.jsonl` (F49)
 
 ## When to use

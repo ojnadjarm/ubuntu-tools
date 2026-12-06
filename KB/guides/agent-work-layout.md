@@ -1,5 +1,7 @@
 # Agent work layout: where briefs, research, evidence and archives live (AGENT_WORK)
 
+Index: where agent working papers live outside every repo: $AGENT_WORK (~/agent-work) briefs/, research/<date>/<ticket>/, evidence/, archive/, owner/ (move only); env.sh + lib/agent_work.py resolvers; manifest + rollback for moves (T320) · triggers: agent work, agent-work, AGENT_WORK, briefs, brief folder, research folder, evidence, archive, owner material, working papers, where do I put · verified 2026-10-20
+
 Ticket: T320 · Last verified: 2026-10-20 (T846) by `env.sh` and `agent_work.py` read-backs, `test -e` on every path, mode 700 / 2026-10-11 by the T320 batch B/C moves, `no-machine-values.test.sh`
 
 ## When to use

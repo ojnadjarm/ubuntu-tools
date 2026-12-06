@@ -1,5 +1,7 @@
 # Store a credential without pasting it into chat (owner-secret)
 
+Index: store a password/token typed with no echo in ~/agents/secrets/<name>, mode 600, atomic, never printed; refuses overwrite without --replace (T422) · triggers: secret, password, token, credential, rotate token, paste secret, store secret, api key, secrets dir · skill: CLI owner-secret · verified 2026-10-20
+
 Ticket: T422 · Last verified: 2026-10-20 by T846 audit (`--help`, umask/`mv -f`/`ln` in source); 2026-10-19 by bin/tests/owner-secret.test.sh (26 cases, fixture HOME, real pty)
 
 ## When to use

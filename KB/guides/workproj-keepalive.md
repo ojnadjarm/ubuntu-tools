@@ -1,5 +1,7 @@
 # Keep the work project services and the Moodle 4.5 env alive (restart policy, boot units, sentinel self-heal)
 
+Index: keep the work project containers, its user units, moodle45 cron and the 4.5 site alive: unless-stopped, boot units, `pc status` keepalive section, sentinel bounded self-heal (3 tries then one push) (T269) · triggers: work project, keepalive, keep alive, moodle45, 4.5, project services, redis, mongo, middleware, frontend, restart policy, unless-stopped, self-heal, sentinel, stack down, boot · verified 2026-10-20
+
 Ticket: T269 · Last verified: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-07 by `pc status`, `systemctl is-enabled`, `docker inspect`, tests below
 
 ## When to use

@@ -1,5 +1,7 @@
 # Daily metrics of the self-improvement loop: improve-meter
 
+Index: daily metrics row of the self-improvement loop: orch context/turn, headless cache_creation/run, doctor wall, pcbench pass, corpus WER, idle watts; --append to $IMPROVE_PAPERS/metrics.tsv; daily 06:45 improve-meter.timer (T48) · triggers: improve-meter, metrics, daily metrics, metrics.tsv, self-improvement, improve loop, baseline, keep or roll back, context per turn, cache_creation, wer, idle watts, pcbench, improve-meter.timer · verified 2026-10-20
+
 Ticket: T48-L1 · Last verified: 2026-10-20 (timer enabled, next 06:45; metrics.tsv rows 2026-09-22 and 10-13..10-20); test 2026-09-26 `bin/tests/improve-meter.test.sh` (25/25 ok)
 
 ## When to use

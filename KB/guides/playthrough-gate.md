@@ -1,5 +1,7 @@
 # Playthrough gate: every ailearning exercise names its control and can be completed
 
+Index: ailearning exercises: the prompt names a visible control and the declared solution completes each Workbench/Tuning/Practice case; `npm run playthrough [-- NN]`, exit 1 on unnamed/never-completes (T400; 491 s full, nightly report-only T406) · triggers: playthrough, playthrough speed, nightly playthrough, nothing happens, what do I do, exercise completes, prompt names control, never completes, gate, solution path · skill /make-lesson · verified 2026-10-19
+
 Ticket: T400, T406 (speed) · Last verified: 2026-10-19 by `npm run playthrough` over U01–U14 at 1366x768 and `node --import ./tests/lib/register.mjs --test tests/unit/playthrough.test.mjs`
 
 ## When to use

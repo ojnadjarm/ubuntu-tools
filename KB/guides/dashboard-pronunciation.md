@@ -1,5 +1,7 @@
 # Dashboard pronunciation: drill prompts, Kokoro references and the machine error floor
 
+Index: dashboard Voice page: drill prompts in voice_prompts.json, Kokoro reference wavs (node src/tts-gen.js [--force]), machine error floor (node src/floor.js → state/floor.json), transcribe.js Parakeet decode, drill progress trend (voice-progress [--json]) (T30) · triggers: pronunciation, progress, drill progress, how are the drills going, voice-progress, floor, floor.json, floor missing, floor stale, drill prompt, prompts, voice_prompts, tts, tts-gen, reference wav, kokoro, transcribe, parakeet, wer, voice page · verified 2026-10-20
+
 Ticket: T30 · Last verified: 2026-10-20 by reading the code and counting state/floor.json against voice_prompts.json
 
 ## When to use

@@ -1,5 +1,7 @@
 # Build pixel-art character sprites (NPC avatars) with lit sheets, normal maps, portraits and real walk cycles (`/pixel-avatar`)
 
+Index: AAA pixel NPC sprites the T702 way: posed SDF character modules ray-marched to Nocturne ramps + outlines, 4-direction universal sheet (96 px cells, layout.json with step_px + glow track), OpenGL normal + emissive maps for Godot, 4 portraits; keyed walk (contact/down/passing/up, heel-toe, sway, counter-rotation) + spring follow-through; template + new-avatar, culled render ~0.7 s/frame; mitten hands with grip states (T702, T705, T712) · triggers: avatar, hands, hand pose, grip, gauntlet, npc, sprite, sprite sheet, character sprite, pixel character, pixel art character, walk cycle, gait, follow-through, overshoot, cape, robe, normal map sprite, portrait, godot sprite, T702, sdf sprite · skill /pixel-avatar · verified 2026-10-20
+
 Ticket: T705 (method from T702), hands T712 · Last verified: 2026-10-20 by `tests/selftest.sh` PASS (now with hand checks) + rebuilding DarkSaddler, Luna, Grok and Mira with the hand model (408 frames + 16 portraits, 266 s wall, 3347 s CPU)
 
 ## When to use

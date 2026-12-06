@@ -1,5 +1,7 @@
 # Free RAM held in /tmp: sweep leaked test dirs, finished tickets' scratch, old build caches
 
+Index: free RAM held in tmpfs /tmp: leaked tmp.* test dirs, done tickets' scratchpad dirs, old remotion/LTO caches; dry run, open-fd skip, ledgered apply (T636) · triggers: tmp, /tmp, tmpfs, scratch, scratchpad, shared memory, ram, oom, leaked test dirs, cleanup · skill: CLI pc tmp · verified 2026-12-02
+
 Ticket: T636 · Last verified: 2026-12-02 by T2238 (pc-tmp.test.sh 47/47, leak kind and inode gate, live dry run); 2026-11-09 by T1499 (bin/tests/pc-tmp.test.sh 37/37, live dry run); 2026-10-20 by T846 audit (`pc tmp --help`, /tmp tmpfs, maintenance timer Sun 04:00, ledger path); 2026-10-19 by bin/tests/pc-tmp.test.sh (10/10) and a live dry run
 
 ## When to use

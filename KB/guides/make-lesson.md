@@ -1,5 +1,7 @@
 # Make a new lesson (sheet / unit) for the ailearning site in U01's shape
 
+Index: a new ailearning lesson in U01's shape: spec + script first (`new-lesson --spec-only`, `--lint`), look gate with a confirmed pick, unit scaffold from the kit starter + U01 route (Your turn, Workbench, Tuning, closing chapter, Practice section, end chooser), ticket sizes, owner UX checklist, test:changed; skill /make-lesson (T102) · triggers: new lesson, next sheet, sheet II, unit, U02, lesson spec, lesson script, scaffold, new-lesson, lesson plan, closing chapter, practice section, end chooser, ailearning, postmortem, rework, checkpoint · verified 2026-10-20
+
 Ticket: T102, checkpoint postmortem T111 · Last verified: 2026-10-20 (T846) by `new-lesson --help`, its source and `test -e` on every path; 2026-09-27 (continuity rule, T124); 2026-09-26 by a sandbox scaffold of 02-layers (tsc, unit test 4/4, vite build + all postbuild checks, browser smoke of every beat) and a fresh-agent dry run
 
 ## When to use

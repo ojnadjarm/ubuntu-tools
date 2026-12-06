@@ -1,5 +1,7 @@
 # Decisions ledger: standing owner decisions per project, handed to subagents
 
+Index: standing owner decisions per project (ailearning, portfolio, the work project, fleet): ledgers, digest handed to subagents at start (T396) · triggers: decision, decisions, DECISIONS.md, ledger, standing rule, owner said, re-broken, several times, already said · skill: orbit-hook · verified 2026-11-17
+
 Ticket: T396, T1754 · Last verified: 2026-11-17 (T1754: `bin/tests/brief-check.test.sh` green, brief-lint no longer warns); before: 2026-10-20 (T846) by paths, `brief-lint --help`, `lib/decisions.py` read and one `digest('ailearning')` (8 of 20 lines, 1133 chars); tests last run 2026-10-18 (orbit-hook 41/41, brief-check 9/9)
 
 ## When to use

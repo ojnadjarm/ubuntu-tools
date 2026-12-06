@@ -1,5 +1,7 @@
 # Protected projects: add a work project every guard refuses to touch, carry the guard to another Claude install
 
+Index: one config (PROTECTED_PROJECTS + PROTECTED_<NAME>_{REPOS,PATHS,CONTAINERS,UNITS,WORDS}), one matcher in pclib.sh (`protected match <kind> <value>`): git guard, pc docker, pc tmp/disk/mem, status/failures refuse or label by project; add a project with config only; carry the guard to another Claude install (T1513) · triggers: protected project, institutional, work project, never touch, not ours, PROTECTED_PROJECTS, WORK_REPO_ROOTS, refuse docker stop, guard another machine · skill: CLI protected · verified 2026-11-09
+
 Ticket: T1513 · Last verified: 2026-11-09 by `bash ~/agents/bin/tests/protected.test.sh` plus work-repo-guard, pc-docker, pc-failures, os-survey tests (fixture project acme)
 
 ## When to use

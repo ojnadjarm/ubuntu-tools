@@ -1,5 +1,7 @@
 # Nightly fleet CI: the ~/agents test suite on a timer
 
+Index: nightly fleet suite: `bin/tests/run.sh -j 8` at 02:10 after `ci-window --quiet`, log ~/agents/log/fleet-ci/<date>.txt, red → one ci-autofix attempt per cause per 24 h, re-run, high push only if still red; `pc doctor` row fleet-ci with cpu vs 7-night median (T459, T862); `--recheck` red files alone (T853); ci-window busy while CI_UNITS run (T848); skip-unchanged per-test inputs + `--plan` (T849); real creative-ledger guard (T861) · triggers: fleet ci, nightly tests, run.sh, test suite timer, fleet-ci-daily, red suite, ci-autofix, ci-fix, doctor fleet-ci, recheck, CI_UNITS, busy ci unit, skip-unchanged, plan, skip inputs, apt deps, DEPS.tsv, real ledger, nightly cpu · skill: CLI fleet-ci-daily · verified 2026-10-20
+
 Ticket: T459, T848, T849, T853, T861, T862, T901, T895 · Last verified: 2026-10-20 (T947: `run.sh` T895 code read, one `--skills --skip-unchanged --plan`); before: 2026-10-20 (T901: --help + code read of `fleet-ci-daily`, `ci-window`, `run.sh`, `pc-doctor` fleet_cpu); before: 2026-10-20 by `bin/tests/fleet-ci-daily.test.sh` (T553 load noise, T717 skip-unchanged days, T733 rerun scope), `ci-autofix.test.sh`, `run-sh.test.sh` (skills block T530, skip-unchanged block T717, quiet-gated tail T776) and one run of `fleet-ci-daily` under the user manager; claims re-read against code and installed units 2026-10-20 (T846)
 
 ## When to use

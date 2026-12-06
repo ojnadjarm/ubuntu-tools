@@ -1,5 +1,7 @@
 # Reclaim disk in ~/agent-work: duplicate copies, done tickets' venvs/node_modules, big old traces
 
+Index: shrink ~/agent-work: hardlink duplicate copies, delete venv/node_modules/.godot of done tickets, zstd big old traces; refuses owner/, games build, claims; one pc undo id per action (T1111) · triggers: disk, disk space, agent-work size, duplicates, dupes, hardlink, venv, node_modules, reclaim, compress, zstd · skill: CLI pc disk · verified 2026-10-21
+
 Ticket: T1111 · Last verified: 2026-10-21 by bin/tests/pc-disk.test.sh (39/39, 9 mutants red) and a live apply (20,409 → 19,248 MB)
 
 ## When to use

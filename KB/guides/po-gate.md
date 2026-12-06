@@ -1,5 +1,7 @@
 # A Claude session on another computer asks a PO over HTTP (po-gate, one API key per PO)
 
+Index: a Claude session on another computer (Game PC, laptop) asks a PO with curl: `POST /ask` + `Authorization: Bearer <key>`, one API key per PO (sha256 only, `po-gate key new|list|revoke`), filed via po-ask --from gate (owner: false), reply via `po-gate reply` into outbox/gate/<id>.md, 60 s wait then 202 + `GET /ask/<id>`; 401/413/429; bwrap unit on 8479, tailscale https 8478, LAN after his ufw line (T2301) · triggers: po-gate, remote session, other computer, game pc, windows, curl.exe, api key, bearer, ask a po remotely, lan port, cross-machine, claude to claude · skill: CLI po-gate · verified 2026-12-04
+
 Ticket: T2301 · Last verified: 2026-12-04 (T2301: `bin/tests/po-gate.test.sh` 29, `po-gate-sandbox.test.sh` 2, `po.test.sh` 96, `po-ask-file.test.sh` 15, `po-work.test.sh` 63; live wrong-key 401 on loopback, tailnet https and LAN http)
 
 ## When to use

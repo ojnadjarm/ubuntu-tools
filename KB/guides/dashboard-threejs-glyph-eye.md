@@ -1,5 +1,7 @@
 # Build a three.js WebGL page that is alive but idles at ~1 % CPU (dashboard glyph eye)
 
+Index: three.js WebGL page that is alive but idles at ~1 % CPU: vendored subset, render on demand, alive grace, fps/idle measuring (T52–T56); skill /frontend-design · triggers: dashboard, three.js, threejs, webgl, glyph, eye, swarm, animation, render on demand, idle cpu, fps, requestAnimationFrame, reduced motion, esbuild, vendored, measure, playwright · verified 2026-10-20
+
 Ticket: T52–T56 · Last verified: 2026-10-20 by T846 audit (`test -e` on every path, `GRACE_S`/`EASE_S`/`ASK`/23rem in source, 174 tests collected, :19998 200); 2026-10-19 by dashboard pytest 170 passed + `test_next.js` + `test_pronunciation_page.js` ok, `tools/perf.py`, `next-measure.js` at 1920, `test -e` on every path
 
 ## When to use

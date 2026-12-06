@@ -1,5 +1,7 @@
 # Next ticket number: allocate a free T-id and find ids used twice
 
+Index: `ticket-id next [-n N] [--reserve slug]` free T-ids above every brief/history/evidence/research/backlog id (lock + O_EXCL stubs for parallel planners), `check T716` lists every use and exits 1 on a double use, `dups` (fleet-survey --shipped marks `T716*`), `release` unused stubs; skips typo jumps > 100 (T741) · triggers: ticket number, ticket id, next id, next ticket, T-number, new brief, reserve, collision, double use, duplicate id, release id, planner, wave · verified 2026-11-10
+
 Ticket: T741 · Last verified: 2026-11-10 by `bin/tests/ticket-id.test.sh` (48 ok, two jobs on one id, T1546-G5) and a live run (`check T1547` rc 1, 62 dups); 2026-11-10 (45 ok, bare `--reserve`, T1545-J); 2026-10-20 by `ticket-id --help` and code read (T846); earlier by `bin/tests/ticket-id.test.sh` (40 ok) and a live run (`next` T761, 3 double uses: T716, T717, T718; 0.08 s)
 
 ## When to use

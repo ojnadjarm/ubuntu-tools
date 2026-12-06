@@ -1,5 +1,7 @@
 # File claims: declare, release and expire rows on the parallel-agent board
 
+Index: declare files before editing in parallel: `claims add T<nn> "<paths>"`, `claims done T<nn>`, `claims list`, `claims expire [--apply]` drops unpinned rows > 48 h (floor 24 h, `pin`/`do not move` stay), `claims check` = pc doctor WARN row (T378); skill /claims · triggers: file claims, claim, claims board, FILE-CLAIMS, release claim, stale claim, parallel agents, collide, lock, protected skip · verified 2026-11-17
+
 Ticket: T378, T415, T946, T1597, T1754 · Last verified: 2026-11-17 (T1754: live `claims add`/`claims list`, brief-lint code read); before: 2026-11-10 (T1597: claims.test.py protected strace case) by `claims --help`, code read and a live `claims diff T946`; test 2026-10-20 bin/tests/claims.test.py (52/52)
 
 ## When to use

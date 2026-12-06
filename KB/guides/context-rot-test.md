@@ -1,5 +1,7 @@
 # Context-rot test: where a Claude model's long-context recall drops, and the compaction limit
 
+Index: our own long-context recall curve for a Claude model (8 facts + join in agent-session filler, 32k-970k, headless claude -p) and the compaction limit it supports (T129, T142); skill /context-rot · triggers: context rot, long context, needle, niah, recall, compaction, compaction limit, autoCompactWindow, 1m context, where does quality drop, ctxrot, new model check · verified 2026-10-20
+
 Ticket: T129, T142, T144 · Last verified: 2026-10-20 (T846) by `ctxrot --help` flags/defaults and `test -e` on every path; 2026-10-19 by `selftest.py` (ok, 0.9 s), `ctxrot report` on a scratch copy of T129, `ctxrot run --help` flags and `test -e` on every path; no `ctxrot run` (paid calls) / 2026-09-29 by a 28-trial run
 
 ## When to use

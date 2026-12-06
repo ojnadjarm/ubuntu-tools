@@ -1,5 +1,7 @@
 # Give the owner an https link to a file or web build in ~/drop (tailscale serve :8470)
 
+Index: https link for a file or web build in ~/drop via tailscale serve :8470; skill /drop-link (T70) · triggers: drop, ~/drop, https, link, test link, tailscale serve, secure context, webgpu, 8470, 8070, caddy, download, share file, phone · verified 2026-11-10
+
 Ticket: T70 (set up by T70-godot-web; T65/T69 found the need) · Last verified: 2026-11-10 (T1559: ss loopback-only bind, LAN curl refused, tailnet http + https 200); 2026-10-20 (T846) by `tailscale serve status` (11 fronts), Caddyfile bind/matcher, `drop-link --help`; 2026-10-19 (T487) by `bin/tests/drop-link.test.sh` 7/7 (1.7 s), `tailscale serve status`, and `curl` on 127.0.0.1/::1 :8070 + :8470 (200; `.html` opens, other files `attachment`)
 
 ## When to use

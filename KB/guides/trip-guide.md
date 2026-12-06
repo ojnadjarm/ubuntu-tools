@@ -1,5 +1,7 @@
 # Trip guide: phone page that finds where you are and narrates the place's history (Wikipedia + browser TTS)
 
+Index: standalone phone page: GPS → nearest notable places (Wikipedia geosearch) → 60-90 s history read by browser TTS, ES/EN, Spanish voice question via speech recognition (T141) · triggers: trip, travel, where am i, dónde estoy, tour guide, history of this place, geolocation, wikipedia, geosearch, narrate, speech synthesis, speech recognition, spanish · verified 2026-09-29 · code removed by owner (T279, 2026-10-07); rebuild from ~/agent-work/briefs/T141-trip-guide.md
+
 Ticket: T141 · Status: code removed by owner (T279, 2026-10-07); rebuild from ~/agent-work/briefs/T141-trip-guide.md.
 Last verified (before removal): 2026-09-29 by headless Chromium test (fake GPS Sagrada Família + Milan Duomo, 5 widths).
 The paths below no longer exist (`~/agents/t141` and the `/t141/where/` drop copy are gone); the pitfalls still hold for a rebuild.

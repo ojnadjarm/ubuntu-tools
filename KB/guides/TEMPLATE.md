@@ -1,5 +1,7 @@
 # <Title: the task in the words an agent would search for>
 
+Index: <what it does> · triggers: <search words> · verified <YYYY-MM-DD>  (INDEX.md row; `guide index --write`)
+
 Ticket: T<nn> · Last verified: <YYYY-MM-DD> by <how: test run, command, measurement>
 
 ## When to use

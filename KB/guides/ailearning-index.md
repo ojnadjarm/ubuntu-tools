@@ -1,5 +1,7 @@
 # ailearning index: one bookmark page with every built unit's newest Play link — RETIRED 2026-10-07 (T271)
 
+Index: RETIRED 2026-10-07 (T271): use https://<tailnet>:8472/ailearning/ (`?review` = all built sheets), guide local-sites · triggers: ailearning, index, bookmark, units, newest link, where is the link, play link · verified 2026-10-20
+
 **Retired.** Superseded by the one test site https://<tailnet>:8472/ailearning/ (`?review` lists every built sheet; guide `local-sites`).
 `~/drop/units/` and every `~/drop/tNNN/` lesson build were deleted on 2026-10-07 (not archived); rebuild from the repo or use the :8472 site. Restore the CLI: column 3 of
 `~/agent-work/backups/retired/2026-10-07/MANIFEST.tsv`. History below.

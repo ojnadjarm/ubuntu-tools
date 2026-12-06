@@ -1,5 +1,7 @@
 # Run a Moodle plugin's PHPUnit / Behat and check only the phpcs violations a change adds
 
+Index: run a Moodle plugin's PHPUnit/Behat in its container with init only when stale, and list only the phpcs violations a change adds (T389); skill /moodle-ci · triggers: phpunit, behat, init.php, stale, initialised for different version, class not found, testsuite, phpcs, codechecker, new violations, scope-only, diff, work project, moodle test · verified 2026-10-20
+
 Ticket: T389, T420 (behat --parallel) · Last verified: 2026-10-20 by T846 audit (`mtest --help`, `phpcs-delta --help`, paths, selenium 3.141.59 status); 2026-10-19 by fixture local_t420par (6 features) on 5.2, `tests/mtest-parallel.test.sh` 10/10, `tests/phpcs-delta.test.sh` 4/4
 
 ## When to use

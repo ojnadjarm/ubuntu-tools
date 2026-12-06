@@ -1,5 +1,7 @@
 # AI Avatars world pipeline: build, validate and render a Godot game world from a spec
 
+Index: AI Avatars game worlds (Godot agent-world): spec + game block -> /pixel-scene + /pixel-foliage art -> world.tscn -> MAPSCALE validator -> headless stills + suite, all under heavy + nice 19; interiors and ambient audio slots plan (T714) · triggers: world pipeline, agent-world, ai avatars, game world, world spec, world.tscn, build_world, validate_world, mapscale, magic forest, darkwood, interiors, ranger's cabin, grotto, spire, ambient audio, audio slots, rebuild world, T714 · skill /world-pipeline · verified 2026-11-07
+
 Ticket: T714 · Last verified: 2026-11-07 by `world-pipeline/tests/selftest.sh` (9/9) and the round-2 integration numbers in T714/NEXT.md (suite 21/21, tour 98.6 s)
 
 ## When to use

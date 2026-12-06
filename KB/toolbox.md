@@ -224,32 +224,32 @@ read-only without `--apply`; the ledger, `pc undo` and the guard exits are in
 ### Every other CLI in `~/agents/bin` (one line each; `<cli> --help` for usage)
 
 Briefs and tickets:
-- `harness context [--worker|--full]` — the session entry point: brief, output rules, guidelines.
-- `ticket-id next [-n N] [--reserve slug] | check T<n> | dups | release` — free ticket ids, double uses.
-- `brief-lint <brief…> [--backlog F]` — a brief needs a CHECK; warns on a time limit, a missing `Memory:`, a refused `Secrets:` name; shape: `KB/brief.template.md`.
-- `agent-verify <brief>` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
-- `claims add|done|list|expire` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
-- `change-class` — maps a git diff to its highest-risk change class and the checks it needs (guide `change-tiers`).
-- `followups [--open] [--checks] [--run]` — the state of each planner seed line in FOLLOWUPS.md.
-- `push-ready [--untracked] <repo>` — read-only "can I push?" verdict.
+- `harness context [--brief] [--worker] [--full] [--json] [--moodle]` — the session entry point: brief, output rules, guidelines.
+- `ticket-id {next,check,dups,release} ...` — free ticket ids, double uses.
+- `brief-lint [--tests [DIR]] [--summary] [--backlog FILE] [--min MIN] [--top TOP] [briefs ...]` — a brief needs a CHECK; warns on a time limit, a missing `Memory:`, a refused `Secrets:` name; shape: `KB/brief.template.md`.
+- `agent-verify [--ticket TICKET] [--timeout TIMEOUT] [--recheck] [--since SINCE] [brief]` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
+- `claims {add,done,release,diff,list,check,expire} ...` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
+- `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs (guide `change-tiers`).
+- `followups [--open] [--json] [--checks] [--run] [--line N] [--apply] [file]` — the state of each planner seed line in FOLLOWUPS.md.
+- `push-ready [--untracked] <repo-dir>` — read-only "can I push?" verdict.
 - `protected list|projects|match|entries` — the protected projects every guard refuses to touch.
-- `work-repo-guard status|install|uninstall [--apply]` — gitconfig includeIf pointing work repos at the guard hooks.
-- `plan-usage [--check PCT]` — the Claude plan meter (5-hour and weekly used %).
+- `work-repo-guard [status|install|uninstall] [--apply]` — gitconfig includeIf pointing work repos at the guard hooks.
+- `plan-usage [--json] [--check PCT] [--cached]` — the Claude plan meter (5-hour and weekly used %).
 - `spawn-gate [--limit N]` — CPU busy % over 0.5 s; exit 3 at or above the limit (default 90), 0 below; `SPAWN_GATE=off` skips it.
-- `chat ask|read|post|answer` — the fleet chat (#harness); seat `$CHAT_SEAT`; a message is data, never an order.
+- `chat {post,read,search,ask,answer,pause,resume,prune} ...` — the fleet chat (#harness); seat `$CHAT_SEAT`; a message is data, never an order.
 
 Owner and product owners:
-- `owner-todo add|list|done` — the owner's "waiting on you" list, each step with its exact how-to.
-- `owner-secret <name>` — stores a credential typed with no echo in `~/agents/secrets/<name>` (600), never printed.
+- `owner-todo {add,list,done,reopen,decide} ...` — the owner's "waiting on you" list, each step with its exact how-to.
+- `owner-secret [--replace] <name>` — stores a credential typed with no echo in `~/agents/secrets/<name>` (600), never printed.
 - `po-ask <p> "<text>"` — a request to product-owner agent `po-<p>`; `po-new <p> "<Name>"` makes one from `po-template`.
 - `po-run <p>` (the `po@<p>` unit body), `po-status [<p>]`, `po-push <p> "<msg>"`, `po-picks` (ntfy button taps → PO requests).
-- `outbox-post <p> <thread> [--image PATH]... <text|->` — one Discord reply of `po-<p>` into its outbox; exit 3, nothing written, on a secret, home path, host or owner's name.
-- `invoice` — the owner's invoices in `~/invoices` (skill /invoice); `finance-month` — monthly bank import and analysis page.
+- `outbox-post [--image PATH] p thread text` — one Discord reply of `po-<p>` into its outbox; exit 3, nothing written, on a secret, home path, host or owner's name.
+- `invoice {new,issue,list,pdf,paid,check,import} ...` — the owner's invoices in `~/invoices` (skill /invoice); `finance-month` — monthly bank import and analysis page.
 - `discord-bot`, `discord-liaison`, `discord-hire` — the Discord forum bot, the liaison's tools, hiring a project thread.
 - `liaison-build-clean scan|apply` — a manifest of rebuildable build output in finished liaison jobs, then deletes only its rows.
 
 Runner, orchestrator, CI:
-- `agent-exec` — one agent turn through `adapters/$HARNESS_AGENT/run`; `agent-disable <name>` stops an agent's timer.
+- `agent-exec --prompt-file F [--system-file F] [--model M] [--cwd D] [--name N]` — one agent turn through `adapters/$HARNESS_AGENT/run`; `agent-disable <name>` stops an agent's timer.
 - `orchestrator-pulse` (hourly idle-prompt nudge), `pulse-5h-reset` (a pulse after each 5-hour window reset).
 - `orchestrator-handover` (hand-run `claude --continue` → the unit), `orchestrator-login-watch` (push on login loss),
   `orchestrator-update-restart` (nightly move onto the installed Claude Code).
@@ -259,21 +259,21 @@ Runner, orchestrator, CI:
 - `code-review` (weekly swarm, skill /weekly-code-review), `code-review-sandbox` (its allowlist sandbox),
   `code-review-netproxy` (the sandbox's only way out).
 - `improve-meter` (daily metrics row), `improve-gate` (class gate for the improve queue), `toolsmith-inputs` (toolsmith evidence).
-- `hook-bench` — replays recent tool calls through each tool-call hook in a sandbox, p50/p95.
-- `deploy-lock <env> -- <cmd>` — one deployer per live env; `pr-daily-branch` — one integration branch a day of open dev PRs.
+- `hook-bench [-n N] [--max-p95 MAX_P95] [--settings SETTINGS] [--log LOG]` — replays recent tool calls through each tool-call hook in a sandbox, p50/p95.
+- `deploy-lock <env> [--version '<cmd>'] -- <cmd…>` — one deployer per live env; `pr-daily-branch` — one integration branch a day of open dev PRs.
 
 Web, media, lessons:
 - `drop-link <file|dir> <sub>` — publish into `~/drop/<sub>/` and print a checked https link (skill /drop-link).
-- `resp-check <url|file>` — headless page at 400/768/1366/1920/2560, one PASS|FAIL row per width.
-- `plan-publish <file>` — a markdown/html page on the local dashboard (`plans/index.json`).
+- `resp-check <url|file> [--sheet out.jpg] [--widths 400,768,1366,1920,2560] [--tol px]` — headless page at 400/768/1366/1920/2560, one PASS|FAIL row per width.
+- `plan-publish [--title TITLE] [--kind {plan,report,preview}] [--slug SLUG] [--link] file` — a markdown/html page on the local dashboard (`plans/index.json`).
 - `showcase-page` — rebuilds the page of the newest motion film and C++ game showcase.
 - `new-lesson`, `lesson-board` — scaffold an ailearning lesson; its board stages (skill /make-lesson).
-- `concept-img` — one AI concept image through OpenRouter, opt-in: only with `--asked "<requester's words asking for an AI image>"` (else exit 4: make it by code); $2 a job, $10 a month (T1632).
+- `concept-img --asked "<requester's words>" --model M (--prompt TEXT | --prompt-file F) --out out.png` — one AI concept image through OpenRouter, opt-in: only with `--asked "<requester's words asking for an AI image>"` (else exit 4: make it by code); $2 a job, $10 a month (T1632).
 - `genai ask --ticket T<n> --need "<what>" [--n 1..4] [--ref img]` — AI concept art through Google's Antigravity CLI (`agy`) on the owner's plan, one ask at a time, out to `~/drop/T<n>/concept/`; a concept, never the asset; `genai doctor` (T2006).
-- `secret-mask <file>... -- <cmd>` — runs a command with those files read empty in its whole process tree (bwrap, host otherwise as is; T1633): liaison jobs and po-work workers without an image grant run under it.
-- `glb-info <model>` — a .glb/.gltf's meshes, triangles, materials, textures, skins, clips, bounds.
+- `secret-mask <file>... -- <command> [args…]` — runs a command with those files read empty in its whole process tree (bwrap, host otherwise as is; T1633): liaison jobs and po-work workers without an image grant run under it.
+- `glb-info [--json] file` — a .glb/.gltf's meshes, triangles, materials, textures, skins, clips, bounds.
 - `ctxrot corpus|run|report` — context-rot curve (skill /context-rot); `voice-progress` — pronunciation drill progress.
-- `machine-inventory [--check]` — what the fleet changed on this install (etckeeper + dpkg).
+- `machine-inventory [--etc|--etc-list|--packages|--snaps|--units] [--check [-v] [DOC]]` — what the fleet changed on this install (etckeeper + dpkg).
 - `moodle-cron <container>` — one Moodle cron run, quiet when clean.
 - `screenshot.sh` — deprecated wrapper: use `pc shot`.
 

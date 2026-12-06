@@ -1,5 +1,7 @@
 # HD-2D battle sprite for any character (FF Brave Exvius / Octopath look) from a spec file
 
+Index: HD-2D battle sprite for any character from a spec file (palette, plate/gladiator/robe/beast body, FFBE anime or lion/falcon/bear head, glowing sword/scimitar/staff, shield/orb, cape under the pauldrons, low/high guard, caster, brawler stance), 8-frame albedo + emissive + normal maps, Gamelyn pixel checksum selftest · triggers: HD-2D character, 2D HD sprite, FFBE sprite, brave exvius, octopath sprite, new hero sprite, party sprites, pixel knight, pixel mage, low guard · skill /hd2d-sprite-character · verified 2026-10-30
+
 Ticket: T1414, T1431 · Last verified: 2026-10-30 (card-faithful Tier with scaled riders, Gakaza roar, Orawk eyeball, blade glint) by `tests/selftest.sh` (Gamelyn checksum unchanged, 7 specs render)
 
 ## When to use

@@ -1,5 +1,7 @@
 # Wi-Fi roaming: see the 5 GHz / 2.4 GHz ping-pong, pin a band or BSSID safely
 
+Index: see and stop the 5 GHz/2.4 GHz ping-pong: `pc net wifi roams` from the wpa_supplicant journal (T1083), regdom pin (T1091), `pc net wifi pin band|bssid --apply` with a 90 s dead-man user timer and `pin --confirm` after gateway + tailscale read-back (T1098) · triggers: wifi, wi-fi, roaming, ping-pong, 5 GHz, 2.4 GHz, band, bssid, pin band, access point, regdom, dead-man, disconnects · skill: CLI pc net wifi · verified 2026-10-21
+
 Ticket: T1083, T1091, T1098 · Last verified: 2026-10-21 by bin/tests/pc-net.test.sh (stub nmcli) + live dry runs
 
 ## When to use

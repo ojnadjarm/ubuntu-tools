@@ -1,5 +1,7 @@
 # Show running agents as orbiters on the Eye (automatic hook, instant push, sweep)
 
+Index: agents as orbiters on the Eye: SubagentStart/Stop hook, labels, push to the page, 15-min sweep, workflow agents, TaskStop and resumed runs end at once (T58, T68, T73, T90) · triggers: taskstop, stopped, resumed, agent_ends, end signal, agent on the eye, show, appear, missing, orbiter, orbiters, orbit-hook, eye status, subagent hook, SubagentStart, SubagentStop, label, workflow agent, sweep, court, creatures · verified 2026-10-20
+
 Ticket: T58, T68, T73, T74-F14, T90, T379, T391, T396 · Last verified: 2026-10-20 (T846) by constants in `bin/orbit-hook`, hook wiring in `~/.claude/settings.json`, `sentinel-check.timer` 15 min, page `CROWD_MS`/`CROWD_MIN_MS`; 2026-10-19 (T493) by `bin/tests/orbit-hook.test.py` 43/43 and Dark Eye `remote-orbiters`/`orbiters` tests (8/8)
 
 ## When to use

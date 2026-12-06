@@ -1,5 +1,7 @@
 # Changing an existing test: a declared step the lead reads (test-changes)
 
+Index: changing an existing test is a declared step the lead reads: test-changes CLI (removed/weakened/skipped assertions, deleted/renamed tests vs a base or a ticket's commits), "Test changes" note format, agent-verify NEEDS REVIEW block, mci testchanges step + MCI_TEST_NOTE, stop hook line (T1591) · triggers: test changes, changed test, edited test, fake test, weakened assertion, skipped test, deleted test, markTestSkipped, frozen tests, sha256 tests, test review, needs review, MCI_TEST_NOTE, test-changes · skill /moodle-ci · verified 2026-11-17
+
 Ticket: T1591, T1754 · Last verified: 2026-11-17 (T1754: `bin/tests/test-changes.test.sh`, `agent-verify.test.sh`, `brief-check.test.sh` green); before: 2026-11-10 by `bin/tests/test-changes.test.sh` (39/39), `agent-verify.test.sh`, `brief-check.test.sh`, moodle-ci `mci.test.sh` + `moodle-stop-reminder.test.sh`, and an mfixture plugin in 5.2 (`mci quick` without a note: testchanges red; `mci full` with `MCI_TEST_NOTE`: 16 ok, 0 red)
 
 ## When to use

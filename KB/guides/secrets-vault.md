@@ -1,5 +1,7 @@
 # Secrets vault: use a credential without holding it, add one, re-issue one, prove none leaked
 
+Index: every credential in the fleet-vault broker (own user, TPM-sealed, root store): agents get a lease from a brief's `Secrets:` line and the broker adds the value; classes free/ruled/critical; `secret list|log|grant|approve|add|replace`; `secret reissue --all` prints the re-issue checklist; `secret scan [--all]` proves 0 live values in logs; ~/agents/secrets retired (T1634) · triggers: secret, secrets, vault, api key, token, password, credential, lease, Secrets line, rotate, re-issue, reissue, leaked, leak scan, laptop died, credstore, fleet-vault · skill /secrets · verified 2026-11-11
+
 Ticket: T1634 (V1-V10) · Last verified: 2026-11-11 by `bin/tests/vault-retire.test.sh` and a live `secret scan` on the installed broker (3020 log files, 38 MB, 7 live values, 0 hits, 0.5 s; a fixture value planted in a .gz file found)
 
 ## When to use

@@ -1,5 +1,7 @@
 # Draw a ligne claire comic with code (Hergé clean line, flat colour, panels that ink themselves, a narrated comic film)
 
+Index: ligne claire comic made with code (pycairo + numpy): even ink contours, flat colour, Hergé clouds, flat-band skies, panels that ink then colour themselves, narration boxes, balloons, SFX, a galley built plank by plank, a profile figure; 86 s narrated comic film on the Ship of Theseus (T1462) · triggers: ligne claire, clear line, Hergé, Tintin look, Moebius, bande dessinée, comic strip, comic page, motion comic, panel, gutter, caption box, speech balloon, thought balloon, onomatopoeia, flat colour · skill /ligne-claire · verified 2026-11-03
+
 Ticket: T1462 · Last verified: 2026-11-03 by T1462 (86.5 s narrated film "What makes you you", 2076 frames per cut, both cuts native; `tests/smoke.test.sh` 5/5)
 
 ## When to use

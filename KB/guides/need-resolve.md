@@ -1,5 +1,7 @@
 # Clear a stale "need you" item on the dashboard (resolve a push)
 
+Index: clear a stale dashboard "need you" alert: `pc need` lists open high/asking pushes, `pc need resolve <id> --fixed "<note>" --apply` appends to an append-only resolved ledger, `pc undo` reopens; any agent resolves the moment it fixes the cause (T264); skill /need-resolve · triggers: need you, needs you, alert, clear alert, mark fixed, resolve, resolved, ack, stale push, notification, notify.log, headline count, dashboard verdict · verified 2026-10-20
+
 Ticket: T264 · Last verified: 2026-10-20 (T846: `pc need --help`, `pc units` syntax, `push_key`/`resolved`/`verdict` read, test patching read); 2026-10-06 by `pc need resolve` on the two ailearning CI pushes (dashboard count 2 → 0) and the tests below
 
 ## When to use

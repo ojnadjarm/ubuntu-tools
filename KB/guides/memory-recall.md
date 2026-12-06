@@ -1,5 +1,7 @@
 # Memory recall: the trigger network that hints memories on every prompt (memory-recall)
 
+Index: the trigger network over the memories (T1624, design N1 Constellation): every prompt lights cue concepts, activation spreads, at most 3 hints `^id · place · gist · why` or nothing; `memory recall --explain`, `memory show <id>`, `memory check --recall` ship gate vs the control arm, nightly fold learns from opens, Sunday `recall:` digest, kill switch `MEMORY_RECALL=off`, UserPromptSubmit + SubagentStart hook · triggers: memory recall, recall, hints, memory stirs, trigger network, constellation, spreading activation, memory show, memory net, graph.json, concepts.d, links.tsv, UserPromptSubmit, SubagentStart, MEMORY_RECALL, kill switch, recall digest, ship gate · skill /memory · verified 2026-11-11
+
 Ticket: T1624 (R0-R8) · Last verified: 2026-11-11 by `memory check --recall` (ship gate met, 231 cues), `memory-recall-digest.test.sh`, `claude-install-args.test.sh`
 
 ## When to use

@@ -1,5 +1,7 @@
 # Image re-read guard: deny the 4th Read of an unchanged image, reset on compaction
 
+Index: PreToolUse(Read) hook denies the 4th Read of an unchanged image per session+agent; PostCompact resets that context's counts (T495, T513) · triggers: image reread, re-read, read 3× already, image read denied, screenshot read limit, compaction, compact, postcompact, hook · skill: CLI hooks/image-reread.py · verified 2026-10-19
+
 Ticket: T495, T513 · Last verified: 2026-10-19 by `python3 ~/agents/hooks/image-reread.test.py` (32/32 ok) on Claude Code 2.1.303
 
 ## When to use

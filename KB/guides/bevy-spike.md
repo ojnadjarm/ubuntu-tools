@@ -1,5 +1,7 @@
 # Bevy (Rust) spike: port a scene, warm pipelines behind a dark screen, cross-build a Windows .exe
 
+Index: Bevy 0.19 port: dark Warm beat until pipelines ready, mingw Windows cross-build, headless weston runs, wine with WGPU_BACKEND=vulkan (T70) · triggers: bevy, rust, cargo, wgpu, ecs, windows, exe, cross, mingw, wine, pipeline, warm, stutter, wasm, weston · verified 2026-10-20
+
 Ticket: T70 (Bevy spike) · Last verified: 2026-10-20 (T846) by `test -e` on every code/run path, rustc/rustup targets, apt packages, 9 `#[test]` counted, CLI flags read in `src/main.rs`, `unzip -l` of the trashed zip; not rebuilt (2026-09-24: `cargo test --profile fast` 9/9)
 
 ## When to use

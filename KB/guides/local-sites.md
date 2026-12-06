@@ -1,5 +1,7 @@
 # Serve a Vite site locally like GitHub Pages (ailearning, portfolio) at a stable https link
 
+Index: local GitHub Pages mirror of <github-user>.github.io: `sites publish|status|check`, caddy in bwrap on :8072 → https :8472, atomic snapshot swap (mv --exchange), 301 trailing slash, per-site 404, gzip/zstd, max-age=600, MIME for opus/m4a/avif/wasm/woff2; CLI `sites` (T85) · triggers: local site, github pages, pages mirror, serve site, ailearning, portfolio, preview, publish, snapshot, atomic swap, caddy, 404, 301, trailing slash, gzip, https link, 8472 · verified 2026-11-10
+
 Ticket: T85 · Last verified: 2026-11-10 (T1559: ss loopback-only bind, LAN curl refused, tailnet http + https 200); 2026-10-20 (T846: `sites --help`, paths, caddy 2.6.2, coreutils 9.7, listeners, `tailscale serve status`); 2026-10-19 (T425) by `sites.test.sh` (stale build.json fails verify, fresh passes) and a live publish
 
 ## When to use

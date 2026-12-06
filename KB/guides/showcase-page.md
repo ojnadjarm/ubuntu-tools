@@ -1,5 +1,7 @@
 # One showcase page for the motion-video and gamedev stacks
 
+Index: `showcase-page --out ~/drop/T745`: one responsive page with the newest non-scratch film (video, sheet, report, cpu_s + top 3 steps_cpu, review) and the newest C++ showcase drop (play.mp4, sheet, cpp-ci stages, last perf-cpp.csv row per pass), each with its open FOLLOWUPS lines and every number's age; media linked in place (T745); `--check --drop DIR [--max-age] [--json]` page + media check, rc 0/1/2 (T865) · triggers: showcase check, check page, stale media, showcase, showcase page, creative stacks, film and game, motion and gamedev, hero film, showcase-v2, owner preview, proof page, cpp-report, game report · skill: CLI showcase-page · verified 2026-10-20
+
 Ticket: T745, T865, T901, T903 · Last verified: 2026-10-20 (T947: code read of `cpp_report()`/`check()`, one `--check --drop ~/drop/T745` run, 3/10); before: 2026-10-20 (T901: --help + code read of `check()`, one `--check --drop ~/drop/T745` run); before: 2026-10-20 by `bin/tests/showcase-page.test.sh` 13/13 and `resp-check` 5/5 on the real page
 
 ## When to use

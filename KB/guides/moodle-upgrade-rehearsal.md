@@ -1,5 +1,7 @@
 # Timed Moodle upgrade rehearsal 4.5 -> 5.3 with a tested rollback
 
+Index: timed 4.5 -> 5.3 upgrade on a throwaway upstream site: backup, pg13->17, code swap, /public docroot, upgrade.php, theme check, smoke login, tested rollback, md report (T423) · triggers: upgrade rehearsal, upgrade time, upgrade duration, price upgrade, rollback test, dry-run upgrade, 4.5 to 5.3, public docroot, classic to boost · skill /moodle-upgrade-rehearsal · verified 2026-10-20
+
 Ticket: T423 · Last verified: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-19 by a full run (up, run, rollback, report, down) on a throwaway upstream site
 
 ## When to use

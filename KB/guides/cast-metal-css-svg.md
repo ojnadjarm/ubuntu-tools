@@ -1,5 +1,7 @@
 # Cast metal (brass, copper) on web text, frames, keys and bars with one SVG lighting filter
 
+Index: cast brass/copper look on web text, frames, keys and bars: one SVG lighting filter family (bevel from alpha, grain, pointer-aimed distant light, patina, wall shadow), CSS `filter: url()` + background-clip text, throttled relight, potrace logo tracing (T332); copper tuning and a WebGL2-lit baked height atlas for one hero ornament (T334) · triggers: metal, brass, copper, webgl metal, normal map, height map, bake, gold text, cast, bevel, emboss, specular, frame, ornament, bezel, patina, metallic lettering, svg filter, lighting filter, potrace, logo trace · verified 2026-10-20
+
 Ticket: T332, T334 · Last verified: 2026-10-20 by T846 audit (paths, filter ids, 80 ms / 6° / 4° in metal.js, potrace); before: 2026-10-12 by headless GPU Chrome shots at 400–2560 px, idle CPU pairs and trace counts
 
 ## When to use

@@ -1,5 +1,7 @@
 # Make an Impressionist oil painting with code (visible brushstrokes, impasto, a grey-to-colour reveal, a narrated oil-paint film)
 
+Index: Impressionist oil paint made with code (numpy + OpenCV + pycairo + a small C compositor): bristle strokes with paint load, heap, ridges, grooves and dry-brush tails, seeded on cairo sources in each plane's own pixels (no swimming), coarse to fine, structure-tensor angles, broken colour with violet shadows, grey (lead white + ivory black) or colour per stroke, raking light on impasto over linen, boil on twos, two-plane doorway camera; 77 s narrated film on Mary's room (T1468) · triggers: oil paint, Impressionist, Monet, Hammershøi, Van Gogh, brushstrokes, impasto, painterly, broken colour, Loving Vincent, painted animation, grey to colour, colour reveal · skill /oil-paint · verified 2026-11-03
+
 Ticket: T1468 · Last verified: 2026-11-03 by T1468 (77 s narrated film "Mary's room", 1848 frames per cut from one open-gate render; `tests/smoke.test.sh` 8/8)
 
 ## When to use

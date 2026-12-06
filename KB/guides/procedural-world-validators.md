@@ -1,5 +1,7 @@
 # Procedural world validators (z-fight, floating, overlap, stairs, materials) and hallway streaming
 
+Index: generated world glitches as validators counting a class to 0 over every seed: coplanar/z-fight over every surface kind pair, floating props, prop overlaps, stair orientation + reachability, kerb gaps, material audit; hallway streaming (walk time > build time, stream on entry, chunked worker posts, 0 pops) (T1405, Mooblox T1382-T1394) · triggers: procedural, procedural generation, z-fighting, z-fight, flicker, flickering, coplanar, floating, overlap, stairs backwards, placement, validator, seeds, material audit, hallway, streaming, pop, popping, stutter, island swap, level load, three.js world · verified 2026-10-27
+
 Ticket: T1405 (from Mooblox T1374 r20, T1382, T1386, T1389, T1394, T1397) · Last verified: 2026-10-27 by `test -e` on the test files
 below and the before/after counts in their commit messages
 

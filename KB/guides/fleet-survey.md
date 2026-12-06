@@ -1,5 +1,7 @@
 # Planner survey: the fleet numbers for a backlog wave in one command
 
+Index: `fleet-survey [--since 24h] [--json] [--creative] [--shipped] [--measure]` (wave planners start from --creative --shipped; --measure ≤ 90 s: ci reds alone, hooks/cli p50, tmp residue, dup defs): the planner numbers in one read-only run ≤ 30 s, measurements.txt shape: failures, error clusters top 20, tokens by ticket, doctor non-OK, fleet-ci reds, untested bin/ + skill scripts, stale guides, red check.json, top 5 slow tests, flaky tests with dev/unsure flips (T860), perf.csv CV, fresh-suite score, claims; `--shipped` also Moodle waves and `## T<n>` headings (T859); each section `n/a: <why>` on failure (T554) · triggers: planner, backlog, survey, wave, measurements, fleet numbers, night planner, probes, fleet-survey, flaky, flaky tests, flips, moodle wave · skill: CLI fleet-survey · verified 2026-10-20
+
 Ticket: T554, T620, T629, T637, T726, T741, T859, T860, T901 · Last verified: 2026-10-20 (T901: --help + code read of `flaky()`, `_input_mtimes()`, `shipped()`); before: 2026-10-20 by T846 read-only audit (`--help`, code, paths), `bin/tests/fleet-survey.test.sh` (87 ok) and live runs (`--creative --shipped` 15/15 sections, 10.9 s at load ~20; `--measure` 17/17, 71-85 s at load 19-23)
 
 ## When to use

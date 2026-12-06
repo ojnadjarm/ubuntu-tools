@@ -1,5 +1,7 @@
 # Clear a stuck apport crash so apport-autoreport.service stops failing
 
+Index: list /var/crash reports and archive a stuck set (ledgered move + reset-failed, `pc undo`) so apport-autoreport.service stops failing; whoopsie SSL upload failure is the root cause here (T490) · triggers: crash, apport, whoopsie, /var/crash, apport-autoreport, crash report, sigill, segfault, uploaded · skill: CLI pc crashes · verified 2026-10-20
+
 Ticket: T490, T571 · Last verified: 2026-10-20 by T846 audit (`pc crashes --help`, unit read-back inactive/success, `PathChanged=/var/crash`, paths); 2026-10-19 by `bin/tests/pc-crashes.test.sh` (21 ok), two real archives (unit failed → inactive/success) and a fixture `check_ignored()` (T571)
 
 ## When to use

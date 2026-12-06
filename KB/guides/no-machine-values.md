@@ -1,5 +1,7 @@
 # Keep machine values (hosts, IPs, paths, passwords) out of pushable repo files
 
+Index: keep hosts, tailnet names, IPs, MACs, home paths, users, emails and dev passwords out of pushable files: config.env + private-values, placeholders in docs, guard `bin/tests/no-machine-values.test.sh` (T278) · triggers: hardcoded, machine value, hostname, tailnet, ip address, password, portable, config.env, private-values, push, placeholder · verified 2026-10-20
+
 Ticket: T278 · Last verified: 2026-10-20 (T846) by paths, `cmp` of both guard copies, `sync.sh` exit line, `.gitignore` (no test run); 2026-10-07 by `bin/tests/no-machine-values.test.sh` green in ubuntu-tools and moodle-harness
 
 ## When to use

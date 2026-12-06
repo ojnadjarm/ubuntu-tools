@@ -1,5 +1,7 @@
 # Agent memory: load the core and a domain card, note a lesson, check the store, run the keeper (agent-memory)
 
+Index: the shared memory store ($MEMORY_HOME): `memory load [d]` core + domain cards, `memory note` a lesson (when he corrected you, stated a preference, a decision was taken, a pitfall cost > 10 min), `memory check` gate and quiz, `memory install` carriers, nightly keeper (T1599) · triggers: memory, remember, memory note, memory load, memory check, quiz, keeper, memory-keeper, core card, domain card, MEMORY.md, CLAUDE.local.md, lesson, preference, decision, MEMORY_HOME · skill /memory · verified 2026-11-18
+
 Ticket: T1599 (M00-M10), T1772 · Last verified: 2026-11-18 by `memory-quiz.test.sh`, `memory-check.test.sh`, `memory-keeper.test.sh` (all green) and `memory apply` of the slim cards (1f9df6e, green, 1 brittle row)
 
 ## When to use

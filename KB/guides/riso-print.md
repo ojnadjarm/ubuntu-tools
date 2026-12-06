@@ -1,5 +1,7 @@
 # Make a risograph print look with code (spot inks, halftone, misregistration, overprint, a narrated riso film)
 
+Index: risograph print look made with code (numpy + pycairo): spot-ink plates, AM halftone per screen angle, grain, paper tooth, ink starvation, misregistration with per-print jitter, Neugebauer overprints (blue over fluorescent pink = purple), Riso ink colours; 88 s narrated riso film on the double slit (T1463) · triggers: risograph, riso, riso zine, spot colour, two-colour print, halftone, misregistration, off register, overprint, fluorescent pink, screen print look, zine, printed animation · skill /riso-print · verified 2026-11-03
+
 Ticket: T1463 · Last verified: 2026-11-03 by T1463 (88 s narrated film "Light is two things", 2111 frames per cut, both cuts native; `tests/smoke.test.sh` 7/7)
 
 ## When to use

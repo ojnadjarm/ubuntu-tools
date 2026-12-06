@@ -1,5 +1,7 @@
 # Runaway processes the sentinel kills, and forgotten headless browsers
 
+Index: what sentinel-runaway kills or restarts (rules 1-6) and how rule 6 closes a hot headless Chrome no Playwright call drives (T113) · triggers: sentinel, runaway, kill, cpu, hot, idle, browser, chrome, headless, playwright, webgl, swiftshader, leak, gpu-process · skill /browser · verified 2026-11-09
+
 Ticket: T113, T114, T115, T1506 (rules 1-5: EF03, T67, TSP-016) · Last verified: 2026-11-09 (T1506: `sentinel-runaway.test.sh` 75 checks, live `--dry-run` 0.19 s, no line); 2026-10-20 (T846: `--help`, paths, env knobs, thresholds 50 %/1800 s/2 strikes, 15-min timer read); 2026-10-15 by `sentinel-runaway.test.sh` (63 checks, 8 for rule 6, 4 for the rule-3 read-back, 10 for rule 4), `sentinel-check.test.sh`; real `sentinel-runaway --dry-run` last run 2026-09-26 (0.12 s, no rule-3 or rule-6 line)
 
 ## When to use

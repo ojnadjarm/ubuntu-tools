@@ -1,5 +1,7 @@
 # Turn the OLED panel off while the lid is closed: `pc lid` and the pc-lid.service policy unit
 
+Index: built-in OLED panel off while the lid is closed: `pc lid` status, `pc lid policy panel-off --apply` installs pc-lid.service (mutter PowerSaveMode 3, reasserts on gsd resets), runbook `KB/runbooks/lid-panel-off.md` (T44) · triggers: lid, lid closed, panel, panel off, screen off, OLED, burn-in, PowerSaveMode, dpms, eDP, pc-lid, pc lid · verified 2026-10-20
+
 Ticket: T44 · Last verified: 2026-10-20 by T846 audit (`pc lid --help`, pc-lid.service active, FLOOD_N/S = 5/10 in `pc_lid.py`); before: 2026-10-15 by comparing with `KB/runbooks/lid-panel-off.md` and `KB/pc-cli.md`
 
 ## When to use

@@ -1,5 +1,7 @@
 # three.js WebGPU/TSL performance: shader codegen stalls, warm-up, shared materials, on-demand render, MSAA
 
+Index: three.js WebGPU/TSL load and frame perf: shader codegen stalls, warm-up in the exact render context, shared material families, on-demand render, MSAA cost, http vs WebGPU (T69, T70) · triggers: three.js, threejs, webgpu, tsl, shader, compile, compileAsync, stutter, freeze, hitch, warm-up, pipeline, materials, flyweight, msaa, render on demand, slow load, fps, perf, performance · verified 2026-10-20
+
 Ticket: T69 (Atelier perf), T70 web-precompiled · Last verified: 2026-10-20 (T846) by `test -e` on every path, import counts 33/11, MCP playwright-core path / 2026-10-19 by `test -e` on every path and `idle.mjs webgl2 1920 1080 1` (patched import, below) against the served `dist` / 2026-09-24 by T69's re-measure (`perf/verify.md`) and T70's 8-beat diff
 
 ## When to use

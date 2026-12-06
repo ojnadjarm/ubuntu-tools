@@ -1,5 +1,7 @@
 # Make a charcoal and chalk drawing on black paper with code (pastel, Kentridge-style animation, a black hole image)
 
+Index: charcoal and chalk on black paper made with code (numpy + OpenCV + pycairo): equalised paper tooth with pressure-vs-tooth deposit, LOD chalk hatching along world coordinates, stump smudge, trois crayons (chalk, charcoal, sanguine), eraser discs, Kentridge erasure ghosts, Caveat lettering, plus a Schwarzschild ray tracer (Luminet thin disk); 73 s narrated chalk film on black holes and time (T1466) · triggers: charcoal, chalk, pastel, sanguine, trois crayons, black paper, chalkboard, Kentridge, erasure animation, black hole, accretion disk, event horizon, lensing · skill /charcoal · verified 2026-11-03
+
 Ticket: T1466 · Last verified: 2026-11-03 by T1466 (73 s narrated film "Every clock is honest", 1746 frames, crop-only 16:9 and 4:5 cuts from one open gate; `tests/smoke.test.sh` 7/7)
 
 ## When to use

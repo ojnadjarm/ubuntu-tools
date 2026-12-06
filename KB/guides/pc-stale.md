@@ -1,5 +1,7 @@
 # Restart services running on replaced libraries after an upgrade (needrestart, pc stale)
 
+Index: services on replaced libraries after an upgrade: `pc stale` reads needrestart, restarts the safe ones via pc units (ledgered), holds network/access/fleet units and connected bluetooth for the Sunday reboot (T1066) · triggers: needrestart, stale libraries, restart services, after upgrade, unattended-upgrades, outdated libraries · skill: CLI pc stale · verified 2026-10-21
+
 Ticket: T1066 · Last verified: 2026-10-21 by `pc stale --apply` (5 restarted, 5 ledger rows verified, NEEDRESTART-SVC 7 → 1) and bin/tests/pc-stale.test.sh (14 ok)
 
 ## When to use

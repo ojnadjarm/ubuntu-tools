@@ -1,5 +1,7 @@
 # Orchestrator session after boot, prove a user unit's boot path without rebooting, hand over a hand-run session
 
+Index: orchestrator session back after every boot; prove a user unit's boot path in a private systemd --user; hand over a hand-run claude --continue (T117) · triggers: orchestrator, boot, reboot, after reboot, autostart, linger, default.target, graphical-session, user unit, systemd --user, handover, remote control, tmux claude, trust prompt, nm-online · verified 2026-10-20
+
 Ticket: T117, T469, T474 · Last verified: 2026-10-20 by unit, uninstall.sh and sentinel-check read (installed unit = repo copy, enabled); 2026-10-19 by `bin/tests/orchestrator-boot.test.sh` (15 checks, 16 s at load 20) and `uninstall.sh` read (T487)
 
 ## When to use

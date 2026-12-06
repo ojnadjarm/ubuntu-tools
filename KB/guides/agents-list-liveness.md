@@ -1,5 +1,7 @@
 # Decide whether an agent is live or finished (dashboard Agents list, one rule per source)
 
+Index: is an agent live or finished: one liveness rule per source, end events, 24 h recent drawer, shared end signals: TaskStop, resumed runs (T66, T89, T90) · triggers: taskstop, stopped, resumed, agent_ends, end signal, agents list, liveness, live agents, finished, stale, running, idle, handback, task-notification, workflow journal, /api/agents, court, roster · verified 2026-10-20
+
 Ticket: T66, T89, T90 · Last verified: 2026-10-20 (T846) by reading the code and live `/api/agents` (keys orchestrator, subagents, orbiters, roster, claims); 2026-10-19 (T487) `tests/test_agents_live.py` 15 passed
 
 ## When to use

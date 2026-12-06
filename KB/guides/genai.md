@@ -1,5 +1,7 @@
 # Ask for AI concept art on the owner's Google plan (genai, Antigravity CLI)
 
+Index: `genai ask --ticket T<n> --need "<what>" [--n 1..4] [--ref img]`: concept images through Google's Antigravity CLI (agy -p) on the owner's Google AI Pro plan, no key, no dollars; flock one ask at a time; ~/drop/T<n>/concept/<id>-<k>.png + <id>.md ("CONCEPT, not an asset"); exit 3 quota, 5 agy missing or not signed in; `genai doctor` (T2006) · triggers: genai, concept art, AI image, image generation, antigravity, agy, google image, gemini image, nano banana, google ai pro, concept image · skill: CLI genai · verified 2026-12-01
+
 Ticket: T2006, T2014, T2189 · Last verified: 2026-12-01 by bin/tests/genai.test.sh (fake agy) and real asks (agy 1.5.21)
 
 ## When to use

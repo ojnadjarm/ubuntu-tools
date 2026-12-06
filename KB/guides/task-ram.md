@@ -1,5 +1,7 @@
 # Task RAM: per-ticket notes that survive a compaction
 
+Index: per-ticket notes (fact, tried, decided, next, done) the hook hands back after a compaction and warns about at 70 %; `ram note|show|close|gc`, kill switch TASK_RAM=off · triggers: task ram, ram note, notes survive compaction, compaction notes, RAM_TICKET · verified 2026-11-23
+
 Ticket: T1841 · Last verified: 2026-11-23 by `bash bin/tests/ram.test.sh` (11/11) and `bash bin/tests/task-ram-hook.test.sh` (17/17)
 
 ## When to use

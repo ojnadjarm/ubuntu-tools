@@ -1,5 +1,7 @@
 # Netdata CPU cost: which collectors to trim and how to measure it
 
+Index: what netdata and its logind poll cost and which collectors are off: go.d intelgpu/logind/systemdunits off, db 10 s, apps.plugin off, cgroups 60 s (discovery 60 s), journal plugin off, 2 web threads, statsd and idlejitter off; undo order newest first; 50 s CPUUsageNSec measure; pc conf reload-timeout and idle-clock pitfalls (T1041) · triggers: netdata, netdata cpu, intel_gpu_top, logind cpu, go.d, apps.plugin, cgroups.plugin, update every, monitoring cost, collector · verified 2026-10-21
+
 Ticket: T1041 · Last verified: 2026-10-21 by 50 s CPUUsageNSec windows of netdata.service + systemd-logind
 
 ## When to use

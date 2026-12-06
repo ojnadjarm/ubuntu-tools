@@ -1,5 +1,7 @@
 # Ubuntu OS survey: the machine numbers for an Ubuntu wave in one command
 
+Index: `os-survey [--quick] [--since 24h]`: the Ubuntu wave planner's OS measurements in one read-only run (quick 13 sections ≤ 15 s, full 23 ≤ 60 s), `## <area>` rows: status non-OK, doctor, failures, units cost, mem growth, timers overlap, kernel oom + dmesg, journal lines per unit, fleet-ci verdict, agents-log clusters + raw, boot, disk, network, AppArmor DENIED, agent-work writers, docker stats, transcript command-not-found, caches, helper daemons, netdata cost, sudo commands, journal sources, io per cgroup; probe timeout ≤ 10 s, protected project rows tagged (T1115, T1130) · triggers: os survey, ubuntu wave, os wave, measurements, measurements.txt, machine numbers, planner, survey, command not found, journal lines, writers · skill: CLI os-survey · verified 2026-10-21
+
 Ticket: T1115, T1130 · Last verified: 2026-10-21 by `bin/tests/os-survey.test.sh` (38 checks incl. 5 mutations, 0 failed) and live runs under `nice -n 19`: `--quick` 13/13 sections in 3.1 s, full 23/23 in 7.6 s (5 s of it the netdata sample, in parallel)
 
 ## When to use

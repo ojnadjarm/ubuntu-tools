@@ -1,5 +1,7 @@
 # Check a web page is responsive at 400/768/1366/1920/2560: no h-scroll, symmetric margins, one small contact sheet (`resp-check`)
 
+Index: `resp-check <url|file> [--sheet out.jpg]`: headless --mute-audio check at 400/768/1366/1920/2560, one text row per width (scrollW vs vw, left/right content margin px, PASS|FAIL), rc 1 on any FAIL, optional 5-column contact sheet ≤ 200 KB instead of 5 PNG reads (T504) · triggers: responsive, resp-check, h-scroll, horizontal scroll, overflow, margins, symmetric margins, widths, 400 768 1366 1920 2560, breakpoints, screenshot widths, contact sheet, web ticket check, mobile layout · skill: CLI resp-check · verified 2026-10-20
+
 Ticket: T504 · Last verified: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-19 by `bash ~/agents/bin/tests/resp-check.test.sh` (12/12, 19 s)
 
 ## When to use

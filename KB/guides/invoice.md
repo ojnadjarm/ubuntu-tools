@@ -1,5 +1,7 @@
 # Invoicing: draft, issue and track the owner's freelance invoices (series YYYY-C-NN)
 
+Index: the owner's invoices: draft, issue, list, paid, PDF with ONJ logo, series YYYY-C-NN, private ledger ~/invoices, Verifactu deadline 1 Jul 2027 (T134); skill /invoice · triggers: invoice, invoices, factura, facturas, bill, billing, monthly invoice, september invoice, ledger, paid, unpaid, iva, irpf, verifactu, autónomo, moodle invoice, pdf invoice · verified 2026-10-20
+
 Ticket: T134 · Last verified: 2026-10-20 (T846) by `invoice --help`, module/path checks and the selftest cases read; 2026-09-28 by selftest.sh and a
 field-token diff of the regenerated 2026-C-10 against his original PDF (75 of 75 tokens, only the total gained ".00")
 

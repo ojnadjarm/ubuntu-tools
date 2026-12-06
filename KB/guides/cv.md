@@ -1,5 +1,7 @@
 # Owner CV: edit, translate and rebuild the PDF (English and Spanish)
 
+Index: the owner's CV (design C Schematic, 1 A4 page) in English and Spanish: edit both HTML sources, build.sh --lang en|es → ~/drop/cv/, check the PNG for clipped overflow; owner corrections in the skill; skill /cv (T1423) · triggers: cv, curriculum, resume, currículum, curriculum vitae, spanish cv, cv pdf, update my cv · verified 2026-10-28
+
 Ticket: T1423 (design T298–T302) · Last verified: 2026-10-28 by `build.sh --lang en|es --out <scratch>`: 1 page each,
 pdftotext identical to ~/drop/cv/<name>-CV.pdf and <name>-CV-ES.pdf
 

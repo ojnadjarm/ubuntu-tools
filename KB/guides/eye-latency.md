@@ -1,5 +1,7 @@
 # Eye voice latency per turn: why is the reply slow
 
+Index: per-turn voice latency of the Eye from the dark-eye journal: p50/p95 for asr, reply_to_audio, first_audio, phone_reply via eye-latency (Dark Eye bridge/relay, T48, T280) · triggers: eye latency, latency, voice turn, per-turn, turn, journal, journalctl, slow reply, slow, reply time, response time, p50, p95, asr, tts, dark-eye, eye-latency · verified 2026-10-21
+
 Ticket: T48-L4, T1196, T1214 · Last verified: 2026-10-21 by a body-sandbox run (`--audio null`) logging `playback started` and `eager audio seq=0 last=true` and latency.test.sh 42/42 (T1214); 2026-10-21 by a body-sandbox run: 2 phone turns taken before any answer, a third acked, an unsolicited speak (`~/agent-work/evidence/T1196/`) and latency.test.sh 36/36 (T1196 fix); 2026-10-20 by `eye-latency --help`, parser patterns vs `body/src/main.js`/`replies.js` log lines (T846); 2026-10-07 by `~/the-dark-eye/bridge/relay/tests/latency.test.sh` (18/18 ok) and a fixture run
 
 ## When to use

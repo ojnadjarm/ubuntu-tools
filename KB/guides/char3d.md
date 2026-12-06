@@ -1,5 +1,7 @@
 # 3D character by code: spec -> rigged, animated, rendered, QA'd character + glTF (char3d)
 
+Index: code-driven 3D character in headless Blender 5.0.1: spec JSON -> MPFB body + ARKit-52/visemes face, hair curves + cards, garments, props, Rigify rig, baked clips (no foot slide), cloth + spring secondary, EEVEE Full HD renders, glTF (rig, morphs, one animation per clip, 0/0 validator), automatic QA (T1032) · triggers: 3d character, character, char3d, darksaddler 3d, mpfb, makehuman, rigify, rig, skin weights, arkit, blendshapes, shape keys, visemes, lip sync, eyelid, blink, beard, hair curves, hair cards, robe, cloth, spring bones, walk cycle, foot sliding, mocap, cmu, bvh, turntable, eevee, gltf, glb, morph targets, gltf_validator, character qa · skill /char3d · verified 2026-10-20
+
 Ticket: T1032 · Last verified: 2026-10-20 by `tests/export.test.sh` (MPFB + Rigify fixture: glTF 0 errors / 0 warnings, 4 clips, 91 morph targets, 9-16.5 MB) and the six T1032 research probes
 
 ## When to use

@@ -1,5 +1,7 @@
 # Pixel-art foliage: trees, shrubs, ferns, grass, glowing flora (day + night, Godot wind atlases)
 
+Index: AAA pixel foliage sprites the T715 way: 12 seeded presets (oak, willow, conifer, blossom, bush, holly, hydrangea, fern, tuft, tallgrass, meadow, glowflora) as rigs of rigid pieces (clusters of big readable 7-9 px leaves, edge leaves that flip, blade/frond/strand chains, falling leaves) moved by travelling gusts in whole-pixel steps with rest holds, baked to day/night/normal/emissive atlases + json + Godot .tscn (no displacement shader, 0 warped px checked); T710/T713 sway-map code kept in legacy/ for pixel-scene (T710, T713, T715) · triggers: foliage, tree, tree sprite, pixel tree, bush, shrub, fern, grass, tuft, flora, canopy, sway, wind, leaves, falling leaves, blossom, willow, conifer, pine, glowing mushrooms, vegetation, leaf detail, natural wind, gust, foliage animation, hot air, heat haze, shimmer, T707, T710, T713, T715 · skill /pixel-foliage · verified 2026-10-20
+
 Ticket: T715 (rebuilt from zero), before it T710, T713 · Last verified: 2026-10-20 (T846: module list, 12 `plants.PRESETS`, 9 s x 12 fps = 108, script `--help`, paths) and by `tests/selftest.sh` (12 presets, deterministic, 0 warped px, 1 px steps, seamless loop), `legacy/tests/selftest.sh` and pixel-scene's selftest through the `species.py` shim, T707 scene copy rendered in Godot 4.7 (still + 9 s loop), resp-check 5/5
 
 ## When to use

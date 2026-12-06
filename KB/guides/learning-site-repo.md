@@ -1,5 +1,7 @@
 # ailearning repo: set up, build, check and preview the public learning site (Vite multi-page on GitHub Pages)
 
+Index: ailearning public repo: vendored kits (sync-kit + sha256 VERSION), base-routed URLs + base-check, two-tier hygiene with external deny-list, pages-sim, e2e at 5 widths, npm run drop preview, owner push steps (T79), content-check, link-check, homepage credit spans (T82), parallel e2e runner + test:changed (T100) · triggers: test:changed, targeted tests, changed files, link-check, content-check, ailearning, learning site, repo, github pages, pages, base path, base url, deploy, vite, multi-page, hygiene, public repo, leak, deny-list, pages-sim, 404, sync-kit, vendored kit, drop preview, push steps, cue-check, narrate.sh, git-less build · verified 2026-10-20
+
 Ticket: T79 (plan T76 ticket 2), homepage T82, U01 full lesson T84 · Last verified: 2026-10-20 (T846) by package.json scripts, `vite.config.ts`, deploy.yml, paths and timers (no ci run); 2026-09-25 by `npm run ci` green (66 node tests, 11 site pages incl. the narrow sheet, 18 home views + 9 behaviours, home budget, sheet-cold, U01 sweep + callout + live + drive → end, the whole lesson played by script (`lesson.mjs`), also from the drop link)
 
 ## When to use

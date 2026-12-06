@@ -1,5 +1,7 @@
 # Godot 4 web export for GitHub Pages (single-threaded, raw PNG art, offline mode)
 
+Index: Godot 4 game in a static page (GitHub Pages): single-threaded export, raw-PNG keep-imports on a temp copy, offline args, pck < 50 MB; script archived in ~/agent-work/archive/T1031-web-export (T1031, owner chose video + stills) · triggers: godot web, web export, html5, wasm, pck, github pages game, playable in browser, nothreads, SharedArrayBuffer, COOP, COEP, gallery · verified 2026-10-20
+
 Ticket: T1031 · Last verified: 2026-10-20 by export + headless Chromium (Iris Xe, ANGLE Vulkan): title in 2.4 s, world loaded, 0 console errors
 
 ## When to use

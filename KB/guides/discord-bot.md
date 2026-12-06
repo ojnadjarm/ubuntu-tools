@@ -1,5 +1,7 @@
 # Discord forum bot: requests from family and friends (and their agents) in a Forum channel
 
+Index: the family/friends Discord forum bot "agents": forum posts as requests, tags new/accepted/in progress/done, tool-less Claude answers, real work only after the owner's approved tag or ✅ (liaison mode: his ✅ goes to the project's manager, T1546-M2), gateway as a system unit under its own user with the token from the vault (T1634-V8), Discord-only netproxy + runner outside (T348) · triggers: discord, discord bot, forum, forum channel, friends, family, requests, approve, approved tag, discord-bot status, post to discord, sandboxed bot, bwrap bot, discord token, discord-bot-gateway · skill: CLI discord-bot · verified 2026-11-11
+
 Ticket: T348, T361, T448, T1546-M2, T1634-V8 · Last verified: 2026-11-11 (T1634-V8: 9 vault REST fixture tests, vault-unit.test.sh: a throwaway unit with the gateway's hardening reads a fake sealed credential, 5 routes read 0 bytes from the agents' user, a same-user control fails); 2026-11-10 by 36 fixture tests (T1546-M2: liaison mode + owner ✅ leaves `pending/` empty, writes one approval record); 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-19 by 28 fixture tests (29 `test_` functions now), sandbox selftest, a live gateway connect through the sandbox
 
 ## When to use

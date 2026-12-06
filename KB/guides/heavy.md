@@ -1,5 +1,7 @@
 # Run a render, build or encode without taking the owner's CPU
 
+Index: `heavy run [--ticket T<n>] -- <cmd>`: renders, builds, encodes and suites in fleet-heavy.slice at CPUWeight=idle + nice 19 (nice/ionice fallback without a user bus), wall/cpu line + log/heavy.jsonl; nightly units carry Slice=fleet-heavy.slice (T775) · triggers: heavy, render, build, encode, owner needs the CPU, cpu, idle, CPUWeight, slice, fleet-heavy.slice, systemd-run, scope, nice, ionice, compile, blender, remotion, godot, test suite · verified 2026-10-20
+
 Ticket: T775, T989 · Last verified: 2026-10-20 (T989) by `bin/tests/heavy.test.sh` (39/39), a live `heavy at` smoke (ran in a scope, units self-removed) and the T787/T788/T856 move
 
 ## When to use

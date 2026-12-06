@@ -1,5 +1,7 @@
 # Answer a voice line with a silent ack and a pre-rendered "Understood" clip (eye ack)
 
+Index: eye ack: answer a voice line without words, page blink plus a pre-rendered Kokoro "Understood" clip (T58, T63) · triggers: eye ack, ack, understood, acknowledge, voice line, watchdog, unanswered, pre-rendered clip, tts clip, kokoro, wav, eye-tap · verified 2026-10-20
+
 Ticket: T58 (ack), T63 (clip) · Last verified: 2026-10-20 (T846: paths, `eye ack` usage, config defaults, live clip 200 44 638 bytes); 2026-10-19 by `node --test test/remote-ack.test.js` (3/3, muted), the live body serving `/understood.wav` (200, 44 638 bytes) and `test -e` on every path; `eye ack` not sent (no sound)
 
 ## When to use

@@ -1,5 +1,7 @@
 # Audit a Moodle site's plugins for an upgrade (keep / replace / remove per add-on)
 
+Index: Moodle site add-ons vs the moodle.org directory for a target release (5.3): keep/replace/remove table as md + responsive html; `audit.py --container <app>` (T414) · triggers: plugin audit, upgrade audit, 5.3, supports 5.3, keep replace remove, pluglist, plugins directory, upgrade offer, add-ons, contrib plugins · skill /moodle-upgrade-audit · verified 2026-10-20
+
 Ticket: T414 · Last verified: 2026-10-20 (T846) by `audit.py --help`, the cached pluglist counts, `unshare -rn` probe and paths; 2026-10-19 by tests/audit.test.sh (9/9, no network) and a live run on the 5.2 env
 
 ## When to use

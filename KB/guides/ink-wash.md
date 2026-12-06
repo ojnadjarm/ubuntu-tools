@@ -1,5 +1,7 @@
 # Paint sumi-e ink and watercolour on rice paper with code (ink blooms, washes, brush strokes, a narrated ink film)
 
+Index: sumi-e ink and watercolour on rice paper made with code: fibre paper, geodesic ink blooms with tide lines and feathered halos, water backruns, bloom-grid watercolour washes, bristle brushes with flying white, Beer-Lambert pigments; 85 s narrated ink film of the Big Bang (T1461) · triggers: sumi-e, ink wash, ink painting, watercolor, watercolour, rice paper, xuan paper, enso, brush stroke, dry brush, flying white, ink bloom, ink drop, bleeding pigment, backrun, wet-in-wet, granulation, hand-painted, ink-wash animation · skill /ink-wash · verified 2026-11-02
+
 Ticket: T1461 · Last verified: 2026-11-02 by T1461 (85 s narrated film "Everything from one point", 2040 frames at 1920x1350, `tests/smoke.test.sh` 6/6)
 
 ## When to use

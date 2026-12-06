@@ -1,5 +1,7 @@
 # Generate AI concept art (character sheets) through OpenRouter under a hard dollar cap
 
+Index: `concept-img --asked "<requester's words>" --model M --prompt-file F --out x.png --log spend.tsv [--start S] [--cap 2.00] [--ref img] [--resolution 2K] [--aspect 16:9]`: one OpenRouter Image API call, opt-in (exit 4 without the requester's words asking for an AI image: make it by code), $2 a job and $10 a month by default (exit 3), one notify at 80 % of the month, quote logged (T1035, T1632) · triggers: concept art, image generation, AI image, openrouter, nano banana, gemini image, seedream, turnaround sheet, callout sheet, character sheet, spend cap, image grant, asked, opt-in · skill: CLI concept-img · verified 2026-11-11
+
 Ticket: T1035, T1632, T1633, T1634-V3, T1634-V5 · Last verified: 2026-11-11 by bin/tests/concept-img.test.sh (mock), bin/tests/vault-proxy.test.sh (fixture broker), bin/tests/vault-grant.test.sh, bin/tests/secret-mask.test.sh; 9 real calls 2026-10-21
 
 ## When to use

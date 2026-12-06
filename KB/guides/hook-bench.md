@@ -1,5 +1,7 @@
 # Time the Claude Code tool-call hooks (p50/p95 per hook)
 
+Index: `hook-bench -n 50 [--max-p95 30]`: replays recent actions.jsonl calls through each PreToolUse/PostToolUse hook of settings.json in a mktemp HOME/HARNESS_HOME/XDG_RUNTIME_DIR sandbox, prints `<hook> <event> n N p50 X ms p95 Y ms` (T1073) · triggers: hook timing, hook latency, slow hooks, hook bench, PreToolUse, PostToolUse, audit-log, sleep-loop-block, image-reread, p50, p95 · skill: CLI hook-bench · verified 2026-10-21
+
 Ticket: T1073 · Last verified: 2026-10-21 by `bin/tests/hook-bench.test.sh` (11 ok) and `hook-bench -n 50` on the live settings
 
 ## When to use

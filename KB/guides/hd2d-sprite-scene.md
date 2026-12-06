@@ -1,5 +1,7 @@
 # HD-2D scene: pixel-art sprites in a lit 3D diorama (Octopath / FF Brave Exvius look), made with code
 
+Index: HD-2D look (Octopath/FF Brave Exvius): SDF pixel sprites as planes in a code-built Blender EEVEE diorama, tilt-shift, god rays, dialogue box · triggers: 2D HD, HD-2D, octopath, pixel sprite 3D scene, FF resonance · skill /pixel-avatar, skill /hd2d-sprite-character · verified 2026-10-30
+
 Ticket: T1414, T1431 · Last verified: 2026-10-30 by 1080p 4 s loop renders at 8 samples of both sarcophagus variants (Tiny Epic Narrator: card-faithful party, carved tomb, candles, banners)
 
 ## When to use

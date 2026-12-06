@@ -1,5 +1,7 @@
 # ailearning homepage: shared content JSON, promise copy, path map data, mockup lessons
 
+Index: ailearning homepage (+ T96 smooth sheet changes: hold until drawn, press guard, blank/white frame capture, page transition, blink, first click): shared content JSON (43 path units, promise, CTAs, 12 phantom silhouettes), schema + validator with hygiene deny-list, mockup lessons (T78), repo port as a Vite plugin + phone folds + home budget (T82), unit pages as sheets of the set + cross-document view-transition book page turn + page-turn sound (T83) · triggers: view transition, page turn, page flip, book, turn sound, autoplay, compositor, clip-path, sheet change, page transition, pagereveal, sheet frame, vite plugin, fold, exploded assembly, homepage, landing page, ailearning, learning site, path map, promise, cta, content json, schema, validator, hygiene, silhouette, phantom, mockup, units, rings · verified 2026-10-20
+
 Ticket: T78 (1a content; 1b mockups add their lessons below), T82 port, T83 sheet set, T96 smooth sheet changes · Last verified: 2026-10-20 (T846: paths, `package.json` scripts, content JSON counts, hygiene/bundle-check rules read; no run); 2026-09-25 (T96: frame capture + press trials, no suite run); 2026-09-24 by `npm run ci` green (incl. `tests/e2e/sheet-change.mjs`)
 
 ## When to use

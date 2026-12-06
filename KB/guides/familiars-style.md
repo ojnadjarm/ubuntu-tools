@@ -1,5 +1,7 @@
 # Familiars: the agent creature look (3D on the stage, SVG in lists)
 
+Index: Familiars agent creatures: genome per id shared by SVG and 3D, role gear (ceo/po/worker/crew), five acted states, skinned toon mesh + ink hull in a depth/MSAA target (43 draws a frame), tag footprint · triggers: familiars, agent avatar, creatures, court creatures, mascot, toon outline · skill /familiars-style · verified 2026-11-10
+
 Ticket: T1515-V2, T1515-V3, T1515-V4, T1515-V5, T1515-P21 · Last verified: 2026-11-10 by `node tests/test_next.js`, `tools/shots.mjs` at 5 widths, draw-call and fps count on the iGPU
 
 ## When to use

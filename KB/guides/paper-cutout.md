@@ -1,5 +1,7 @@
 # Make a paper cut-out stop-motion diorama with code (layered card, real shadows, a narrated paper film)
 
+Index: paper cut-out stop-motion diorama made with code (numpy + pycairo + OpenCV): hand-cut card on z planes, real cast shadows softening with the gap, contact shadows, lit cut edges, curl, paper textures, lamp pool, DOF, light through holes and vellum, puppets on twos; 84 s narrated paper film on entropy and the arrow of time (T1464) · triggers: paper cut-out, papercraft, paper diorama, layered card, shadow box, multiplane, stop-motion, kraft paper, Reiniger, Tearaway · skill /paper-cutout · verified 2026-11-03
+
 Ticket: T1464 · Last verified: 2026-11-03 by T1464 (84 s narrated film "Which way is time going?", 2013 frames per cut, both cuts native; `tests/smoke.test.sh` 4/4)
 
 ## When to use

@@ -1,5 +1,7 @@
 # Runaway guard: one ballooning child must not take the orchestrator pane down (OOMPolicy, MemoryMax scopes)
 
+Index: one ballooning child must not stop the orchestrator pane: tmux-spawn scope OOMPolicy=continue drop-in, experiments under `systemd-run --user --scope -p MemoryMax=4G`, brief-lint warns on /dev/zero fed to script/tmux (T401); no heavy agent run 00:50–01:50, `ci-window` gates it (T407); run.sh and agent-verify cap each test/CHECK in its own scope, `FAIL <file> <s> oom` (T462) · triggers: oom, out of memory, oom killer, OOMPolicy, MemoryMax, memory cap, balloon, runaway memory, systemd-run scope, tmux-spawn, /dev/zero, script, swap, orchestrator died, ci window, night load, heavy run, quiet machine, load gate, loadavg, busy machine · skill: CLI brief-lint, CLI ci-window, CLI quiet-gate · verified 2026-10-21
+
 Ticket: T401, T407, T462, T1046, T1052, T1075 · Last verified: 2026-10-21 by T1052 (agents.slice, weight.conf, pinned 30 s probe bench at 100/50/idle); by T1046 (oomd sandbox balloon, `oomctl`, two user reloads); before: 2026-10-20 by T846 audit (oom.conf, run.sh/agent-verify scope flags, ci-window/brief-lint --help, `oomctl`); before: 2026-10-19 (T462 `run-sh.test.sh` 19/19; CI window, `ci-window.test.sh` 13/13); 2026-10-18 by a sandbox balloon (512M scope) on a private tmux socket and `bin/tests/brief-check.test.sh` (12/12)
 
 ## When to use

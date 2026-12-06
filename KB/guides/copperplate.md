@@ -1,5 +1,7 @@
 # Make a copperplate engraving with code (line hatching, Escher-like, a narrated engraved film)
 
+Index: copperplate engraving made with code (numpy + pycairo + OpenCV): burin lines as iso-lines of world coordinates with LOD line insertion, width from tone, oblique cross-hatching, lozenge dots, flicks, tapered contours, intaglio print (plate mark, plate tone, laid paper), IM FELL lettering; 89 s narrated engraved film on Hilbert's hotel and Cantor's diagonal (T1465) · triggers: engraving, copperplate, intaglio, burin, line hatching, cross-hatching, Escher, Doré, Piranesi, banknote engraving, old print, plate mark · skill /copperplate · verified 2026-11-03
+
 Ticket: T1465 · Last verified: 2026-11-03 by T1465 (89 s narrated film "Room for one more?", 2135 frames per cut, both cuts native; `tests/smoke.test.sh` 7/7)
 
 ## When to use

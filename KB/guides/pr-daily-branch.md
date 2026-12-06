@@ -1,5 +1,7 @@
 # Daily integration branch: every open PR of a repo merged into one branch for a single review
 
+Index: `pr-daily-branch <clone> [--test CMD] [--apply]`: one branch per day (`liaison/diaria-<date>`) from main with every open dev PR merged `--no-ff` in a side worktree, resumable after a conflict, tests, plain push (never forced), then one PR to review (T1435) · triggers: daily branch, rama diaria, integration branch, unmerged PRs, open PRs piling up, merge all PRs, collab PR review · skill: CLI pr-daily-branch · verified 2026-11-09
+
 Ticket: T1435 · Last verified: 2026-11-09 by `bin/tests/pr-daily-branch.test.sh` (19 checks) and a live run on Tiny Epic Narrator (PRs #11 + #12 → `liaison/diaria-2026-10-31`, PR #13)
 
 ## When to use

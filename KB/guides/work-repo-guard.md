@@ -1,5 +1,7 @@
 # Block agent git commit/push in work repos (work-repo-guard)
 
+Index: `work-repo-guard status|install [--apply]`: agents (CLAUDECODE, HARNESS_AGENT, OPENCODE…) cannot commit, push, merge or rebase in protected repos (PROTECTED_<NAME>_REPOS, legacy WORK_REPO_ROOTS): ~/.gitconfig includeIf → fleet core.hooksPath (pre-commit/pre-push/reference-transaction, chains the repo's own hooks) plus a PreToolUse Bash deny in sleep-loop-block; owner by hand unaffected (T1251) · triggers: work repo, work project, git commit, git push, block commit, block push, git hooks, hooksPath, includeIf, no-verify, husky, agent git guard · skill: CLI work-repo-guard · verified 2026-11-09
+
 Ticket: T1251 · Last verified: 2026-11-09 by `bash ~/agents/bin/tests/work-repo-guard.test.sh` (60 ok) and `git hook run` on the real repos
 
 ## When to use

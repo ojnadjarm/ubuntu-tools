@@ -1,5 +1,7 @@
 # Lesson visual self-check: no duplicate tooltips, no overlaps, no flicker or jitter while dragging (`npm run visualcheck`)
 
+Index: ailearning pre-QA visual self-check: drag each case's main object headless, fail on duplicate labels/tooltips, overlaps, flicker or jitter; `npm run visualcheck [-- NN] [--case beat/id --shots dir]` (T405) · triggers: flicker, tooltip, duplicated tooltips, jitter, labels jump, messy, overlap, visual check, visualcheck, drag, frame capture, pre-QA · skill /make-lesson · verified 2026-10-20
+
 Ticket: T405 · Last verified: 2026-10-20 by `node --import ./tests/lib/register.mjs --test tests/unit/visualcheck.test.mjs` (3/3) and U04 runs; paths, flags, `THRESH` and caps re-read 2026-10-20 (T846); baseline 14 units in 1621 s (`baseline.log`)
 
 ## When to use

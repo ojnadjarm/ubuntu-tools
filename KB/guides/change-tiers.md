@@ -1,5 +1,7 @@
 # Test at the change's tier: change-class, mci auto, the nightly safety net
 
+Index: test at the change's tier: `change-class` maps a git diff to its highest class (docs, ui, content, logic, schema, engine, security, full) and its checks; `mci auto` runs that class's Moodle steps (lang skips PHPUnit), Mooblox `vitest related`/`test:changed`, fleet `run.sh --only`; `tier-nightly` 03:30 (Mooblox perf gate on HEAD, `mci full` on the day's plugins) + fleet-ci-daily are the safety net (T1399); skill /moodle-ci · triggers: change class, change tier, tiers, which tests, skip tests, minor change, lang string, button text, perf gate, test:changed, vitest related, mci auto, nightly full, safety net, run.sh --only, Class: engine · verified 2026-10-26
+
 Ticket: T1399 (proposal T1398) · Last verified: 2026-10-26 by `bin/tests/change-class.test.sh`, `tier-nightly.test.sh`, `brief-check.test.sh`, `agent-verify.test.sh`, moodle-ci `mci.test.sh` + `moodle-stop-reminder.test.sh`, and `mci auto` on an mfixture plugin in 5.2
 
 ## When to use

@@ -1,5 +1,7 @@
 # Game capture video: frame-exact gameplay plates from a browser game, cut with Moodle screens, VO and captions
 
+Index: gameplay/demo video of a browser game: frame-exact 1080p60 plates via mooblox capture.mjs --shots (rig, keys, each, writes+teardown), RENAME of fixture names, Moodle stills, Kokoro VO, Remotion split screen Moodle → game, −16 LUFS mix (T1404, T1408) · triggers: gameplay video, game capture, capture plates, trailer, demo video, mooblox video, showcase, split screen, moodle screenshots, frame-exact, 60 fps capture, headless capture, three.js recording, webgl recording · skill /motion-video · verified 2026-10-27
+
 Ticket: T1408 (on T1404) · Last verified: 2026-10-27 by a full capture of 17 plates + 3 Moodle stills and a 143 s 1080p60 render
 
 ## When to use

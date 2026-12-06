@@ -1,5 +1,7 @@
 # Wait on a background job, and how the sentinel catches stuck wait loops
 
+Index: wait on a background job with wait-for; how sentinel-waits kills stuck sleep loops (T67) · triggers: wait, waiting, sleep loop, until, while, poll, polling, background job, pid, log match, sentinel, reaper, stuck, runaway, orphan, background, agent, hang, hung, frozen, never ends, timeout, wait loop, dash front, hook latency · verified 2026-11-09
+
 Ticket: T67, T408, T438, T449, T1406 · Last verified: 2026-11-09 (T1506: `sentinel-waits.test.sh` 35); before: 2026-10-27 (T1406: `wait-for.test.sh` 25, `sentinel-waits.test.sh` 33); before: 2026-10-20 (T947: dash front read from code, miss/hit timed); before: 2026-10-20 by T846 audit (`wait-for`/`sentinel-waits --help`, MIN_AGE 1200 / STALL 900 / WAITING_IDLE 10800 / HANDBACK_IDLE 120, 15-min timer, hook registration; suites not run); before: 2026-10-19 (T449: `wait-for.test.sh` 18, `sentinel-waits.test.sh` 29, `wait-nudge.test.py` 29, the 4 pgrep forms below re-measured; T438: 2 handback-schema checks, replay of the T429 transcript; T408: `wait-for.test.sh` 18, `sentinel-waits.test.sh` 4 new owner checks, replay of the T407 transcript); before: 2026-09-24 by both fixture suites (12 + 17 checks pass; the 2 workflow-owner fixtures added 2026-09-24 by code-review F04 not yet run under bwrap) and `sentinel-waits --dry-run`
 
 ## When to use

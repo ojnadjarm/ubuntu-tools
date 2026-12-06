@@ -1,5 +1,7 @@
 # Owner to-do: one "waiting on you" list (owner-only steps)
 
+Index: the owner's one "waiting on you" list: `owner-todo add "<what>" --how "<exact steps>" --src T<nn>`, `list`, `done`, `reopen`, `decide` (batch go/drop reply, T421); append-only ledger ~/agents/state/owner-todo.jsonl; dashboard headline + Machine > To do with Copy/Done (T372); skill /owner-todo · triggers: owner step, owner-only, owner command, needs the owner, waiting on you, to do, todo, he must run, blocked on owner, decide, go TSP, batch reply, go drop · verified 2026-10-20
+
 Ticket: T372, T421 (decide) · Last verified: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-19 by `bin/tests/owner-todo.test.py`, `dashboard/tests/test_owner_todo.py` and headless shots at 400/768/1366/1920/2560
 
 ## When to use

@@ -1,5 +1,7 @@
 # "What's pending?" — one owner status screen (running, done, waiting on you, queued)
 
+Index: one "what's pending?" screen: running agents + minutes, done since the last ask, waiting on you (owner-todo top 3), queued briefs; same counts lead the dashboard Overview (T395) · triggers: pending, what's pending, status, what is running, waiting on me, queued, done since, left, owner status, what's left · skill: CLI agents-status --owner · verified 2026-10-20
+
 Ticket: T395 · Last verified: 2026-10-20 (T846) by `agents-status --owner --help`, `lib/owner_status.py` read and paths; 2026-10-18 by bin/tests/agents-status-owner.test.py (10/10) and live dashboard shots at 5 widths
 
 ## When to use

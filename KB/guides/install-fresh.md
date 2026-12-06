@@ -1,5 +1,7 @@
 # Prove install.sh / uninstall.sh on a fresh machine (Ubuntu container with systemd)
 
+Index: prove install.sh + uninstall.sh end to end on fresh Ubuntu 24.04/26.04 containers (systemd PID 1, --network none, tracked files only, fixture config.env): exit 0, harness context, pc status --json, guide, 0 links + 0 units after uninstall (T456) · triggers: install.sh, uninstall.sh, fresh install, fresh machine, new machine, container, docker systemd, portability, clean install, uninstall residue, ubuntu 26.04 · skill: CLI bin/tests/install-fresh.sh · verified 2026-10-20
+
 Ticket: T456, T474, T477, T507, T568, T587, T614, T623, T672, T692 · Last verified: 2026-10-20 by T846 audit (paths, `--help` flags, line refs, `git status`); 2026-10-19 by `bin/tests/install-fresh.sh` (PASS ubuntu:24.04 + 26.04, 25 s warm)
 
 ## When to use

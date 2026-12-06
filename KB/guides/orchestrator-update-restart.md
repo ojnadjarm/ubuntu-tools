@@ -1,5 +1,7 @@
 # Keep the orchestrator session on the newest Claude Code (restart onto a new version without a reboot)
 
+Index: nightly 04:30 timer moves the orchestrator session onto the installed Claude Code: version of the pane's claude vs `claude --version`, restart only when idle (registry, empty input, no agents/workflows, no Discord escalation, outside 08-01 unless 24 h old), `/exit` + unit start, read back version and same session id; `--dry-run` (T1430) · triggers: claude code update, new version, auto-update, autoupdate, stale binary, restart orchestrator, keep claude updated, version mismatch, orchestrator restart, /exit · skill: CLI orchestrator-update-restart · verified 2026-11-07
+
 Ticket: T1430 (id reused: the 10-29 T1430 is workproj-ticket-video, `briefs/T1430-report.md`; this one is `briefs/T1430-orchestrator-auto-update-restart.md`) · Last verified: 2026-11-07 by `bin/tests/orchestrator-update-restart.test.sh` (41 checks) and the stuck check on a copy of the real log (fires once)
 
 ## When to use

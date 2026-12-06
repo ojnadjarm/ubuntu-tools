@@ -1,5 +1,7 @@
 # Weekly code review of the fleet: find bugs, fix them, retire what is not useful (code-review swarm)
 
+Index: weekly code-review swarm (agent@code-review, Sat 03:00) in an allowlist sandbox with Claude-only network: review lanes, 2 refuters (3 on a split or a removal), verified test-first fixes with backups, retire what is not useful (never for low use) with a one-line restore, fixture selftest (T74); skill /weekly-code-review · triggers: code review, review, bugs, weekly, swarm, audit, refactor, unused tool, usefulness, netproxy, retire, delete tool, replace skill, duplicate, stale doc, restore, selftest, fixture, sandbox, bwrap · verified 2026-10-20
+
 Ticket: T74 · Last verified: 2026-10-20 (T1005: split into runner + `lib/code_review/`, outputs byte-identical on the fixture; T846: paths, `--help`, timer, agent.env read), 2026-10-19 (T449: `bin/tests/run.sh` timed), 2026-10-15 (T347-02) and 2026-09-24 by `bin/tests/code-review.test.sh` 37/37 and the fixture selftest `code-review/selftest/run.sh` (harden run 2: oracle 16/16, 421 s, $8.02; effectiveness fixture: valuable tool kept)
 
 ## When to use

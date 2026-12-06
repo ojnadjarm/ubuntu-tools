@@ -1,5 +1,7 @@
 # Write a full narrated lesson: chapters, script with numbers checked by the sim, plate, callouts, numbered badges, framing (ailearning)
 
+Index: write a full narrated lesson on the explainer engine: design as sim-checked data (script_src → build → unit.json), chapters, narration budgets, shots between the chrome (caption + bar bands), plate additions, a callout on every number, numbered badges, words-vs-numbers and framing tests, chapter stills, narrow sheet below 1024 px; skill /explainer-engine (T84) · triggers: working mirror, chapter fade, clean end, landing, lesson, unit, learning unit, full lesson, script, chapters, narration, explanation, examples, callout, tooltip, numbers, badge, words vs numbers, framing, shots, caption, stills, narrow, desktop only, ailearning, neuron, add a chapter, chapter numbers, effects, cue-check · verified 2026-10-20
+
 Ticket: T84 (U01 "The neuron", builds 2 and 3 of 3, fix pass) · Last verified: 2026-10-20 by paths, npm scripts and code anchors (`INSET`, `STAGES`, bar size in `tests/lib/framing.mjs`; T846); 2026-09-25 by `npm run ci` green in `~/projects/personal/ailearning`
 (node tests incl. words vs numbers, framing and play; unit and whole-lesson e2e 0 faults, also on the drop link) and stills at 400–2560 px.
 

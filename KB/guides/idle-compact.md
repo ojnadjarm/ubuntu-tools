@@ -1,5 +1,7 @@
 # Compact an idle Claude session automatically (before the 1 h prompt cache expires)
 
+Index: 5-min timer types `/compact` into a Claude session in tmux idle 45 min with >= 100 k context (registry idle, empty prompt, no agents, not compacted since), before the 1 h cache expires; native idleCompaction measured not firing (T1657) · triggers: idle compact, compaction, compact idle session, context tokens, prompt cache ttl, idle-compact status · verified 2026-11-13
+
 Ticket: T1657, T1696 · Last verified: 2026-11-13 by `bin/tests/idle-compact.test.sh` (28 checks), `idle-compact-panes.test.sh`
 (5 captured panes), `orchestrator-pulse-wrap.test.sh` (6) and a dry run on the live registry
 

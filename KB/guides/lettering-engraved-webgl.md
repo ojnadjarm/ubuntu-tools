@@ -1,5 +1,7 @@
 # Metal display lettering on the web that reads as real in a still: SDF shading in WebGL2 (also three.js extrude, CSS/SVG, Blender)
 
+Index: metal display letters that read as real in a still: DOM text → SDF → WebGL2 copper/enamel shading under a fixed key light, rendered once (also three.js ExtrudeGeometry per DOM glyph, CSS/SVG, Blender compared) (T335) · triggers: lettering, metal text, copper letters, engraved, enamel, sdf text, msdf, webgl text, three text, TextGeometry, ExtrudeGeometry, title screen, cast letters, game logo · verified 2026-10-20
+
 Ticket: T335 · Last verified: 2026-10-20 by T846 read-only audit (`--help`, paths, code); before: 2026-10-12 by headless GPU Chrome shots at 400–2560 px, idle CPU over the browser tree, Blender 4.2 Cycles renders
 
 ## When to use

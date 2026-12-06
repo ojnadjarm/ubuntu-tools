@@ -1,5 +1,7 @@
 # Which model runs a task: model routing by class (fix, touchup, build, review, plan, art)
 
+Index: which model runs a task: by class, not topic; `model-route --table` (fix, touchup, build, review on Opus; plan leads Opus workers and art on Fable), `--class` on `po-work … start` and `discord-liaison job`, a Fable ask on an Opus class downgraded with one log line, `--owner-said` for his named model; 14-day baseline (T1728) · triggers: model, which model, Fable, Opus, routing, model routing, worker-max, planner, class, --class, model-route, downgrade, owner-said · skill: CLI model-route · verified 2026-11-17
+
 Ticket: T1728 · Last verified: 2026-11-17 by the 14-day run baseline (`~/agent-work/research/2026-11-17/T1728/`)
 
 ## When to use

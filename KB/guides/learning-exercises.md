@@ -1,5 +1,7 @@
 # Exercises as play on a learning unit: Workbench cases, misconception detectors, contrast pairs, hints, solo tuning levels, proven by a scripted e2e (ailearning)
 
+Index: exercises as play on a learning unit (explainer engine Workbench): seeded cases, misconception detectors on the hands and move log, refutations, contrast pairs, hints Look → Narrow → Show me, skip offer, solo tuning levels (you are the tuner; grid search proves each solvable), the payoff beat; node solver over 400 seeds + a scripted whole-lesson e2e; skill /explainer-engine (T84, T87) · triggers: tune, tuning, you are the tuner, solvable, grid search, exercise, exercises, workbench, bench, practice, puzzle, misconception, detector, refutation, contrast pair, hint, show me, skip, race, challenge, tuner, gradient descent, par, e2e, solver, scripted play, seeds, generator, ailearning, neuron · verified 2026-10-20
+
 Ticket: T84 (U01 "The neuron", build 3 of 3, fix pass) · Last verified: 2026-10-20 by T846 audit (paths, npm scripts, `BESIDE`, kit `src/unit/*`); before: 2026-09-25 by `npm run ci` green in `~/projects/personal/ailearning`
 (node play tests over 400 seeds, `tests/e2e/lesson.mjs`: 62 cases opened, 30 detector firings over 21 cases, 9 contrast pairs, 0 faults, also on the drop link).
 

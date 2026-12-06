@@ -1,5 +1,7 @@
 # Dashboard terminal: a real shell in the panel, tailnet https only (ttyd + caddy + tailscale serve)
 
+Index: a real shell in the dashboard (Library › Terminal) and on the phone: ttyd on a unix socket, caddy gate on 127.0.0.1:8477 (owner Tailscale login only), tailscale serve https :8476, key bar, how to turn it off · triggers: terminal, shell in dashboard, termux, ttyd, web terminal, phone shell · verified 2026-11-10
+
 Ticket: T1548 · Last verified: 2026-11-10 by `pytest tests/test_terminal.py` 8/8 (fixture ttyd + caddy), live `echo ok` over wss :8476 (101, output seen), wrong Origin 502, loopback without the header 403, `ss -ltnp` 127.0.0.1:8477 only
 
 ## When to use

@@ -1,5 +1,7 @@
 # Plan limits: 5-hour and weekly used %, and the orchestrator pulse after each 5-hour reset
 
+Index: Claude plan meter: 5-hour and weekly used % with reset times from the endpoint /usage reads, `--check 80` gate, cache in state/usage.json; orchestrator pulse that types one prompt into tmux claude only when idle, fired by pulse-5h-reset.timer after each 5-hour reset (hourly orchestrator-pulse.timer off since 10-18) (T170); skill /plan-usage · triggers: plan usage, limits, rate limit, quota, weekly, 5-hour, five hour, session limit, reset, 80%, budget left, usage, pulse, hourly, idle, wake, orchestrator-pulse, pulse-5h-reset · verified 2026-10-24
+
 Ticket: T170 · Last verified: 2026-10-24 (pulse-5h-reset source, timer, pulse.log) · 2026-10-20 (T846: `plan-usage --help`, source constants, pulse markers, timer state) · 2026-10-10 (pulse ghost-text fix, fixture test) and 2026-10-03 by live `plan-usage` (week 55% = owner's reading), `--check` at 50/55/80, pulse fixtures on a private tmux socket
 
 ## When to use

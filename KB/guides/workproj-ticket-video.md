@@ -1,5 +1,7 @@
 # Work-project ticket antes/después video in Spanish from a shot list
 
+Index: Spanish narrated antes/después video for a work-project ticket from a JSON shot list: front (e-mail login) and Moodle back steps, clicks, highlights at a {hl} cue, overlay, WS JSON side-by-side via docker exec (mws refuses the work project env); edge Álvaro paces the steps; mp4 + stills + guion.md in ~/drop/<ticket>/ + checked link (T1430); skill /workproj-ticket-video · triggers: work project, ticket video, antes, después, despues, repro video, replication video, fix video, vídeo, video del ticket, marina, campus front, jira, mirasges, mirasmant, side by side, ws json, narrated screen recording · verified 2026-10-29
+
 Ticket: T1430 (id reused: the 10-30 T1430 is orchestrator-update-restart, brief `T1430-orchestrator-auto-update-restart.md`; this one is `briefs/T1430-report.md`) · Last verified: 2026-10-29 by re-rendering the JIRA-29 antes video through the skill alone (122 s wall) and the offline selftest (36/36)
 
 ## When to use

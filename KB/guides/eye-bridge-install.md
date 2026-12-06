@@ -1,5 +1,7 @@
 # Install, move or upgrade the Eye ↔ Claude Code bridge (eye-relay, eye-channel, eye tap)
 
+Index: install, move or upgrade the Eye ↔ Claude Code channel bridge (eye-relay, eye-channel, eye tap) from ~/the-dark-eye/bridge/relay/install.sh; atomic live state move (T280) · triggers: eye bridge, eye relay, eye-relay, eye-channel, channel, mcp-config, install bridge, voice channel, relay.env, eye-tap · verified 2026-10-20
+
 Ticket: T280 · Last verified: 2026-10-20 (T846) by paths, links, `install.sh` usage and source constants (poll 50 s, bus MAX 200, 0.5 s spool poll), no test run; 2026-10-07 by `~/the-dark-eye/bridge/relay/tests/run.sh` (7/7 files, installer sandbox 21/21) and a live switch
 
 ## When to use

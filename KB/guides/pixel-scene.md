@@ -1,5 +1,7 @@
 # Lit, living pixel-art map scene in Godot from a scene.json (pixel-scene skill)
 
+Index: lit living pixel-art map scenes in Godot from one scene.json: terrain (paths, flagstone plazas, plateau cliff + stairs + waterfall, ponds/rivers), props, foliage via /pixel-foliage, Light2D + moon rim, particles, wind/water/fog/god-ray shaders, collision + walker check, still + seamless loop MP4 under headless weston; shrine template 74 s wall (T703, T707, T709) · triggers: map scene, pixel map, rpg map, game level, living scene, night map, shrine, river, waterfall, walkable map, collision map, scene loop, T703 method · skill /pixel-scene · verified 2026-10-20
+
 Ticket: T709 · Last verified: 2026-10-20 by building the Blossom Ford Shrine from the template (make-scene, walker 7/7, selftest PASS)
 
 ## When to use

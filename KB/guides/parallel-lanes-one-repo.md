@@ -1,5 +1,7 @@
 # Parallel lanes in one repo or one live env: lock, copies, scratch, notes fold, deploy order
 
+Index: 2+ agents in one repo or live env: lanes by file area, one common-rules file, A/B and perf runs in clean copies (copy ignored dirs, never symlink), per-ticket scratch, one lock with timeout + `quiet-gate` inside, ≥ 3 alternating pairs median, lane notes folded once, deploy from HEAD past the live version (T1405, Mooblox night run) · triggers: parallel lanes, lanes, night run, parallel agents, same repo, shared tree, perf lock, flock, lock queue, A/B, ab test, median, noise, worktree, scratchpad clash, deploy overwrite, shared env, version bump, redeploy, wrap agent, ROUNDS.md · verified 2026-10-27
+
 Ticket: T1405 (from the Mooblox night run T1364/T1371-T1375 and play-test lanes T1379-T1403) · Last verified: 2026-10-27 by the
 `flock` + `quiet-gate` one-liner below (quiet rc 0 ran the command, busy rc 3 skipped it), and by evidence from night/PLAN.md and the Mooblox `git log`
 

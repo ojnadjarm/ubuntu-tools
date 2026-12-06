@@ -1,5 +1,7 @@
 # Add subtle UI sounds to a web page with procedural Web Audio (no samples, no speakers)
 
+Index: subtle procedural UI sounds with Web Audio: graph, envelopes, ducking under TTS, levels, never on the speakers (T57); combat SFX recipes, music ducking, offline film audio (T1414); skill /ui-sound-design · triggers: sound, sound effects, combat sfx, game audio, effects, page sounds, audio, web audio, audiocontext, chime, click, whoosh, ui sound, duck, dbfs, mute, volume, offlineaudiocontext, autoplay · verified 2026-11-03
+
 Ticket: T57 · Last verified: 2026-11-03 (T1414 third pass: 27 combat cues + ducking, PR #41; second pass: torch blow, measured below); 2026-10-20 (T846: paths, sound.js 286 lines, store key, 7 kHz low-pass, `PUBLIC` allowlist, 2 tests, T333 exports read); 2026-10-19 by `node --test test/remote-sound.test.js` (2/2), `./nosound node levels.js` on the :18657 stub (events −23.1 to −27.1, beds −33.7 dBFS) and `test -e` on every path
 
 ## When to use

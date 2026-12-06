@@ -1,5 +1,7 @@
 # Migrate this machine to new hardware: rebuild from the runbook, check drift with machine-inventory
 
+Index: rebuild this box on new hardware from `KB/runbooks/migration.md` (base install → packages → /etc → units → fleet → secrets → data → verify); `machine-inventory` lists what we changed (etckeeper + dpkg), `--check` fails on drift the doc does not mention (T246) · triggers: migrate, migration, new hardware, new laptop, rebuild, reinstall, clone machine, move machine, disaster recovery, inventory, machine-inventory, etckeeper, drift, system changes, what did we change, gaps, user units · verified 2026-10-20
+
 Ticket: T246, T906 · Last verified: 2026-10-20 (T947: `machine-inventory --check` = `gaps: 0`, rc 0; `cmp` of the 3 orchestrator units in `~/agents/units` vs `~/.config/systemd/user`); before: 2026-10-19 by `machine-inventory --check` = `gaps: 56`, rc 1 (runbook drift, below) and `test -e` on every path / 2026-10-05: `gaps: 0`, negative test (stripped doc → 16 gaps, rc 1)
 
 ## When to use
