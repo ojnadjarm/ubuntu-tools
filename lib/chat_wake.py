@@ -66,6 +66,8 @@ def render(msgs, seat=None, seats=None):
     if seat and chat_route.may_post(seat, ch, org.seats() if seats is None else seats):
         lines.append(f"You may not post in #{ch}: put what matters in REPORT.md; read more with `chat read {ch}`.")
         return "\n".join(lines)
+    if last["from"] == "owner":
+        lines.append("His phone: no flag never pushes; `--needs` when you need his answer; `--urgent` when 10 min would cost.")
     lines.append(f"Answer with `{_reply(last)}`; read more with `chat read {ch}`.")
     return "\n".join(lines)
 
