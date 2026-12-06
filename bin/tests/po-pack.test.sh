@@ -82,6 +82,7 @@ ev 'po-run: the pack holds the request moved to current/' 'grep -qx "is anything
 # agent-run: the prompt is BRIEF.md then the pack; without AGENT_PROMPT_APPEND it is BRIEF.md alone
 printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --prompt-file ] && cp "$2" "$WORK/prompt.seen"; shift; done\n' >"$HARNESS_HOME/bin/agent-exec"
 chmod +x "$HARNESS_HOME/bin/agent-exec"
+echo "# head" >"$HARNESS_HOME/AGENT-PREAMBLE.head.md"; echo "# contract" >"$HARNESS_HOME/AGENTS.md"
 echo "# Context pack fixture" >"$WORK/p.md"
 HARNESS_AGENT=fake AGENT_PROMPT_APPEND="$WORK/p.md" "$BIN/agent-run" po-fx >/dev/null 2>&1
 is 'agent-run: prompt = BRIEF.md + pack' "$(cat "$WORK/prompt.seen")" "$(cat "$P/BRIEF.md" "$WORK/p.md")"

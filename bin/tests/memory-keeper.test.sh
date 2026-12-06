@@ -273,6 +273,7 @@ mkdir -p "$HOME/agents/bin" "$HOME/agents/memory-keeper"
 cp "$BIN/agent-run" "$BIN/fleetlib.sh" "$BIN/env.sh" "$HOME/agents/bin/"
 cp -r "$BIN/guards" "$HOME/agents/bin/guards"
 cp "$ROOT/memory-keeper/BRIEF.md" "$ROOT/memory-keeper/agent.env" "$HOME/agents/memory-keeper/"
+echo "# head" >"$HOME/agents/AGENT-PREAMBLE.head.md"; echo "# contract" >"$HOME/agents/AGENTS.md"
 ln -s "$BIN/memory" "$HOME/agents/bin/memory"
 for s in claude notify-owner pc sudo; do printf '#!/usr/bin/env bash\necho "%s $*" >>"$HOME/called.log"\necho "{}"\n' "$s" >"$HOME/agents/bin/$s"; done
 printf '#!/usr/bin/env bash\n[ "$1" = +%%u ] && { cat "$HOME/weekday"; exit; }\nexec /usr/bin/date "$@"\n' >"$HOME/agents/bin/date"
