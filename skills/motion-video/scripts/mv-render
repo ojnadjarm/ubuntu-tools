@@ -39,6 +39,13 @@ now() { date +%s.%N; }
 cmd=${1:-}; shift || true
 case $cmd in new|bundle|blender) need=2 ;; variants) need=3 ;; remotion|bench|mc|clean) need=1 ;; *) need=0 ;; esac
 [[ $# -ge $need ]] || { usage >&2; exit 2; }
+# A render waits out the nightly CI window (ci-window), unless the fleet test runner (RUN_TESTS_ID) runs it.
+case $cmd in remotion|variants|bench|mc|blender)
+  ciw=$SKILL_DIR/../../bin/ci-window
+  if [[ -z ${RUN_TESTS_ID:-} && -x $ciw ]] && ! why=$("$ciw"); then
+    echo "mv-render: refused: no render in the CI window or while CI runs ($why)" >&2; exit 2
+  fi ;;
+esac
 case $cmd in
   new)
     kind=$1 dir=$2

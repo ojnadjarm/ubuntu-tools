@@ -15,6 +15,11 @@ for a in "$@"; do
     *) echo "uninstall.sh: unknown option $a" >&2; exit 2;;
   esac
 done
+systemd-detect-virt --container --quiet || {
+  echo "uninstall.sh: refused: runs only inside a container (bin/tests/install-fresh.sh), never on the host;" \
+    "prove install.sh changes in the fresh-box test" >&2
+  exit 2
+}
 
 echo "1. adapter"
 agent="${HARNESS_AGENT:-}"

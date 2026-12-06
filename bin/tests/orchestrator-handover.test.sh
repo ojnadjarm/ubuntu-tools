@@ -81,6 +81,10 @@ rm -f "$FX/active"
 grep -q '^systemd-run' "$CALLS" && nok "refusals detach nothing" "$(grep systemd-run "$CALLS")" || ok "refusals never reach systemd-run"
 
 out=$(run bash "$BIN" "$P" 5 2>&1); rc=$?
+[ "$rc" = 0 ] && [[ $out == *"dry run"*"needs --apply"* ]] && ! grep -q '^systemd-run' "$CALLS" \
+  && ok "no --apply: dry run, refused the real handover, nothing detached" || nok "dry run default" "rc=$rc $out"
+
+out=$(run bash "$BIN" "$P" 5 --apply 2>&1); rc=$?
 grep -qx "systemd-run --user --unit=orchestrator-handover --collect --quiet $BIN --worker $P 5" "$CALLS" && [ "$rc" = 0 ] \
   && ok "happy path detaches the worker with pid and grace" || nok "detach" "rc=$rc $(grep systemd-run "$CALLS")"
 

@@ -23,6 +23,7 @@ ENGINE = os.path.dirname(os.path.abspath(__file__))
 LOOKS = os.path.join(ENGINE, "..", "..", "looks")
 NOT_REF = ("cli.py", "paint.py", "medium", "metrics")  # engine parts the reference pass does not run
 NOT_PAINT = ("cli.py", "qa.py", "metrics")  # engine parts a painted frame does not depend on
+MAX_JOBS = 2  # paint workers a run may ask for (oomd budget)
 MB_PER_WORKER = 3000  # a paint worker holds 2 to 4.5 GB (T2019 lead's note): 4 workers need 12 GB available
 PRESET = "av1-10"  # the one encode that plays on his devices (T2051: HEVC does not, h264 needs grain)
 FLICK_KEYS = ("mean", "worst_1s", "floor", "excess", "excess_1s", "broad", "pop", "pop_still", "tile")
@@ -352,7 +353,7 @@ def parser():
         s.add_argument("--look", default="oil-tight", help="look file, or a look name in the engine's looks/")
         s.add_argument("--draft", action="store_true", help="half size (960x540 for a 1920x1080 shot)")
         s.add_argument("--work", help="work folder (default: shot.json work); frames go to <work>[/draft]/<look name>")
-        s.add_argument("-j", "--jobs", type=int, default=4, help="paint workers (at most 4, fewer under 12 GB available)")
+        s.add_argument("-j", "--jobs", type=int, default=MAX_JOBS, help="paint workers (at most %d, fewer under 12 GB available)" % MAX_JOBS)
         return s
 
     r = stage("ref", "render the reference passes of a shot's frames in Blender (EEVEE); cached")
@@ -370,7 +371,7 @@ def parser():
     q.add_argument("shot", metavar="SHOT", nargs="?", help="folder with shot.json (its \"qa\" block: golden frames and loupes)")
     q.add_argument("--look", default="oil-tight", help="look file, or a look name in the engine's looks/")
     q.add_argument("--work", help="work folder (default: shot.json work); references in <work>[/draft]/ref")
-    q.add_argument("-j", "--jobs", type=int, default=4, help="paint workers (at most 4, fewer under 12 GB available)")
+    q.add_argument("-j", "--jobs", type=int, default=MAX_JOBS, help="paint workers (at most %d, fewer under 12 GB available)" % MAX_JOBS)
     q.add_argument("--set", action="append", metavar="KEY=JSON", help="a look key changed for this check, e.g. mark.width=3.5")
     q.add_argument("--golden", help="golden folder (default: ~/agent-work/motion/golden/<shot name>/<engine commit>)")
     q.add_argument("--loupe", help="a close-up named in shot.json qa.loupes")
@@ -385,7 +386,11 @@ def parser():
 
 
 def main(argv=None):
-    a = parser().parse_args(argv)
+    p = parser()
+    a = p.parse_args(argv)
+    if a.cmd != "check" and a.jobs > MAX_JOBS:
+        p.error("-j %d refused: a hall-wide paint worker holds about 9 GB and systemd-oomd killed 3 (T2100); "
+                "at most -j %d, hall-wide -j 1" % (a.jobs, MAX_JOBS))
     if a.cmd == "ref":
         if a.draft:
             a.scale = 0.5

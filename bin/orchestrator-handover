@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Moves the orchestrator from a hand-run `claude --continue` (PID) into claude-orchestrator.service.
-# Usage: orchestrator-handover <pid> [grace_s]. Detaches into a transient user unit, waits grace_s
-# (default 20) for the last reply, SIGTERMs PID, and starts the unit only once PID is gone (two
-# --continue sessions would fork the conversation). Log: journalctl --user -u orchestrator-handover.
+# Usage: orchestrator-handover <pid> [grace_s] --apply (without --apply: a dry run that checks and prints).
+# Detaches into a transient user unit, waits grace_s (default 20) for the last reply, SIGTERMs PID, and
+# starts the unit only once PID is gone (two --continue sessions would fork the conversation).
+# Log: journalctl --user -u orchestrator-handover.
 set -uo pipefail
 case "${1:-}" in -h|--help) awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; exit 0 ;; esac
 export PATH="$HOME/.local/bin:$HOME/agents/bin:$PATH"
@@ -10,11 +11,15 @@ UNIT="${ORCHESTRATOR_UNIT:-claude-orchestrator.service}"
 ST="$HOME/agents/sentinel/state"
 
 if [ "${1:-}" != --worker ]; then
-  pid=${1:?usage: orchestrator-handover <pid> [grace_s]}; grace=${2:-20}
+  apply=; args=()
+  for a in "$@"; do [ "$a" = --apply ] && apply=1 || args+=("$a"); done
+  set -- "${args[@]}"
+  pid=${1:?usage: orchestrator-handover <pid> [grace_s] --apply}; grace=${2:-20}
   [ "$(tr '\0' ' ' </proc/"$pid"/cmdline 2>/dev/null)" = "claude --continue " ] \
     || { echo "orchestrator-handover: pid $pid is not a 'claude --continue'"; exit 2; }
   [ "$(systemctl --user is-enabled "$UNIT")" = enabled ] || { echo "orchestrator-handover: $UNIT not enabled"; exit 2; }
   systemctl --user is-active -q "$UNIT" && { echo "orchestrator-handover: $UNIT already active"; exit 2; }
+  [ -n "$apply" ] || { echo "orchestrator-handover: dry run: would stop pid $pid after ${grace} s and start $UNIT; the real handover needs --apply"; exit 0; }
   exec systemd-run --user --unit=orchestrator-handover --collect --quiet "$0" --worker "$pid" "$grace"
 fi
 
