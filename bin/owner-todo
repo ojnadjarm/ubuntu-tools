@@ -53,6 +53,11 @@ def main(argv):
     o = p.parse_args(argv)
     try:
         if o.cmd == "add":
+            from memory_check import holds_secret
+            if any(holds_secret(l) for l in (o.text + "\n" + o.how + "\n" + o.src).splitlines()):
+                print("owner-todo: refused, secret-like text (masked): never a password or token in a step; "
+                      "name the vault key or config key ($SOME_KEY)", file=sys.stderr)
+                return 2
             print(owner_todo.add(o.text, o.how, o.src, o.by))
         elif o.cmd == "done":
             owner_todo.done(o.id, o.note, o.by)

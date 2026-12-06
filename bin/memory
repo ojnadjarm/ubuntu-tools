@@ -78,6 +78,8 @@ def load(store, seat, args):
 
 def note(store, seat, args):
     """Write one inbox note; the source is stamped here from the seat, never by the writer."""
+    if any(memory_check.holds_secret(l) for l in (args.text + "\n" + (args.quote if isinstance(args.quote, str) else "")).splitlines()):
+        die("refused, secret-like text (masked): never a secret in a note; name the config key ($SOME_KEY)")
     if args.domain:
         unknown(store, [args.domain])
     if args.core and args.domain:

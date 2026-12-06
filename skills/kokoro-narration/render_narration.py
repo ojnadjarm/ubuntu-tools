@@ -9,6 +9,10 @@ if "--engine" in sys.argv[1:-1]:
     ENGINE = sys.argv.pop(i + 1); sys.argv.pop(i)
 if len(sys.argv) < 3 or ENGINE not in ("kokoro", "edge"):
     sys.exit("usage: render_narration.py [--engine kokoro|edge] <unit.json> <out-dir> [clip-id…]")
+if "public" in pathlib.Path(sys.argv[2]).resolve().parts:
+    print(f"render_narration: refused, {sys.argv[2]} is under public/: never render into public/ (raw WAVs and stale clips "
+          "would ship); render to content/.render/<id> and copy cues.json + audio/, as tools/narrate.sh does", file=sys.stderr)
+    sys.exit(2)
 UNIT = json.loads(pathlib.Path(sys.argv[1]).read_text())
 OUT = pathlib.Path(sys.argv[2])
 RAW = OUT.parent / (OUT.name + ".raw")

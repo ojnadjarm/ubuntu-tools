@@ -12,7 +12,8 @@ usage: drop-link [--allow-intermediates] <file|dir> <sub>    hard-link (copy acr
        drop-link [--allow-intermediates] <path-in-drop>      print and check the URL of something already in ~/drop
 A folder with no index.html gets the dashboard Files link (:8498/#files?p=…, previews images); a folder with one and index.html get a trailing-slash URL; other .html files open as pages; any other file downloads.
 Refused: a path holding node_modules or lossless intermediates (.mkv FFV1 composites, .y4m, .exr; T360); --allow-intermediates for a deliberate case.
-exit 0 link answers 200 · 1 link does not answer · 2 usage · 3 refused
+Refused: a path in or holding ~/finance or ~/invoices ($FINANCE_HOME, $INVOICE_HOME): private data never goes in ~/drop.
+exit 0 link answers 200 · 1 link does not answer · 2 usage or private data · 3 refused
 EOF
 }
 
@@ -20,6 +21,11 @@ EOF
 allow=0; [ "${1:-}" = --allow-intermediates ] && { allow=1; shift; }
 [ -e "${1:-}" ] || { usage >&2; exit 2; }
 src=$(readlink -f "$1"); drop=$(readlink -f "$DROP")
+for priv in "${FINANCE_HOME:-$HOME/finance}" "${INVOICE_HOME:-$HOME/invoices}"; do
+  priv=$(readlink -m "$priv")
+  [[ "$src" == "$priv" || "$src" == "$priv"/* || "$priv" == "$src"/* ]] || continue
+  echo "drop-link: refused, $1 is or holds $priv: private data never goes in ~/drop (the share has no login)" >&2; exit 2
+done
 heavy=$(find "$src" \( -name node_modules -o -iname '*.mkv' -o -iname '*.y4m' -o -iname '*.exr' \) -print -quit 2>/dev/null)
 [ -z "$heavy" ] || [ "$allow" = 1 ] || { echo "drop-link: refused, $heavy is node_modules or a lossless intermediate: delete it, or pass --allow-intermediates for a deliberate case" >&2; exit 3; }
 
