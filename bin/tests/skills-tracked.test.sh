@@ -8,7 +8,7 @@ set -uo pipefail
 
 class_of() {
   case $1 in
-    finance-month|invoice) echo personal ;;
+    finance-month|invoice|cv) echo personal ;;
     make-lesson|explainer-engine|cutaway-style) echo ailearning ;;
     *) echo fleet ;;
   esac
@@ -62,6 +62,5 @@ out=${SKILLS_UNTRACKED_OUT:-$HOME/agents/state/skills-untracked.txt}
 scan "${SKILLS_DIR:-$HOME/.claude/skills}" "$out" ${SKILL_REPOS:-$HOME/agents $HOME/moodle-harness $HOME/the-dark-eye}; rc=$?
 grep -v '^#' "$out" | awk -F'\t' '{c[$2]++} END {for (k in c) printf "%s=%d ", k, c[k]; print ""}'
 [[ $rc == 0 ]] && { echo "ok: no fleet skill outside a repo"; exit 0; }
-# Red only with SKILLS_TRACKED_STRICT=1 until the owner decides on the move (owner-todo, T525).
-[[ ${SKILLS_TRACKED_STRICT:-0} == 1 ]] && { echo "FAIL: fleet skills outside a repo, see $out"; exit "$rc"; }
-echo "WARN: fleet skills outside a repo, see $out (owner decision pending)"
+echo "FAIL: fleet skills outside a repo, see $out (move into ~/agents/skills, link back)"
+exit "$rc"

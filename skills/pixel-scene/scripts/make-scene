@@ -1,0 +1,17 @@
+#!/bin/bash
+# Whole pipeline: build -> walker check -> still -> seamless loop MP4. usage: make-scene WORK OUTDIR [STILL_FRAME]
+set -eu
+S="$(cd "$(dirname "$0")" && pwd)"
+W="$(cd "$1" && pwd)"; O="$2"; F="${3:-120}"
+mkdir -p "$O"
+P=$(python3 -c "import json;print(json.load(open('$W/scene.json')).get('period',9))")
+N=$(python3 -c "print(round($P*30))")
+SEC=$(python3 -c "import math;print(math.ceil(($N+90)/30))")
+t0=$(date +%s)
+python3 "$S/build.py" "$W/scene.json" "$W/godot"
+"$S/render.sh" "$W/godot" still "$O/still.png" "$F"
+python3 "$S/reach.py" "$W/scene.json" "$W/godot" "$O/still.png" "$O/walker.png" || echo "WALKER: goals unreached (see walker.png)"
+"$S/render.sh" "$W/godot" movie "$W/movie.avi" "$SEC"
+python3 "$S/loop.py" "$W/movie.avi" "$O/loop.mp4" 60 "$N" 30
+rm -f "$W/movie.avi"
+echo "MAKE done in $(( $(date +%s) - t0 )) s wall"

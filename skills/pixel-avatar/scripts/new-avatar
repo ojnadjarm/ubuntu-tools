@@ -1,0 +1,10 @@
+#!/bin/bash
+# Start a new avatar from the template: new-avatar <name> <dir>  ->  <dir>/<name>.py (a python identifier).
+set -eu
+[ $# -eq 2 ] || { echo "usage: new-avatar <name> <dir>" >&2; exit 2; }
+[[ $1 =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "name must be a lowercase python identifier" >&2; exit 2; }
+mkdir -p "$2"; dst="$2/$1.py"
+[ -e "$dst" ] && { echo "exists: $dst" >&2; exit 1; }
+cp "$(dirname "$(readlink -f "$0")")/../templates/villager.py" "$dst"
+sed -i "1s/.*/\"\"\"$1: <one line: who, outfit, prop, signature move>.\"\"\"/" "$dst"
+echo "$dst"

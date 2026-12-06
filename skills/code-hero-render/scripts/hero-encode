@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Grade + encode a hero loop for Discord/drop: 16-bit levels pre-grade, mv-encode film finish, size cap, poster, seam SSIM, review.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: hero-encode <frames-dir> <out.mp4> [--fps 30] [--audio score.wav] [--max-mb 25] [--crf 20] [--poster F]
+                   [--lift 0.008] [--white 0.965] [--grain 1.5] [--clean]
+  frames-dir  a hero-render final dir (f_0001.png ...)
+  --audio     loop score (hero-audio); loudness goes to -16 LUFS (mv-encode --target web)
+  --max-mb    Discord inline limit; the CRF steps up by 2 until the file fits (max 4 tries)
+  --poster    frame number for poster.jpg next to out.mp4 (default: the middle frame)
+  --lift/--white  levels pre-grade: blacks lifted, whites rolled to keep bloom cores off the clip (T1415 values)
+  --clean     delete the frames dir and the lossless intermediate after a passing encode
+Prints size, CRF, seam SSIM (last->first vs first->second) and the mv-review verdict.
+EOF
+}
+
+[ $# -ge 2 ] || { usage >&2; exit 2; }
+case "$1" in -h|--help) usage; exit 0 ;; esac
+frames=$(realpath "$1"); out=$(realpath -m "$2"); shift 2
+fps=30 audio="" maxmb=25 crf=20 poster="" lift=0.008 white=0.965 grain=1.5 clean=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --fps) fps=$2; shift 2 ;; --audio) audio=$(realpath "$2"); shift 2 ;; --max-mb) maxmb=$2; shift 2 ;;
+    --crf) crf=$2; shift 2 ;; --poster) poster=$2; shift 2 ;; --lift) lift=$2; shift 2 ;; --white) white=$2; shift 2 ;;
+    --grain) grain=$2; shift 2 ;; --clean) clean=1; shift ;; *) usage >&2; exit 2 ;;
+  esac
+done
+n=$(ls "$frames"/f_*.png 2>/dev/null | wc -l)
+[ "$n" -gt 0 ] || { echo "hero-encode: no f_*.png in $frames" >&2; exit 2; }
+dir=$(dirname "$out"); mkdir -p "$dir"
+base=$(basename "$out" .mp4)
+work=$(mktemp -d "${TMPDIR:-/tmp}/hero-encode.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+levels="colorlevels=romin=$lift:gomin=$lift:bomin=$lift:romax=$white:gomax=$white:bomax=$white"
+
+ffmpeg -v error -y -framerate "$fps" -i "$frames/f_%04d.png" -vf "format=rgb48le,$levels" -c:v ffv1 -pix_fmt rgb48le "$work/graded.mkv"
+
+aargs=(); [ -n "$audio" ] && aargs=(--audio "$audio" --target web)
+for try in 1 2 3 4; do
+  mv-encode "$work/graded.mkv" "$out" --preset h264-web --crf "$crf" --finish film --grain "$grain" "${aargs[@]}" >"$work/enc.log" 2>&1 \
+    || { tail -5 "$work/enc.log" >&2; exit 1; }
+  size=$(stat -c %s "$out")
+  [ "$size" -le $((maxmb * 1024 * 1024)) ] && break
+  echo "hero-encode: $((size / 1048576)) MB > $maxmb MB at crf $crf, trying crf $((crf + 2))"
+  crf=$((crf + 2))
+done
+[ "$size" -le $((maxmb * 1024 * 1024)) ] || { echo "hero-encode: still over $maxmb MB" >&2; exit 1; }
+
+pf=${poster:-$(( (n + 1) / 2 ))}
+ffmpeg -v error -y -i "$(printf '%s/f_%04d.png' "$frames" "$pf")" -vf "$levels" -q:v 3 "$dir/poster.jpg"
+
+# Seam on the lossless frames: the encoded file adds I-frame vs end-of-GOP and grain differences (T1417: 0.923 vs 0.960 in
+# the mp4 where the PNGs measured 0.9827 vs 0.9823).
+ssim() { ffmpeg -hide_banner -i "$1" -i "$2" -lavfi "[0]scale=540:-2[a];[1]scale=540:-2[b];[a][b]ssim" -f null - 2>&1 \
+  | grep -o 'All:[0-9.]*' | cut -d: -f2; }
+last=$(ls "$frames"/f_*.png | tail -1)
+seam=$(ssim "$last" "$frames/f_0001.png"); step=$(ssim "$frames/f_0001.png" "$frames/f_0002.png")
+
+review=$(mv-review "$out" --out "$dir/rv-$base" 2>&1 | tail -1 || true)
+echo "$out: $(awk "BEGIN{printf \"%.1f\", $size/1048576}") MB, crf $crf, $n frames @ $fps fps"
+verdict=$(awk "BEGIN{print ($seam < $step - 0.03) ? \"WARN: the seam pops (a non-periodic term, or a prop turning about the wrong pivot)\" : \"ok\"}")
+echo "seam SSIM last->first $seam vs first->second $step: $verdict"
+echo "poster: $dir/poster.jpg"
+echo "review: $review"
+if [ "$clean" = 1 ]; then rm -rf "$frames"; echo "cleaned: $frames"; fi

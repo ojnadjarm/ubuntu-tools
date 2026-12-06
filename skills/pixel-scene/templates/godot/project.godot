@@ -1,0 +1,20 @@
+config_version=5
+
+[application]
+config/name="T703 Whispering Hollow slice"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="disabled"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+textures/canvas_textures/default_texture_filter=0
+viewport/hdr_2d=false
+2d/snap/snap_2d_transforms_to_pixel=true
+
+[editor]
+
+movie_writer/mjpeg_quality=0.97

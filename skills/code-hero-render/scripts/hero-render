@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Render a hero shot.py in one of four passes (concepts, stills, draft, final), behind the load gate, with contact sheets.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+usage: hero-render <shot.py> <out-dir> concepts <name,name,name> [--at F] [-- shot args]
+       hero-render <shot.py> <out-dir> stills <F,F,...> [-- shot args]
+       hero-render <shot.py> <out-dir> draft [-- shot args]
+       hero-render <shot.py> <out-dir> final [-- shot args]
+  concepts  one still per --concept name at 720 px, 16 samples -> <out>/concepts/<name>.png + sheet.jpg (pick one)
+  stills    look-dev frames at 720 px, 16 samples, raytrace -> <out>/stills/s_<F>.png + sheet.jpg
+  draft     whole loop at 480 px, 8 samples -> <out>/frames/draft/, draft.mp4, draft_sheet.jpg (check the acting)
+  final     whole loop at 1080 px, 32 samples, raytrace, 16-bit PNG -> <out>/frames/final/, final.log with wall time
+  Shot args after -- go to shot.py last, so they override (e.g. -- --aspect 16:9 --concept dusk --size 720).
+  Waits until load < $HERO_MAX_LOAD (default 8), renders under `heavy run` (nice if no heavy). Never inside the CI window if ci-window exists.
+EOF
+}
+
+[ $# -ge 3 ] || { usage >&2; exit 2; }
+case "$1" in -h|--help) usage; exit 0 ;; esac
+shot=$(realpath "$1"); out=$(realpath -m "$2"); mode=$3; shift 3
+list=""; at=""
+if [ "$mode" = concepts ] || [ "$mode" = stills ]; then
+  [ $# -ge 1 ] || { usage >&2; exit 2; }
+  list=$1; shift
+fi
+if [ "${1:-}" = "--at" ]; then at=$2; shift 2; fi
+[ "${1:-}" = "--" ] && shift
+extra=("$@")
+mkdir -p "$out"
+
+gate() {
+  local max=${HERO_MAX_LOAD:-8}
+  wait-for --label hero-load --until "awk '{exit !(\$1<$max)}' /proc/loadavg" >/dev/null
+  if command -v ci-window >/dev/null; then
+    wait-for --label hero-ci --until 'ci-window' >/dev/null
+  fi
+}
+
+blend() {  # blend <log> <shot args...>
+  local log=$1; shift
+  gate
+  local run=(nice)
+  if command -v heavy >/dev/null; then run=(heavy run --ticket "${HERO_TICKET:-T1417}" --)
+  else echo "hero-render: no heavy, nice only" >&2; fi
+  /usr/bin/time -f "WALL %e s, CPU %P, RSS %M KB" "${run[@]}" blender -b --factory-startup --python-exit-code 1 -P "$shot" -- "$@" "${extra[@]}" >"$log" 2>&1 \
+    || { grep -E "Error|Traceback|line [0-9]+" "$log" | tail -8 >&2 || true; echo "hero-render: blender failed, log $log" >&2; exit 1; }
+  grep -E "^SEAM" "$log" | head -1 || true
+  tail -1 "$log"
+}
+
+sheet() {  # sheet <out.jpg> <png...>
+  local o=$1; shift
+  local n=$#
+  [ "$n" -ge 1 ] || return 0
+  local args=() i=0 f
+  for f in "$@"; do args+=(-i "$f"); done
+  local inputs=""; for ((i = 0; i < n; i++)); do inputs+="[$i]"; done
+  if [ "$n" -eq 1 ]; then cp "$1" "${o%.jpg}.png"; ffmpeg -v error -y -i "$1" -q:v 3 "$o"
+  else ffmpeg -v error -y "${args[@]}" -filter_complex "${inputs}hstack=$n,scale=1800:-2" -q:v 3 "$o"; fi
+  echo "sheet: $o"
+}
+
+case "$mode" in
+  concepts)
+    mkdir -p "$out/concepts"
+    pngs=()
+    IFS=, read -ra names <<<"$list"
+    for c in "${names[@]}"; do
+      blend "$out/concepts/$c.log" "$out/concepts/${c}_" --concept "$c" --stills "${at:-30}" --size 720 --samples 16 --shutter 0
+      pngs+=("$(ls "$out/concepts/${c}_"*.png | head -1)")
+    done
+    sheet "$out/concepts/sheet.jpg" "${pngs[@]}"
+    ;;
+  stills)
+    mkdir -p "$out/stills"
+    blend "$out/stills/stills.log" "$out/stills/s_" --stills "$list" --size 720 --samples 16 --raytrace
+    IFS=, read -ra fs <<<"$list"
+    pngs=(); for f in "${fs[@]}"; do pngs+=("$(printf '%s/stills/s_%04d.png' "$out" "$((10#$f))")"); done
+    sheet "$out/stills/sheet.jpg" "${pngs[@]}"
+    ;;
+  draft)
+    rm -rf "$out/frames/draft"; mkdir -p "$out/frames/draft"
+    blend "$out/frames/draft.log" "$out/frames/draft/f_" --size 480 --samples 8
+    ffmpeg -v error -y -framerate "${HERO_FPS:-30}" -i "$out/frames/draft/f_%04d.png" -c:v libx264 -crf 20 -pix_fmt yuv420p "$out/draft.mp4"
+    ffmpeg -v error -y -i "$out/draft.mp4" -vf "select='not(mod(n\,10))',scale=240:-2,tile=5x3" -frames:v 1 "$out/draft_sheet.jpg"
+    echo "draft: $out/draft.mp4 sheet: $out/draft_sheet.jpg"
+    ;;
+  final)
+    rm -rf "$out/frames/final"; mkdir -p "$out/frames/final"
+    blend "$out/frames/final.log" "$out/frames/final/f_" --size 1080 --samples 32 --raytrace
+    echo "final: $(ls "$out/frames/final" | wc -l) frames in $out/frames/final"
+    ;;
+  *) usage >&2; exit 2 ;;
+esac

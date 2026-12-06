@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Worst slow amplitude modulation (0.3-10 Hz, 4 s windows) of a film's music bed in L, R and the mono fold-down (T1469).
+
+usage: film-modcheck <audio/score.py | file.wav> [--max-db 1.0]
+  score.py: runs the score up to `def write(` with every `put()` event muted after the pad, then measures the bed
+            (pad through the film's reverb, tanh and EQ) inside each pad section; a score that imports cv2 needs the
+            inkwash python (~/.local/opt/inkwash/bin/python film-modcheck ...).
+  file.wav: measures the whole file (events included).
+Prints peak-to-trough dB, Hz and time per channel; exit 1 when any channel is over --max-db. Never plays sound.
+"""
+import argparse
+import os
+import re
+import sys
+import wave
+
+import numpy as np
+
+SR = 48000
+FR = 100
+
+
+def envelope(x):
+    """sqrt of the power low-passed below 20 Hz: first-order beats only, no aliasing of 100 Hz difference tones."""
+    A = np.fft.rfft(x * x)
+    A[np.fft.rfftfreq(len(x), 1 / SR) > 20] = 0
+    return np.sqrt(np.maximum(np.fft.irfft(A, len(x)), 0))[::SR // FR]
+
+
+def depth(e, a, b, win=4.0):
+    """Worst sinusoidal AM in 0.3-10 Hz over 4 s windows inside [a, b]: (peak-to-trough dB, Hz, centre s)."""
+    best = (0.0, 0.0, 0.0)
+    n = int(win * FR)
+    w, t = np.hanning(n), np.arange(n) / FR
+    f = np.fft.rfftfreq(n, 1 / FR)
+    band = (f >= 0.3) & (f <= 10)
+    s = int(a * FR)
+    while s + n <= int(b * FR):
+        seg = e[s:s + n]
+        if seg.mean() > 1e-5:
+            y = seg / seg.mean()
+            y = y - np.polyval(np.polyfit(t, y, 2), t)
+            S = np.abs(np.fft.rfft(y * w)) * 2 / w.sum()
+            i = np.argmax(S * band)
+            m = min(S[i], 0.99)
+            db = 20 * np.log10((1 + m) / (1 - m))
+            if db > best[0]:
+                best = (db, f[i], s / FR + win / 2)
+        s += FR // 2
+    return best
+
+
+def bed(score_py):
+    src = open(score_py).read()
+    src, n = re.subn(r"(\nR \+= [0-9.]+ \* P\[1\]\n)", r"\1put = lambda *a, **k: None\n", src, count=1)
+    if not n:
+        sys.exit("film-modcheck: no `R += <gain> * P[1]` line after the pad in " + score_py)
+    src = src[: src.index("\ndef write(")]
+    ns = {"__file__": score_py, "__name__": "score"}
+    sys.path.insert(0, os.path.dirname(score_py))
+    exec(compile(src, score_py, "exec"), ns)
+    spans = [(a + 1.4, b - 1.4) for a, b, *_ in ns["SECTIONS"] if b - a - 2.8 >= 4.0]
+    return ns["music"], spans
+
+
+def load_wav(path):
+    with wave.open(path) as w:
+        assert w.getframerate() == SR and w.getsampwidth() == 2, "48 kHz 16-bit wav only"
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768
+        x = x.reshape(-1, w.getnchannels()).T
+    return (x if len(x) == 2 else np.stack([x[0], x[0]])), None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("src")
+    ap.add_argument("--max-db", type=float, default=1.0)
+    a = ap.parse_args()
+    path = os.path.abspath(a.src)
+    x, spans = load_wav(path) if path.endswith(".wav") else bed(path)
+    spans = spans or [(0.0, x.shape[1] / SR)]
+    worst = 0.0
+    for ch, sig in (("L", x[0]), ("R", x[1]), ("mono", 0.5 * (x[0] + x[1]))):
+        e = envelope(sig)
+        db, hz, t = max((depth(e, s0, s1) for s0, s1 in spans), default=(0.0, 0.0, 0.0))
+        worst = max(worst, db)
+        print(f"{ch:4s} {db:5.2f} dB at {hz:.2f} Hz, t {t:.1f} s")
+    print("PASS" if worst <= a.max_db else "FAIL", f"worst {worst:.2f} dB (max {a.max_db})")
+    sys.exit(0 if worst <= a.max_db else 1)
+
+
+if __name__ == "__main__":
+    main()

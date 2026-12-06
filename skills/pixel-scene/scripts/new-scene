@@ -1,0 +1,9 @@
+#!/bin/bash
+# Start a scene: WORK/scene.json (from a template spec) + WORK/godot (runtime project). usage: new-scene WORK [SPEC]
+set -eu
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+W="$1"; SPEC="${2:-$HERE/templates/shrine.json}"
+mkdir -p "$W"
+[ -e "$W/scene.json" ] || cp "$SPEC" "$W/scene.json"
+rm -rf "$W/godot"; cp -r "$HERE/templates/godot" "$W/godot"
+echo "scene: $W/scene.json  project: $W/godot"
