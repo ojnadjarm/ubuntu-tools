@@ -1,0 +1,2 @@
+{"voice": {"engine": "kokoro-82M-fp32", "voice": "af_heart", "speed": 1.0},
+ "clips": [{"id": "b0", "sentences": ["Lines become {tone}tone."]}]}
