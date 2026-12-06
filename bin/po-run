@@ -13,6 +13,9 @@
 # and agent-run appends it to BRIEF.md in the prompt, so the run answers without reading its files first.
 # Before each run (T2386): `memory check domains/<p>` (findings in state/memory-check.txt, a red one named on stderr;
 # the inbox notes stay for the run to fold); current/ is read-only during the run.
+# After each run (T2387) po-run writes the bookkeeping the run left out: one state/RUNS.md line when RUNS.md did not
+# change, one ledger line per `owner: true` request whose words no new ledger line quotes, one $AGENT_WORK/history.md
+# line per `po-work: worker T<n> ... done` request no new history line names. It never writes the memory card.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 { # one block: bash parses it whole before running, so an edit of this file cannot break a running po-run
@@ -42,6 +45,39 @@ memcheck() {
   memory check "domains/$1" >"$dir/state/memory-check.txt" 2>&1 ||
     echo "po-run: memory check domains/$1 red (state/memory-check.txt)" >&2
 }
+# snap: RUNS, ledger and history before the run; after: the lines the run did not write.
+aw=${AGENT_WORK:-$HOME/agent-work}; hist="$aw/history.md"; ledger="$aw/decisions/$1.md"
+mled="${MEMORY_HOME:-$HOME/memory}/domains/$1/ledger.md"
+[ -e "$ledger" ] || [ ! -e "$mled" ] || ledger="$mled"
+pre="$dir/state/pre"
+snap() { local f; mkdir -p "$pre"; for f in "$dir/state/RUNS.md:runs" "$ledger:ledger" "$hist:history"; do
+  cp "${f%:*}" "$pre/${f##*:}" 2>/dev/null || : >"$pre/${f##*:}"; done; }
+fm() { awk -v k="$2: " 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&index($0,k)==1{print substr($0,length(k)+1)}' "$1"; }
+body() { awk 'n>=2{print;next} $0=="---"{n++}' "$1"; }
+new() { grep -Fxv -f "$pre/$2" "$1" 2>/dev/null | tr -s ' \t' '  '; }
+after() {
+  local f n=0 froms='' words t day; day=$(date '+%F %H:%M')
+  for f in "$dir"/current/*.md; do
+    n=$((n + 1)); froms+="${froms:+, }$(fm "$f" from)"
+    if [ "$(fm "$f" owner)" = true ]; then
+      words=$(body "$f" | tr -s ' \t\n' '   ' | sed 's/^ //; s/ $//')
+      if ! new "$ledger" ledger | grep -qF -- "${words:0:30}"; then
+        [ ${#words} -le 300 ] || words="${words:0:300}… (whole: $done_dir/$(basename "$f"))"
+        mkdir -p "$(dirname "$ledger")"
+        printf -- '- %s · owner request %s (po-run: the run wrote no ledger line) · "%s"\n' "${day%% *}" \
+          "$(basename "$f")" "$words" >>"$ledger"
+      fi
+    fi
+    [ "$(fm "$f" from)" = worker ] || continue
+    t=$(body "$f" | sed -nE '1s/^po-work: worker (T[0-9]+) \(([^)]*)\) done .*/\1 \2/p')
+    [ -n "$t" ] && ! new "$hist" history | grep -qw -- "${t%% *}" &&
+      printf -- '- %s %s po-%s: worker %s done (po-run: the run wrote no history line)\n' "$day" "${t%% *}" "$1" \
+        "${t#* }" >>"$hist"
+  done
+  cmp -s "$dir/state/RUNS.md" "$pre/runs" &&
+    printf -- '- %s po-run: %s request(s) (%s), agent-run exit %s; the run wrote no RUNS line (see REPORT.md)\n' \
+      "$day" "$n" "$froms" "$rc" >>"$dir/state/RUNS.md"
+}
 done_dir=$(po_done "$1")
 mkdir -p "$dir/current" "$done_dir"
 exec 9>"$dir/.po-run.lock"
@@ -58,8 +94,10 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   [ -z "$parent" ] || po-context repo "$1" >/dev/null 2>&1 9>&-
   po_pack "$1" >"$dir/state/pack.md" 2>/dev/null 9>&-
   chmod -R a-w "$dir/current"
+  snap
   PO_RUN="$1" CHAT_SEAT="$1" AGENT_PROMPT_APPEND="$dir/state/pack.md" agent-run "$name" 9>&-; rc=$?
   chmod -R u+w "$dir/current"
+  after "$1"
   [ -z "$parent" ] || { escalate; context "$1"; }
   for f in "$dir"/current/*.md; do
     printf '\noutcome: left in current/ by the run (agent-run exit %s); see REPORT.md\n' "$rc" >>"$f"

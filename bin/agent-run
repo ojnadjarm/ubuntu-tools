@@ -82,6 +82,14 @@ finish() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$start" "$end" "$rc" "$secs" "${cost:-}" "$log" "$row" "${hist:-}" >>"$idx"
   body="$(sed '/^# .* — last run$/,/^cost_usd: /d' "$dir/REPORT.md" 2>/dev/null)"
+  # Over 5 lines (T2387): the whole text goes to REPORT.full.md; REPORT.md keeps 4 lines, tool-read lines first, and a pointer.
+  rm -f "$dir/REPORT.full.md"
+  if [ "$(grep -c . <<<"$body")" -gt 5 ]; then
+    printf '%s\n' "$body" >"$dir/REPORT.full.md"
+    body="$(awk 'NF{l[++n]=$0; m[n]=($0 ~ /^(ESCALATE|cause|context):/); c+=m[n]}
+      END{left=4-c; for(i=1;i<=n;i++) if(m[i]||left-->0){print l[i]; k++}
+        printf "(%d more lines in REPORT.full.md)\n", n-k}' <<<"$body")"
+  fi
   { printf '# %s — last run\n\nstart: %s\nend: %s\nexit: %s\nseconds: %s\ncost_usd: %s\n' \
       "$name" "$start" "$end" "$rc" "$secs" "${cost:-}"
     printf '%s\n' "$body"
