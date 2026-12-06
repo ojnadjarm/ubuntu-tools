@@ -24,7 +24,7 @@ and `sentinel-check` leaves it alone.
 
 ## Handover from a hand-run session
 
-`orchestrator-handover <pid>` (the hand-run `claude --continue`): it detaches into the transient unit
+`orchestrator-handover --apply <pid>` (the hand-run `claude --continue`): it detaches into the transient unit
 `orchestrator-handover`, waits 20 s, SIGTERMs the pid, starts the unit only once the pid is gone (two `--continue`
 sessions fork the conversation), waits for `orch=ok` and pushes the result. Log:
 `journalctl --user -u orchestrator-handover`. Abort inside the 20 s: `systemctl --user stop orchestrator-handover`.

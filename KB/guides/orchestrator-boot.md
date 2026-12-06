@@ -19,7 +19,7 @@ reboot, or a hand-run `claude --continue` must move into `claude-orchestrator.se
 ## Exact commands
 ```bash
 bash ~/agents/bin/tests/orchestrator-boot.test.sh
-orchestrator-handover <pid-of-hand-run-claude>      # starts the real unit; abort: systemctl --user stop orchestrator-handover
+orchestrator-handover --apply <pid-of-hand-run-claude>   # without --apply it only checks; starts the real unit; abort: systemctl --user stop orchestrator-handover
 ```
 
 ## Pitfalls (measured)
