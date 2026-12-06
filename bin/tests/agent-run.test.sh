@@ -17,7 +17,7 @@ mkdir -p "$SB/agents/bin" "$SB/agents/adapters/claude" "$SB/agents/demo"
 cp "$BIN/agent-run" "$BIN/agent-exec" "$BIN/fleetlib.sh" "$BIN/env.sh" "$SB/agents/bin/"
 cp -r "$BIN/guards" "$SB/agents/bin/guards"
 cp "$ROOT/adapters/claude/run" "$SB/agents/adapters/claude/run"
-printf 'preamble\n' >"$SB/agents/AGENT-PREAMBLE.md"
+printf 'preamble\n' >"$SB/agents/AGENT-PREAMBLE.head.md"; : >"$SB/agents/AGENTS.md"
 printf 'do nothing\n' >"$SB/agents/demo/BRIEF.md"
 
 cat >"$SB/agents/bin/notify-owner" <<'EOS'

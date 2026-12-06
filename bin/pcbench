@@ -19,7 +19,9 @@ ARM_SCRIPTS = os.path.join(BENCH, "arms")   # build-*.sh / exec.sh live with the
 RUNS = os.path.join(bench_papers(), "runs")
 HELPERS = os.path.join(HOME, "agents", "bin", "pcbench.d")
 LOCK = os.environ.get("PCBENCH_LOCK", os.path.join(BENCH, ".lock"))
-PREAMBLE = os.path.join(BENCH, "TRIAL-PREAMBLE.md")
+# The trial preamble is built at run time from the contract, so no generated copy can drift (T2378).
+PREAMBLE_PARTS = [os.path.join(HOME, "agents", f) for f in ("AGENT-PREAMBLE.head.md", "AGENTS.md")] + \
+    [os.path.join(BENCH, "TRIAL-PREAMBLE.head.md")]
 FP_FIELDS = ["default_sink", "null_modules", "power_profile", "failed_user_units", "docker",
              "monitors", "tailscale", "ufw", "tmux_claude", "pc_mode", "win_list",
              "ledger_lines", "uptime_since", "dark_eye_head", "pcbench_units", "media_entries"]
@@ -651,7 +653,7 @@ def guard_start(args):
 def build_cmd(task, arm, trial_dir, model, seconds, usd, name):
     """The exact SPIKE §2 command line, as one shell string."""
     schema = json.dumps(task["answer_schema"], separators=(",", ":"))
-    preamble = open(PREAMBLE).read() if os.path.exists(PREAMBLE) else ""
+    preamble = trial_preamble()
     path = "%s/.local/bin:%s/agents/bin:/usr/local/bin:/usr/bin:/bin" % (HOME, HOME)
     path = os.environ.get("PCBENCH_PATH", os.environ.get("PATH", path))
     parts = [
@@ -666,6 +668,11 @@ def build_cmd(task, arm, trial_dir, model, seconds, usd, name):
         "2>", q(os.path.join(trial_dir, "stderr.log")), "<", "/dev/null",
     ]
     return " ".join(parts)
+
+
+def trial_preamble():
+    """AGENT-PREAMBLE.head.md + AGENTS.md + bench/TRIAL-PREAMBLE.head.md, read now."""
+    return "".join(open(p).read() for p in PREAMBLE_PARTS)
 
 
 def q(s):

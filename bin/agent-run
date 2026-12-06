@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Run one persistent agent once: agent-exec with the fleet preamble, logs, index row, REPORT.md.
 set -uo pipefail
-usage() { echo "usage: agent-run <name>"; }
-case "${1:-}" in -h|--help) usage; exit 0 ;; -*) usage >&2; exit 2 ;; esac
+usage() { echo "usage: agent-run [--dry-run] <name>  (--dry-run: print the system prompt, built now from AGENT-PREAMBLE.head.md + AGENTS.md; no run)"; }
+DRY=""
+case "${1:-}" in -h|--help) usage; exit 0 ;; --dry-run) DRY=1; shift ;; esac
+case "${1:-}" in -*) usage >&2; exit 2 ;; esac
 [ $# -eq 1 ] || { usage >&2; exit 2; }
 . "$HOME/agents/bin/fleetlib.sh"
 name="$1"
 agent_name_check agent-run "$name" || exit 2
 dir="$HARNESS_HOME/$name"
 fleet_path
+# The preamble is built at every run from the contract, so no generated copy can drift (T2378).
+preamble() { cat "$HARNESS_HOME/AGENT-PREAMBLE.head.md" "$HARNESS_HOME/AGENTS.md"; }
+sysp="$(preamble)" || { echo "agent-run: $name did not run: cannot build the preamble from $HARNESS_HOME/AGENT-PREAMBLE.head.md + AGENTS.md" >&2; exit 1; }
+[ -z "$DRY" ] || { printf '%s\n' "$sysp"; exit 0; }
 
 MODEL=opus; TIMEOUT=3600; PRECHECK=""
 # shellcheck source=/dev/null
@@ -49,6 +55,7 @@ prompt="$dir/BRIEF.md"
 if [ -n "${AGENT_PROMPT_APPEND:-}" ] && [ -r "$AGENT_PROMPT_APPEND" ]; then
   prompt="$dir/state/prompt.md"; cat "$dir/BRIEF.md" "$AGENT_PROMPT_APPEND" >"$prompt"
 fi
+printf '%s\n' "$sysp" >"$dir/state/preamble.md"
 : >"$dir/REPORT.md"   # rewritten from scratch every run; the agent appends its own lines
 
 # tokens_in tokens_out cache_r tool_calls histogram, from the adapter meta, else the raw result.
@@ -85,13 +92,13 @@ finish() {
 
 # HARNESS_AGENT set (config.env) -> the adapter layer; unset -> the pre-GH07 direct call.
 if [ -n "${HARNESS_AGENT:-}" ]; then
-  cmd=("$HARNESS_HOME/bin/agent-exec" --prompt-file "$prompt" --system-file "$HOME/agents/AGENT-PREAMBLE.md"
+  cmd=("$HARNESS_HOME/bin/agent-exec" --prompt-file "$prompt" --system-file "$dir/state/preamble.md"
        --model "$MODEL" --cwd "$dir" --name "$name" --timeout "$TIMEOUT"
        --raw-out "$out" --meta-out "$meta" --pid-file "$dir/state/pid" --secrets-from "$dir/BRIEF.md")
 else
   cmd=(timeout "$TIMEOUT" claude -p "$(cat "$prompt")"
        --model "$MODEL" --permission-mode bypassPermissions --name "agent-$name"
-       --append-system-prompt "$(cat "$HOME/agents/AGENT-PREAMBLE.md")" --output-format json)
+       --append-system-prompt "$sysp" --output-format json)
 fi
 
 cd "$dir" || exit 1
