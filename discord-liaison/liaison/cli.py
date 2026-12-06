@@ -21,7 +21,7 @@ from discordbot.vault import LEASE_ENV, make_rest
 
 from .caps import Caps
 from .context import ContextRenderer, self_line
-from .friendbots import MARK, Gate
+from .friendbots import HELD, MARK, Gate
 from .history import History
 from .jobs import JobQueue
 from .models import pick
@@ -215,15 +215,24 @@ class App:
         return msgs, cur
 
     async def friend_gate(self, msgs, me):
-        """Friends' bots (T1690): a message under their limits counts as a person's, marked as data; the rest is dropped."""
+        """Friends' bots (T1690): a message under their limits counts as a person's, marked as data; the rest goes to its
+        thread's manager marked as held (T2355), or is dropped when the thread has none."""
+        from .po import deliver
         gate = Gate(os.path.join(self.home, 'state', 'friend-bots.json'),
                     os.path.join(self.home, 'logs', 'friend-bots.log'), self.env, me)
         out = []
         for m in msgs:
             if m.get('author_id') in self.friends:
-                if not gate.admit(m, await self.rest.messages(m['thread_id'], 50)):
-                    continue
+                why = gate.admit(m, await self.rest.messages(m['thread_id'], 50))
                 m = dict(m, bot=False, friend_bot=True, content=f'{MARK} {m["content"]}')
+                if why:
+                    p = self.registry.get((self.state.thread(m['thread_id']) or {}).get('project', '')) or \
+                        self.registry.match(m['thread'], m['tags']) or {}
+                    to = self.registry.route(p.get('id', ''))
+                    held = to not in (None, 'liaison') and await deliver(
+                        self, self.env, to, dict(m, content=f'{HELD.format(why=why)} {m["content"]}'), p['id'])
+                    gate.log(m['author_id'], m['id'], f'held ({why}) → {to}' if held else f'dropped ({why})')
+                    continue
             out.append(m)
         return out
 
