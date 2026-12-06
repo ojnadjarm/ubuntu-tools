@@ -10,8 +10,8 @@ Triggers: cue sheet, sync to the spoken word.
 
 ```bash
 PY=~/.local/opt/kokoro/bin/python   # uv venv: kokoro 0.9.4, torch 2.14 CPU
-$PY ~/.claude/skills/kokoro-narration/render_narration.py unit.json public/bundles/a01        # all clips
-$PY ~/.claude/skills/kokoro-narration/render_narration.py unit.json public/bundles/a01 w2 d1  # re-render only these (clips with no earlier render in cues.json are rendered too)
+$PY ~/.claude/skills/kokoro-narration/render_narration.py unit.json content/.render/a01        # all clips
+$PY ~/.claude/skills/kokoro-narration/render_narration.py unit.json content/.render/a01 w2 d1  # re-render only these (clips with no earlier render in cues.json are rendered too)
 ```
 
 `unit.json` (real example: `~/agent-work/research/2026-09-23/T65/mockups/atelier/content/a01.unit.json`):
