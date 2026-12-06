@@ -1,0 +1,8 @@
+# bash-rules.py table (T2380): id, action (deny|warn), regex ({C} = command position), message. Quoted text and heredoc bodies are masked before matching.
+systemctl	deny	{C}systemctl\s+(?:-\S+\s+)*(?:start|stop|restart|try-restart|enable|disable|mask|unmask|reset-failed)\b(?![^;&|\n]*--wait)	raw systemctl change: use `pc units start|stop|restart|enable|disable|mask|unmask|reset-failed <unit> [--user] --apply` (guarded, ledgered, `pc undo`); `systemctl status`/`daemon-reload`/`start --wait` stay allowed.
+docker	deny	{C}docker\s+(?:container\s+|compose\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*)?(?:start|stop|restart)\b	raw docker start/stop/restart: use `pc docker start|stop|restart <container|stack> --apply` (guarded, ledgered, `pc undo`); read-only docker and `compose up`/`exec` stay allowed.
+pkill-f	warn	{C}pkill\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*-[a-zA-Z]*f\b	`pkill -f` also kills other agents' and the owner's processes (and often its own shell): find the PID with `pgrep -af <pattern>`, then `kill <pid>`.
+killall	deny	{C}killall\b	`killall` hits every user of a shared binary (the owner's Chrome, production units): find the PID with `pgrep -a <name>`, then `kill <pid>`.
+on-calendar	deny	{C}systemd-run\b[^;&|\n]*--on-calendar	hand-typed `systemd-run --on-calendar` timers die on reboot: use `heavy at <OnCalendar> --ticket T<n> --apply -- <cmd>`.
+apt	deny	{C}sudo\s+(?:-\S+\s+)*apt(?:-get)?\s+(?:-\S+\s+)*(?:install|reinstall|remove|purge)\b	raw `sudo apt-get install`: use `pc pkg install|remove <pkg…> --apply` (simulates first, ledgered, `pc undo`).
+timeout-tail	warn	{C}timeout\s(?:[^;&|\n]|>&)*\|\s*tail\b	`timeout … | tail` hides timeout's exit code (124 on a hang): add `set -o pipefail` or `echo rc=${PIPESTATUS[0]}`, or write to a file and tail that.
