@@ -65,12 +65,12 @@ class TestLoopGuardHandoff(Base):
         self.assertIn(f'message {ids[6]}: held (rate: 6 per 10 min) → po-other', self.log()[-1])
         self.assertEqual(self.stamps(), 6)
 
-    async def test_no_project_thread_still_drops_and_logs(self):
+    async def test_no_project_thread_goes_to_the_router_and_logs(self):
         turns = self.loop('420')
         await self.run_cli('check')
         self.assertNotIn(turns[3], {m['id'] for m in self.state().inbox})
-        self.assertEqual(self.asks(), [])
-        self.assertIn(f'message {turns[3]}: dropped (loop: 4 turns', self.log()[-1])
+        self.assertEqual([a[0] for a in self.asks()], ['discord'])
+        self.assertIn(f'message {turns[3]}: held (loop: 4 turns', self.log()[-1])
 
     async def test_under_limit_friend_bot_and_human_messages_unchanged(self):
         a = self.fake.say('410', '77', 'hola', bot=True)

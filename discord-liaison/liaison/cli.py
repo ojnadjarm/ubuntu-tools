@@ -216,7 +216,7 @@ class App:
 
     async def friend_gate(self, msgs, me):
         """Friends' bots (T1690): a message under their limits counts as a person's, marked as data; the rest goes to its
-        thread's manager marked as held (T2355), or is dropped when the thread has none."""
+        thread's manager marked as held (T2355), to the router when the thread has none, else to the inbox (T2360)."""
         from .po import deliver
         gate = Gate(os.path.join(self.home, 'state', 'friend-bots.json'),
                     os.path.join(self.home, 'logs', 'friend-bots.log'), self.env, me)
@@ -229,10 +229,13 @@ class App:
                     p = self.registry.get((self.state.thread(m['thread_id']) or {}).get('project', '')) or \
                         self.registry.match(m['thread'], m['tags']) or {}
                     to = self.registry.route(p.get('id', ''))
-                    held = to not in (None, 'liaison') and await deliver(
-                        self, self.env, to, dict(m, content=f'{HELD.format(why=why)} {m["content"]}'), p['id'])
-                    gate.log(m['author_id'], m['id'], f'held ({why}) → {to}' if held else f'dropped ({why})')
-                    continue
+                    if to in (None, 'liaison'):
+                        to = self.registry.router or self.env.get('LIAISON_ROUTER', 'po-discord')
+                    m = dict(m, content=f'{HELD.format(why=why)} {m["content"]}')
+                    held = await deliver(self, self.env, to, m, p.get('id', ''))
+                    gate.log(m['author_id'], m['id'], f'held ({why}) → {to if held else "inbox"}')
+                    if held:
+                        continue
             out.append(m)
         return out
 

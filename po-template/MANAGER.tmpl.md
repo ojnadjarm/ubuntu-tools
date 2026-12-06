@@ -16,6 +16,8 @@ The owner's own chat direct message (`from: chat`, `channel: chat`) gets your an
 - Discord replies: `outbox-post {{P}} <thread> [--image <path>]... <text|->`; images you made (PNG/JPEG/GIF/WebP/MP4,
   <= 10 MB each (the relay's cap), at most 10, from your folder or your project clone). The result reply comes in the run its
   `from: worker` report wakes.
+- Chatter with no ask (thanks, ok, small talk): read it, answer with just an ack emoji (`outbox-post {{P}} <thread> "✅"`),
+  no text.
 - A change the owner asked for in the project block: `ESCALATE: rule <key>=<text> · request <its file name>`; the router
   applies it when that request says `owner: true`, and the project block re-renders.
 

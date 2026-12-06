@@ -173,13 +173,13 @@ class TestFriendBotCli(Base):
         self.assertIn(MARK, cmd[-1])
         self.assertIn('--owner', po.ask(self.env, 'po-ten', dict(m, author_id='1'), 'ten'))
 
-    async def test_over_the_rate_limit_is_dropped_with_one_log_line_and_no_reply(self):
+    async def test_over_the_rate_limit_is_held_to_the_router_with_one_log_line_and_no_reply(self):
         ids = [self.fake.say('400', '77', f'pregunta {i}', bot=True) for i in range(7)]
         await self.run_cli('check')
         self.assertEqual([m['id'] for m in self.state().inbox], ids[:6])
-        self.assertEqual([x for x in self.log() if 'dropped' in x],
+        self.assertEqual([x for x in self.log() if 'held' in x],
                          [self.log()[-1]])
-        self.assertIn(f'message {ids[6]}: dropped (rate: 6 per 10 min)', self.log()[-1])
+        self.assertIn(f'message {ids[6]}: held (rate: 6 per 10 min) → po-discord', self.log()[-1])
         self.assertEqual((self.fake.sent('400'), self.fake.acks('400', ids[6])), ([], []))
         with open(os.path.join(self.tmp.name, 'state', 'friend-bots.json')) as f:
             self.assertEqual(len(json.load(f)['77']), 6)
@@ -193,7 +193,7 @@ class TestFriendBotCli(Base):
         await self.run_cli('check')
         kept = {m['id'] for m in self.state().inbox}
         self.assertEqual([t in kept for t in turns], [True, True, True, False])
-        self.assertIn('dropped (loop: 4 turns', self.log()[-1])
+        self.assertIn('held (loop: 4 turns', self.log()[-1])
         self.fake.say('400', '2', 'sigo aquí')
         self.fake.say('400', '900', 'respuesta nuestra')
         again = self.fake.say('400', '77', 'réplica del bot', bot=True)

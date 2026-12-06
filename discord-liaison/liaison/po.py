@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 from contextlib import redirect_stdout
 
 import aiohttp
@@ -24,6 +25,24 @@ from .watch import AUDIO_EXT, FILE_EXT, lost, unpack
 
 UPLOAD_MAX = 10 * 1024 * 1024
 FRESH = 5
+
+
+def emoji(text):
+    """True when the text is one emoji alone (an ack: ✅ 👍 👀 🙌), modifiers and joiners allowed."""
+    cats = [unicodedata.category(c) for c in text.strip()]
+    return 0 < len(cats) <= 8 and 'So' in cats and all(c in ('So', 'Sk', 'Mn', 'Cf') for c in cats)
+
+
+async def react(app, tid, text):
+    """React the emoji on the newest message in the thread not written by our bot; '' on success, else the why."""
+    if not await app.allowed(tid):
+        return f'refused: {tid} is neither a thread of the forum nor #general'
+    me = (await app.rest.me())['id']
+    target = next((m for m in await app.rest.messages(tid, 50) if (m.get('author') or {}).get('id') != me), None)
+    if target is None:
+        return f'no message in thread {tid} to react to'
+    await app.rest.react(tid, target['id'], text.strip())
+    return ''
 
 
 def po_home(env):
@@ -163,9 +182,9 @@ def home_path(env, path):
 async def relay(app, env, kept=None):
     """Post each PO reply (`thread: <id>` line, `image: <path>` lines, then the text) with the liaison's own post; move it
     to sent/ or refused/ (with a `<name>.why` line and a line in the agent's REPORT.md; the router may post in any forum
-    thread or #general, a manager only in its own projects' threads). A transient error on the thread lookup leaves the
-    file in the outbox (added to `kept`) for the next relay; a file with no text younger than FRESH seconds (half written)
-    waits for a later pass. Images must sit in the agent's own folder or its clone; a ZIP (PK magic, <= cap) only there."""
+    thread or #general, a manager only in its own projects' threads); one emoji alone is a reaction (T2360). A transient
+    error on the thread lookup leaves the file in the outbox (added to `kept`) for the next relay; a file with no text
+    younger than FRESH seconds (half written) waits for a later pass. Images must sit in the agent's own folder or its clone; a ZIP (PK magic, <= cap) only there."""
     n, kept = 0, set() if kept is None else kept
     cap = int(env.get('LIAISON_UPLOAD_MAX') or UPLOAD_MAX)
     for f in outbox_files(app, env):
@@ -197,8 +216,12 @@ async def relay(app, env, kept=None):
                 continue
             out = io.StringIO()
             try:
-                with redirect_stdout(out):
-                    ok = await app.post([tid, *images, text.strip()]) == 0
+                if not images and emoji(text):
+                    why = await react(app, tid, text)
+                    ok = not why
+                else:
+                    with redirect_stdout(out):
+                        ok = await app.post([tid, *images, text.strip()]) == 0
             except (RestError, aiohttp.ClientError, OSError) as e:
                 ok, why = False, f'{type(e).__name__}: {e}'
             sys.stdout.write(out.getvalue())
