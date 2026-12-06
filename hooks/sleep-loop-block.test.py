@@ -157,6 +157,11 @@ for cmd, want in KILL_SELF:
     ok, reason = denied(cmd)
     check(f'deny self-bracket {cmd[:44]!r}', ok and want in reason and f'own Bash call: `{cmd}`' not in reason
           or print('     got', reason))
+# T2381: the by-name advice matches bash-rules' killall row (pgrep -a, then kill), never `killall`/`pkill -x`.
+for cmd in ("pkill -f vite", "pkill -f '[x]'"):
+    ok, reason = denied(cmd)
+    check(f'by-name advice is pgrep -a {cmd!r}', ok and '`pgrep -a <name>`' in reason and 'killall' not in reason
+          and 'pkill -x' not in reason or print('     got', reason))
 for cmd in ("pkill -f '[f]oo[0-9]*'", "pkill -f '[a]pp-[0-9]*'"):
     rc, out = run(cmd)
     check(f'pass the suggested fix {cmd!r}', rc == 0 and out is None or print('     got', rc, out))

@@ -21,13 +21,13 @@ REASON = ('sleep-loop-block (AGENTS.md §3, TSP-040): hand-written wait loop den
           'guide: wait-for-and-stuck-loops).')
 KILL_REASON = ('sleep-loop-block (KB/quirks.md, T536): a plain `-f` pattern also matches this Bash call\'s own '
                'shell, {}. Run instead: `{}` '
-               '(the bracket keeps the regex from matching its own text; or use `pkill -x`/`killall` by name).')
+               '(the bracket keeps the regex from matching its own text; or find the PID with `pgrep -a <name>`, then `kill <pid>`).')
 OWN_REASON = ('sleep-loop-block (KB/quirks.md, T735): the `-f` pattern `{}` also matches `{}` elsewhere in this '
               'command, so it matches this Bash call\'s own shell, {}. Run the pkill as its '
               'own Bash call: `{}`.')
 SELF_REASON = ('sleep-loop-block (KB/quirks.md, T735): the bracket in `-f` pattern `{}` still matches its own text, '
                'so it matches this Bash call\'s own shell, {}. Bracket a plain letter outside any class (`[a]pp-[0-9]*`, '
-               'not `app-[0-9]*`), or use `pkill -x`/`killall` by name.')
+               'not `app-[0-9]*`), or find the PID with `pgrep -a <name>`, then `kill <pid>`.')
 HINT = 'pc-verb nudge (AGENTS.md §3, T1047): {}; pc verbs ledger every change (--apply, `pc undo <id>`).'
 AUDIO = {'set-default-sink': 'pc audio default sink <name> --apply', 'set-default-source': 'pc audio default source <name> --apply',
          'set-sink-volume': 'pc audio vol <node> <0-150%|+N|-N> --apply',

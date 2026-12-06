@@ -6,3 +6,6 @@ killall	deny	{C}killall\b	`killall` hits every user of a shared binary (the owne
 on-calendar	deny	{C}systemd-run\b[^;&|\n]*--on-calendar	hand-typed `systemd-run --on-calendar` timers die on reboot: use `heavy at <OnCalendar> --ticket T<n> --apply -- <cmd>`.
 apt	deny	{C}sudo\s+(?:-\S+\s+)*apt(?:-get)?\s+(?:-\S+\s+)*(?:install|reinstall|remove|purge)\b	raw `sudo apt-get install`: use `pc pkg install|remove <pkg…> --apply` (simulates first, ledgered, `pc undo`).
 timeout-tail	warn	{C}timeout\s(?:[^;&|\n]|>&)*\|\s*tail\b	`timeout … | tail` hides timeout's exit code (124 on a hang): add `set -o pipefail` or `echo rc=${PIPESTATUS[0]}`, or write to a file and tail that.
+agy-token	deny	\.config/antigravity\b	agy's login (`~/.config/antigravity`) is never read, copied or printed: check sign-in with `genai doctor`, ask with `genai ask`.
+graph-private	deny	\bgraph\.private\.json\b	`graph.private.json` holds PRIVATE memories, never opened by a worker: use `memory recall` hints and `memory show <id>`.
+audit-log	warn	{C}(?:cat|less|more|head|tail|jq|grep|rg|awk|sed|wc|python3?)\b[^;&|\n]*\bactions\.jsonl\b	never parse the audit log (`actions.jsonl`) by hand: read it with `agents-log` (`--since`, `--grep`, `--errors`, `--raw`; see `agents-log --help`).

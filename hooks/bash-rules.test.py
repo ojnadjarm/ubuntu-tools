@@ -20,6 +20,14 @@ ALLOW = [
     "heavy at '02:45' --ticket T1 --apply -- blender -b x.blend; apt-get install -s ripgrep; pc wait-for --help",
 ]
 WARN = [('timeout 60 bash bin/tests/x.test.sh 2>&1 | tail -5', 'PIPESTATUS'), ("pkill -f '[v]ite --port 5173'", 'pgrep -af')]
+PRIVATE = [  # T2381: (command, 'deny'|'warn'|None, tool the message names)
+    ('cat ~/.config/antigravity/credential-user-scope', 'deny', 'genai doctor'),
+    ('jq .mem ~/memory/net/graph.private.json', 'deny', 'memory show'),
+    ('tail -n 50 ~/agents/log/actions.jsonl | jq .kind', 'warn', 'agents-log'),
+    ('genai doctor; ls ~/.gemini/antigravity-cli/log', None, ''),
+    ("memory net build && jq '.mem|length' ~/memory/net/graph.json", None, ''),
+    ('agents-log --since 2h --grep x; git commit -m "agents-log reads actions.jsonl" -- KB/audit.md', None, ''),
+]
 
 
 def run(cmd, env=None, tool='Bash'):
@@ -44,6 +52,11 @@ for cmd in ALLOW:
 for cmd, tool in WARN:
     rc, o = run(cmd)
     check(rc == 0 and 'permissionDecision' not in o and tool in o.get('additionalContext', ''), f'warn names `{tool}`: {cmd}')
+for cmd, act, tool in PRIVATE:
+    rc, o = run(cmd)
+    got = o.get('permissionDecision') or ('warn' if o.get('additionalContext') else None)
+    text = o.get('permissionDecisionReason', '') + o.get('additionalContext', '')
+    check(rc == 0 and got == act and tool in text, f'private path {act or "allow"} names `{tool}`: {cmd}')
 rc, o = run(DENY[0][0], env=dict(os.environ, BASH_RULES='off'))
 check(rc == 0 and o == {}, 'kill switch BASH_RULES=off allows')
 import tempfile
