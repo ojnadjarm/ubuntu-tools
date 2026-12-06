@@ -5,7 +5,10 @@
 # is PULSE_FLOOR_H old; the queue at each fire is kept in PULSE_QUEUE (default pulse-queue.json beside the log).
 # Fires only into the exact session's pane when it runs the orchestrator claude (--append-system-prompt-file …ORCHESTRATOR.md) and
 # ~/.claude/sessions/<pid>.json confirms that pane and an idle status; anything unverifiable is a logged skip.
+# The turn carries one po-status line: the PO count and only the POs that need him (an ESCALATE: line, a failed last run).
+# --dry-run prints the turn it would type and exits: no session checks, no keys, no log line, no queue snapshot.
 case "${1:-}" in -h|--help) awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; exit 0 ;; esac
+DRY=; [ "${1:-}" = --dry-run ] && DRY=1
 set -uo pipefail
 . "$(dirname "$(readlink -f "$0")")/pclib.sh"
 SESSION=${PULSE_SESSION:-${ORCHESTRATOR_TMUX_SESSION:-claude}}
@@ -28,6 +31,8 @@ box_text() { pane | awk '/^(❯|>)/{buf=""; on=1} on&&/^─/{on=0} on{buf=buf" "
 # Characters left in the input box, dim ghost text excluded.
 box_left() { prompt_line | sed -e 's/^❯//' -e 's/^>//' | tr -d ' \302\240'; }
 
+# Exits with a logged skip unless the orchestrator pane is verified idle at an empty prompt; sets PANE and a.
+gate() {
 tm has-session -t "=$SESSION" 2>/dev/null || { log skip "no tmux session"; exit 0; }
 read -r PANE ppid < <(tm display -pt "=$SESSION:" '#{pane_id} #{pane_pid}' 2>/dev/null)
 [ -n "${PANE:-}" ] || { log skip "no pane"; exit 0; }
@@ -44,6 +49,8 @@ line=$(prompt_line)
 [ -n "$line" ] || { log skip "no prompt box (dialog or startup)"; exit 0; }
 rest=$(box_left)
 [ -z "$rest" ] || { log skip "input line not empty"; exit 0; }
+}
+[ -n "$DRY" ] || gate
 
 esc_files=$(find "$ESC_DIR" -maxdepth 1 -name '*.md' 2>/dev/null | sort)
 need_ids=$(pc need list --json 2>/dev/null | jq -r '.[].id' 2>/dev/null | sort -u)
@@ -60,12 +67,17 @@ if [ -n "$last" ]; then
 fi
 queue="needs $needs, failed $failed, health $health, escalations $escs"
 new=$(printf '%s' "${new_needs:+need $new_needs; }${new_failed:+failed $new_failed; }${new_escs:+escalation $new_escs; }" | sed 's/; $//'); new=${new:-none}
-if [ "$new" = none ] && [ "$health" = unchanged ] && [ "$age" -lt $((FLOOR_H * 3600)) ]; then
+if [ -z "$DRY" ] && [ "$new" = none ] && [ "$health" = unchanged ] && [ "$age" -lt $((FLOOR_H * 3600)) ]; then
   if [ "$needs" = 0 ] && [ "$failed" = 0 ] && [ "$escs" = 0 ]; then log skip "queue empty ($queue)"; else log skip "queue unchanged ($queue)"; fi
   exit 0
 fi
 [ "$escs" = 0 ] || TURN="Discord escalation: $(printf '%s' "$esc_files" | paste -sd' ' -) (answer in its channel, then move the file to done/). $TURN"
-TURN="$TURN (queue: $queue; new: $new)"
+# Names only, cut at 200 chars: a long typed turn wraps past the pane and never echoes whole.
+po=$("$(dirname "$(readlink -f "$0")")/po-status" 2>/dev/null | awk '/^po-[^ ]+  last /{n++; p=$1; if (/ exit [1-9]/) a[p]=a[p] " last run failed"; next}
+  /^ +ESCALATE:/ && a[p] !~ /escalates/ {a[p]=a[p] " escalates"}
+  END{for (q in a) {k++; l=l (k>1 ? "; " : "") q a[q]}; s="po-status: " n+0 " POs, " (k ? k " need you: " l : "none need you"); print substr(s,1,200)}')
+TURN="$TURN (queue: $queue; new: $new) $po"
+[ -z "$DRY" ] || { printf '%s\n' "$TURN"; exit 0; }
 sleep "$SETTLE"
 [ "$(pane)" = "$a" ] || { log skip "pane changing"; exit 0; }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: deploy-lock <env> [--version '<cmd>'] -- <cmd…> — one deployer per live env (T1405 #2): waits for the flock on
 # ~/agents/state/deploy-<env>.lock (DEPLOY_LOCK_WAIT seconds, default 3600), prints the live version read by --version
-# before and after, and runs <cmd> with DEPLOY_LIVE_BEFORE set so it can bump past it. Exit: <cmd>'s, 4 on lock timeout.
+# before and after, and runs <cmd> with DEPLOY_LIVE_BEFORE set so it can bump past it and DEPLOY_LOCK_ENV=<env>. Exit: <cmd>'s, 4 on lock timeout.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; ''|-*) help >&2; exit 2 ;; esac
 set -uo pipefail
@@ -23,7 +23,7 @@ if ! flock -n 9; then
 fi
 before=$(live)
 echo "deploy-lock $env_: live before ${before:-unknown}"
-DEPLOY_LIVE_BEFORE="$before" "$@" 9>&-; rc=$?
+DEPLOY_LOCK_ENV="$env_" DEPLOY_LIVE_BEFORE="$before" "$@" 9>&-; rc=$?
 after=$(live)
 echo "deploy-lock $env_: live after ${after:-unknown} (exit $rc)"
 exit "$rc"

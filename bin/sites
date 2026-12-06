@@ -57,8 +57,11 @@ publish() {
   local name="${1:-}" build=1 repo stage t0
   [[ "${2:-}" == "--no-build" ]] && build=0
   repo="${REPO[$name]:-}"; [[ -n "$repo" ]] || die "unknown site '$name' (${!REPO[*]})"
+  if [[ "${DEPLOY_LOCK_ENV:-}" != "site-$name" ]]; then  # one deployer per site: re-run under deploy-lock, its chatter on stderr
+    exec 3>&1; exec "$HOME/agents/bin/deploy-lock" "site-$name" --version "cat '$ROOT/$name/build.json'" -- \
+      bash -c 'exec >&3 3>&-; exec bash "$@"' _ "${BASH_SOURCE[0]}" publish "$@" >&2
+  fi
   mkdir -p "$ROOT" "$STATE/stage" "$STATE/meta"
-  exec 9>"$STATE/$name.lock"; flock 9
   t0=$(date +%s)
   if (( build )); then (cd "$repo" && env ${BUILD_ENV[$name]:-} npm run build >&2) || die "build failed in $repo"; fi
   [[ -f "$repo/dist/index.html" ]] || die "$repo/dist/index.html missing"
