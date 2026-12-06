@@ -124,6 +124,23 @@ printf -- '- T21 · %s · 2026-11-10 14:00\n' "$TR/tests/f_test.php" >"$WORK/cla
 printf '# T22\nCHECK: true\n' >"$WORK/T22-x.md"
 (cd "$TR" && "$BIN/agent-verify" "$WORK/T22-x.md" >/dev/null); is 'test changes: another ticket with no commits stays green' $? 0
 is 'test changes: no key when none changed' "$(jq -r '.test_changes // "none"' "$E/T22/check.json")" none
+# T2379: a file the ticket's `T<n>:` commits changed with no claim row (board or claims snapshot) is red; ~/agent-work, other tickets and a missing board stay green.
+CR="$WORK/agents"; mkdir -p "$CR/bin" "$CR/kits"; cg() { git -C "$CR" -c user.name=t -c user.email=t@t "$@"; }
+echo a >"$CR/bin/own"; echo b >"$CR/bin/stray"; echo c >"$CR/kits/k.py"; echo d >"$CR/other"; cg init -q; cg add -A; cg commit -qm base
+echo a2 >"$CR/bin/own"; echo c2 >"$CR/kits/k.py"; cg commit -qam 'T23: own work'
+echo d2 >"$CR/other"; cg commit -qam 'T230: another ticket'
+CB="$CR/FILE-CLAIMS.md"; printf -- '- T23 · bin/own, kits/*.py · 2026-11-10 14:00\n' >"$CB"; printf '# T23\nCHECK: true\n' >"$WORK/T23-x.md"
+export CLAIMS_SNAP="$WORK/snap"
+out=$(cd "$WORK/cwd" && CLAIMS_FILE="$CB" "$BIN/agent-verify" "$WORK/T23-x.md"); is 'claims: committed files under its rows (glob cut to dir) stay green' "$? $(jq -r '.unclaimed // "none"' "$E/T23/check.json")" '0 none'
+echo b2 >"$CR/bin/stray"; cg commit -qam 'T23: stray edit'
+out=$(cd "$WORK/cwd" && CLAIMS_FILE="$CB" "$BIN/agent-verify" "$WORK/T23-x.md"); rc=$?
+is 'claims: a committed file with no claim row exits 1, CHECK still ok' "$rc $(jq -r '"\(.ok) \(.unclaimed | join(","))"' "$E/T23/check.json")" "1 true $CR/bin/stray"
+grep -q "^red: T23 changed 1 file(s) with no claim row" <<<"$out" && ok 'claims: the red line names the ticket' || nok 'claims red' "$out"
+printf 'dir\t%s\n%s\t%s\nabsent\t%s\n' "$CR/kits" x "$CR/bin/own" "$CR/bin/stray" >"$WORK/m"; mkdir -p "$CLAIMS_SNAP/T23"; mv "$WORK/m" "$CLAIMS_SNAP/T23/manifest.tsv"; : >"$CB"
+(cd "$WORK/cwd" && CLAIMS_FILE="$CB" "$BIN/agent-verify" "$WORK/T23-x.md" >/dev/null); is 'claims: a released row still counts through its snapshot manifest' "$? $(jq -r '.unclaimed // "none"' "$E/T23/check.json")" '0 none'
+mkdir -p "$CR/aw"; echo p >"$CR/aw/paper.md"; cg add aw/paper.md; cg commit -qm 'T23: a paper'
+(cd "$WORK/cwd" && AGENT_WORK="$CR/aw" CLAIMS_FILE="$CB" "$BIN/agent-verify" "$WORK/T23-x.md" >/dev/null); is 'claims: a file under AGENT_WORK needs no claim row' $? 0
+(cd "$CR" && "$BIN/agent-verify" "$WORK/T23-x.md" >/dev/null); is 'claims: no board, no verdict' $? 0
 "$BIN/agent-verify" >/dev/null 2>&1; is 'no brief and no --recheck exits 2' $? 2
 "$BIN/agent-verify" --help | grep -q -- --recheck && ok '--help names --recheck' || nok help 'no --recheck'
 exit $bad

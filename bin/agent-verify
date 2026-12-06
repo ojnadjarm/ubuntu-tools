@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Run a brief's `CHECK: <command>` and record the verdict in $AGENT_WORK/evidence/<ticket>/check.json (T381); list changed existing tests for the lead that handed out the work (T1591, T1754 ruling 1)."""
+"""Run a brief's `CHECK: <command>` and record the verdict in $AGENT_WORK/evidence/<ticket>/check.json (T381); list changed existing tests for the lead that handed out the work (T1591, T1754 ruling 1); red when a file the ticket's `T<n>:` commits changed has no claim row (T2379)."""
 import argparse, datetime, glob, json, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'lib'))
 from auditlib import parse_age  # noqa: E402
+from agent_work import claims_snap_dir  # noqa: E402
 
 CHECK = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*(.+?)\s*$', re.M)
 TAIL = 40
@@ -191,6 +193,45 @@ def test_changes(ticket, brief, cwd):
     return {'test_changes': {'noted': not bad, 'report': '\n'.join(outs)}}
 
 
+def claim_roots(ticket):
+    """Claimed paths of TICKET: its board rows (`{a,b}` expanded, globs cut to their dir) and its claims snapshot manifest."""
+    out = []
+    for p in claimed(ticket):
+        while (m := re.search(r'\{([^}]*)\}', p)):
+            out += [p[:m.start()] + a + p[m.end():] for a in m.group(1).split(',')[1:]]
+            p = p[:m.start()] + m.group(1).split(',')[0] + p[m.end():]
+        out.append(p)
+    try:
+        out += [l.split('\t', 1)[1] for l in open(os.path.join(claims_snap_dir(), ticket, 'manifest.tsv')).read().splitlines() if '\t' in l]
+    except OSError:
+        pass
+    cut = [p[:g.start()].rpartition('/')[0] if (g := re.search(r'[*?\[]', p)) else p for p in out]
+    return {q for p in cut if p for q in (os.path.normpath(p), os.path.realpath(p))}
+
+
+def unclaimed(ticket, cwd):
+    """{'unclaimed': [...]} for files TICKET's `T<n>:` commits changed in the cwd, board and claimed repos with no claim row, else {} (also with no board)."""
+    board = os.environ.get('CLAIMS_FILE') or os.path.expanduser('~/agents/FILE-CLAIMS.md')
+    if not os.path.isfile(board):
+        return {}
+    roots = claim_roots(ticket)
+    aw = os.path.normpath(os.environ.get('AGENT_WORK', os.path.expanduser('~/agent-work')))
+    tops = {t for t in (toplevel(p) for p in {cwd, os.path.dirname(board)} | {r if os.path.isdir(r) else os.path.dirname(r) for r in roots}) if t}
+    bad = []
+    for top in sorted(tops):
+        p = subprocess.run(['git', '-C', top, 'log', '-n', '500', '--format=', '--name-only', '-E', f'--grep=^{ticket}:'],
+                           capture_output=True, text=True)
+        for f in sorted({os.path.join(top, n) for n in p.stdout.splitlines() if n} if p.returncode == 0 else ()):
+            if f == aw or f.startswith(aw + '/') or any(f == r or f.startswith(r + '/') for r in roots):
+                continue
+            bad.append(f)
+    if not bad:
+        return {}
+    print(f'red: {ticket} changed {len(bad)} file(s) with no claim row; `claims add {ticket} <paths>` before editing (guide file-claims):')
+    print('\n'.join(f'  {f}' for f in bad))
+    return {'unclaimed': bad}
+
+
 def evidence_dir():
     return os.path.join(os.environ.get('AGENT_WORK', os.path.expanduser('~/agent-work')), 'evidence')
 
@@ -326,11 +367,12 @@ def main():
     rec = {'ticket': ticket, 'brief': os.path.abspath(a.brief), **({'section': section} if section else {}), **run(cmd, a.timeout),
            **change_class(text, os.getcwd())}
     rec.update(test_changes(ticket, rec['brief'], os.getcwd()))
+    rec.update(unclaimed(ticket, os.getcwd()))
     write(os.path.join(evidence_dir(), ticket, 'check.json'), rec)
     noted = rec.get('test_changes', {}).get('noted', True)
     if not noted:
         print('red: existing tests changed without a "Test changes" note; add one; the lead that handed out the work reads the list (guide test-changes)')
-    sys.exit(0 if rec['ok'] and noted else 1)
+    sys.exit(0 if rec['ok'] and noted and not rec.get('unclaimed') else 1)
 
 if __name__ == '__main__':
     main()
