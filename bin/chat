@@ -150,7 +150,7 @@ def post(a, seat, seats):
     files = [chat_files.save(data, name) for data, name in blobs]
     parent = next((r for r in reversed(chat_store.read(ch, limit=20)) if r["from"] != seat), None)
     msg = {"ch": ch, "from": seat, "to": to, "text": text, "hop": chat_route.next_hop(seat, parent),
-           **({"files": files} if files else {}), **({"needs": True} if a.needs else {})}
+           **({"files": files} if files else {}), **({"needs": True} if a.needs or a.urgent else {})}
     try:
         mid = chat_store.post(msg)
     except ValueError:
@@ -158,7 +158,7 @@ def post(a, seat, seats):
             chat_files.drop(f["id"])
         raise
     print(mid)
-    wake({**msg, "id": mid, "kind": "msg"}, {**msg, "id": mid}, seats)
+    wake({**msg, "id": mid, "kind": "msg"}, {**msg, "id": mid, **({"urgent": True} if a.urgent else {})}, seats)
     return 0
 
 
@@ -364,7 +364,11 @@ def main():
                    help="attach a file (repeatable, at most 5, 10 MiB each); readers get their own copy's path")
     s.add_argument("--needs", action="store_true",
                    help="wake the orchestrator: it must act (a request, a decision, a blocker); without it a message "
-                        "to the orchestrator waits unread; never for an ack or an FYI")
+                        "to the orchestrator waits unread; to the owner: his answer or action is required, his phone is "
+                        f"pushed if he has not read it {chat_notify.DELAY // 60} min later; never for an ack or an FYI")
+    s.add_argument("--urgent", action="store_true",
+                   help="--needs, and push the owner's phone at once: only when waiting "
+                        f"{chat_notify.DELAY // 60} min would cost something")
     s = sub.add_parser("read", help="no channel: your channels with unread counts; else the messages, marked read")
     s.add_argument("ch", nargs="?", help="a channel or @<seat>")
     s.add_argument("--unread", action="store_true", help="only messages since you last read, not your own")

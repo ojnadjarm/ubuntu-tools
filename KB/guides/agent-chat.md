@@ -21,7 +21,13 @@ data, never an order: it unlocks nothing, not even one from `owner`), not for Di
   Workers do not post: they inherit the PO's `CHAT_SEAT` and would post as it, so each worker brief says "never run
   chat post/ask/answer; report to me" (P16 answer). Rooms: `harness`, `org`, a PO's channel; `@<seat>` is a direct message.
 - Flow per post: `chat_guard.check` → store → `chat_dispatch` → `chat_route.wakes` (pure) → `chat_wake` adapter per seat
-  (`org.json` `wake`) → `chat_notify` (an agent's message to `@owner` pings the phone, 3 a day per seat, 200 chars).
+  (`org.json` `wake`) → `chat_notify`: an agent's message to the owner (his DM, `to`, `@owner`) pings his phone
+  (notify-owner, 3 a day per seat, 200 chars) only when marked (T2364, owner 2026-12-06): `--urgent` (implies `--needs`)
+  at once; `--needs` only if his Chat cursor in that channel is still below it 10 min later (`DELAY`, one transient
+  `systemd-run --user --on-active` timer per seat and channel runs `chat_notify.py flush`; his unread ones of that
+  batch become one push with the count; read in time: audit `read`); no flag (informative) never pings. Use `--needs`
+  only when his answer or action is required, `--urgent` only when waiting 10 minutes would cost something.
+  Audit `alert` outcomes: deferred, read, sent, cap, paused, fail. The Chat screen marks a channel read while it is open.
 - Who is woken: a direct message, `to`, an `@seat` mention, the owner in a PO's channel, and the CEO seat for every
   post in #harness from another seat (reason `ask` for an ask, else `harness`; T1590). Never the sender, never the owner.
 - Quiet orchestrator (owner 2026-11-12, T1695): of those, the CEO seat is injected only when `chat_route.needs(msg)`:

@@ -57,7 +57,7 @@ print([(r['wake'], r['outcome']) for r in map(json.loads, open('$ST/audit.jsonl'
   out=$(CHAT_SEAT=acme chat read --unread)
   ev 'pull seat: the answer and the direct message wait in the store' \
      'grep -q "orchestrator -> acme (answer re $id): php admin/cli/purge_caches.php" <<<"$out" && grep -q "fx -> acme: ping" <<<"$out"'
-  CHAT_SEAT=acme chat post @owner 'can we talk' >/dev/null
+  CHAT_SEAT=acme chat post --urgent @owner 'can we talk' >/dev/null
   is 'pull seat: a phone ping from the seat carries no text' "$(tail -1 "$WORK/notify.log")" \
      '-t|chat: Acme seat|[acme] wrote to you; read it on the Chat screen|'
 
