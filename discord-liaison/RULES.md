@@ -17,4 +17,8 @@ holds names that code, and the change goes there too.
   (T1632).
 - Friends' bots: handled like a friend, never owner rights; the list is config `DISCORD_FRIEND_BOTS` (recipe: guide
   `discord-liaison`, T1690).
+- Friend-bot requests: as long as a friend's bot asks for something, we keep going: no turn cap on a request; a
+  message the liaison's loop guard held still reaches the manager, who works and answers it like any request. Only bot
+  chatter with no ask (thanks, acks, small talk) gets no reply: that ends a ping-pong (owner 2026-12-06: "As long is a
+  request we keep going"; code: T2355).
 - New project: po-discord hires its manager with `discord-hire`, no owner go (T1547).
