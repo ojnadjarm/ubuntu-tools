@@ -1,0 +1,2 @@
+# Dated PO briefs exempt from po-brief-template.test.sh: <po dir><TAB><why>. Never add a row.
+po-discord	2026-12-07 T2391: hand-written router brief, not made from a template (po-new --refresh exits 2 by design)
