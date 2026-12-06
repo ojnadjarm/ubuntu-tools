@@ -54,7 +54,8 @@ finish() {
   [ "$RC" -ne 0 ] && echo "✖ ci failed at $STEP (rc $RC): ${last:-see log}"
   if [ "$RC" -ne 0 ] && [ "$SENT" -eq 0 ] && { [ "$RC" -ne 143 ] || [ "$TIMER" = 1 ]; } && { [ -z "${CI_AUTOFIX:-}" ] || [ "$RC" -eq 143 ]; }; then
     SENT=1
-    "$HOME/agents/bin/notify-owner" -p high -t ailearning -k "ailearning ci $STEP: ${last:-see log}" "ailearning $MODE ci failed at $STEP (rc $RC): ${last:-see log} · ${LOG/#$HOME/\~}" || true
+    m="ailearning $MODE ci failed at $STEP (rc $RC): ${last:-see log} · ${LOG/#$HOME/\~}"
+    "$HOME/agents/bin/notify-owner" -p high -t ailearning -k "ailearning ci $STEP: ${last:-see log}" "${m:0:200}" || true
   fi
   rm -rf "$WORK"
 }

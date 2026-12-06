@@ -12,7 +12,7 @@ dir=$(po_dir po-push "$p") || exit 2
 pick=
 [ "${1:-}" = --pick ] && { pick="${2:?po-push: --pick needs options}"; shift 2; }
 [ $# -eq 1 ] && [ -n "$1" ] || { help >&2; exit 2; }
-msg="$1"; case "$msg" in "[$p]"*) ;; *) msg="[$p] $msg" ;; esac
+msg="$1"; case "$msg" in "[$p]"*) ;; *) msg="[$p] $msg" ;; esac; msg=${msg:0:200}
 PINGS_PER_DAY=3
 # shellcheck source=/dev/null
 . <(grep -E '^PINGS_PER_DAY=[0-9]+' "$dir/agent.env" 2>/dev/null)

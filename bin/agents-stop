@@ -57,5 +57,5 @@ pids="$(claude agents --json 2>/dev/null | jq -r '.[] | select(.kind=="backgroun
 for p in $pids; do kill_pid "$p"; done
 
 chat=; chat pause --apply >/dev/null 2>&1 && chat="; chat paused"
-notify-owner -p high -t agents-stop "kill switch: stopped${stopped:- nothing}$chat" || true
+m="kill switch: stopped${stopped:- nothing}$chat"; notify-owner -p high -t agents-stop "${m:0:200}" || true
 echo "agents-stop:${stopped:- nothing}$chat"

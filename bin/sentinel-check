@@ -95,7 +95,7 @@ owner_only() {
       if [ -n "$push" ] && [ -n "$d" ]; then
         f="$st/tries/$key"; [ -s "$f" ] || date +%s >"$f"; t=$(cat "$f")
         [ "$t" != pushed ] && [ $(( $(date +%s) - t )) -ge "$d" ] &&
-          notify-owner -p high -t sentinel "sentinel: $key for $(( ($(date +%s) - t) / 3600 )) h: ${val:0:120}" && echo pushed >"$f"
+          notify-owner -p high -t sentinel "$(m="sentinel: $key for $(( ($(date +%s) - t) / 3600 )) h: ${val:0:120}"; echo "${m:0:200}")" && echo pushed >"$f"
       fi
       continue 2
     done
@@ -143,7 +143,7 @@ bounded() {
   n=$(cat "$f" 2>/dev/null || echo 0)
   if [ "$n" -ge "$max" ]; then
     [ "$n" -eq "$max" ] && notify-owner -p high -t sentinel \
-      "sentinel: $key still down after $max repairs ($val); bash repair paused until it recovers" && echo $((n + 1)) >"$f"
+      "$(m="sentinel: $key still down after $max repairs ($val); bash repair paused until it recovers"; echo "${m:0:200}")" && echo $((n + 1)) >"$f"
     return 0
   fi
   echo $((n + 1)) >"$f"
@@ -278,7 +278,7 @@ if [ "$sig" = "$prev_sig" ] && [ $((now - prev_t)) -lt "$COOLDOWN" ]; then
   if [ ! -e "$st/suppressing" ]; then
     : >"$st/suppressing"
     notify-owner -p high -t sentinel \
-      "sentinel: $sig still failing after a Claude repair; escalation paused 6h, bash fixes keep running" \
+      "$(m="sentinel: $sig still failing after a Claude repair; escalation paused 6h, bash fixes keep running"; echo "${m:0:200}")" \
       || log "sentinel-check: notify-owner failed rc $?"
   fi
   exit 0

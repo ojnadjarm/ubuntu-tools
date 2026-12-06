@@ -61,10 +61,13 @@ is 'bad priority: exit 2' "$?" 2
 is 'bad priority: nothing sent' "$(sent)" "$n"
 HOME="$FH" "$NO" -p min "m" 2>/dev/null; is 'priority min is accepted' "$(last .prio)" min
 
-# 5. over 200 chars warns on stderr and still sends
+# 5. T2384: over 200 chars is refused before sending; 200 chars (multibyte included) is sent
 long=$(printf 'x%.0s' $(seq 201))
-HOME="$FH" "$NO" "$long" 2>"$WORK/err5"; is 'long: exit 0' "$?" 0
-is 'long: one stderr warning' "$(grep -c '201 chars' "$WORK/err5")" 1
+n=$(sent); HOME="$FH" "$NO" "$long" 2>"$WORK/err5"; is 'long: exit 2' "$?" 2
+is 'long: nothing sent' "$(sent)" "$n"
+is 'long: one stderr refusal' "$(grep -c 'refused, message is 201 chars' "$WORK/err5")" 1
+HOME="$FH" "$NO" "·${long:0:199}" 2>/dev/null; is '200 chars: exit 0' "$?" 0
+is '200 chars: sent' "$(sent)" "$((n + 1))"
 
 # 6. T377: a high push with the same cause within 24 h is logged dup, not sent
 export NTFY_KEYS_FILE="$WORK/keys.tsv"

@@ -14,6 +14,7 @@ usage() {
   local rc=${1:-2} fd=2; [ "$rc" = 0 ] && fd=1
   {
   echo 'usage: notify-owner [-p min|low|default|high|urgent] [-t title] [-g tags] [-k cause-key] [-a "label=body;…"] "message"'
+  echo '  message: at most 200 chars, longer is refused (exit 2, nothing sent)'
   echo '  -a: up to 3 ntfy buttons; a tap POSTs body to the reply topic (NTFY_REPLY_TOPIC, else <topic>-picks), read by po-picks'
   echo '  -p high: same key (-k, else the text; digits and a trailing " · path" dropped) sent in 24 h → logged dup in notify-keys.tsv, not sent'
   } >&"$fd"
@@ -41,7 +42,8 @@ shift $((OPTIND - 1))
 [ $# -ge 1 ] || usage
 case "$prio" in min|low|default|high|urgent) ;; *) echo "notify-owner: bad priority '$prio'" >&2; usage ;; esac
 msg="$*"
-[ "${#msg}" -le 200 ] || echo "notify-owner: message is ${#msg} chars (limit 200)" >&2
+n=$(printf '%s' "$msg" | LC_ALL=C.UTF-8 wc -m)
+[ "$n" -le 200 ] || { echo "notify-owner: refused, message is $n chars (limit 200); cut it and send again" >&2; exit 2; }
 
 # A readable env file (root alarm units, fixtures) is used as is; without one the vault broker sends (T1634-V6).
 via_vault=1

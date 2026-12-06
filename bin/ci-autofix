@@ -60,7 +60,7 @@ rerun() {
   push "$2"
   exit "$rc"
 }
-push() { "$B/notify-owner" -p high -t "$LABEL" -k "$LABEL ci: $KEY" "$LABEL ci failed $1: ${CAUSE:0:120} · ${NOTE/#$HOME/\~}" \
+push() { local m="$LABEL ci failed $1: ${CAUSE:0:120} · ${NOTE/#$HOME/\~}"; "$B/notify-owner" -p high -t "$LABEL" -k "$LABEL ci: $KEY" "${m:0:200}" \
   || echo "ci-autofix: notify-owner failed rc $?" >>"$NOTE"; }
 
 CMD0="$1"; CMD=("$@"); ATT=""; REPORT="$HOME/agents/$AGENT/REPORT.md"; FIRST="${LOG%.*}.first.${LOG##*.}"

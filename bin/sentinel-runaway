@@ -156,7 +156,8 @@ restart_helper() {
   last=$(awk -F'\t' -v c="$comm" '$1==c{print $2}' "$restarts" 2>/dev/null | tail -1)
   [ -n "$last" ] || last=0
   if [ $((now_e - last)) -lt 86400 ] && [ "$last" -gt 0 ]; then
-    notify-owner -p high -t sentinel "sentinel: $unit restarted again within 24h ($why)" 2>/dev/null || true
+    local m="sentinel: $unit restarted again within 24h ($why)"
+    notify-owner -p high -t sentinel "${m:0:200}" 2>/dev/null || true
   fi
   { grep -v -F "$(printf '%s\t' "$comm")" "$restarts" 2>/dev/null; printf '%s\t%s\n' "$comm" "$now_e"; } >"$restarts.new" \
     && mv "$restarts.new" "$restarts"

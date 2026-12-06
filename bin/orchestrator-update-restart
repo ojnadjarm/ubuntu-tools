@@ -109,7 +109,8 @@ read -r verdict reason < <(decide "$running" "$installed" "$(installed_age)" "$(
 if [ "$DRY" = 1 ] || [ "$verdict" != restart ]; then
   told=
   if [ "$DRY" = 0 ] && key=$(stuck "$verdict $reason"); then
-    notify-owner "orchestrator-update-restart: $STUCK_RUNS runs in a row: $key (running=${running:-none} installed=${installed:-none})" >/dev/null 2>&1
+    m="orchestrator-update-restart: $STUCK_RUNS runs in a row: $key (running=${running:-none} installed=${installed:-none})"
+    notify-owner "${m:0:200}" >/dev/null 2>&1
     told=" owner told"
   fi
   log "$([ "$DRY" = 1 ] && echo "dry-run ")$verdict $reason (running=${running:-none} installed=${installed:-none})$told"
