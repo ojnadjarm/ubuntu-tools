@@ -1,0 +1,13 @@
+# Dated offenders of headed-lint.test.sh: <path><TAB><why>. Never add a row; a file fixed to pass deletes its row.
+kits/cutaway/starter/tools/look.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/cutaway/starter/tools/perf.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/cutaway/starter/tools/shot.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/example/tools/cold.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/example/tools/hmr.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/example/tools/probe.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/example/tools/shot.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/starter/tools/cold.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/starter/tools/look.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/starter/tools/probe.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/starter/tools/shot.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
+kits/explainer/tools/e2e.mjs	2026-12-07 T2385: headless, no --mute-audio when the lint landed
