@@ -61,11 +61,13 @@ is 'bad priority: exit 2' "$?" 2
 is 'bad priority: nothing sent' "$(sent)" "$n"
 HOME="$FH" "$NO" -p min "m" 2>/dev/null; is 'priority min is accepted' "$(last .prio)" min
 
-# 5. T2384: over 200 chars is refused before sending; 200 chars (multibyte included) is sent
+# 5. T2384: over 200 chars is cut to 200 and sent (an alert is never lost to its length); 200 chars is sent whole
 long=$(printf 'x%.0s' $(seq 201))
-n=$(sent); HOME="$FH" "$NO" "$long" 2>"$WORK/err5"; is 'long: exit 2' "$?" 2
-is 'long: nothing sent' "$(sent)" "$n"
-is 'long: one stderr refusal' "$(grep -c 'refused, message is 201 chars' "$WORK/err5")" 1
+n=$(sent); HOME="$FH" "$NO" "$long" 2>"$WORK/err5"; is 'long: exit 0' "$?" 0
+is 'long: sent' "$(sent)" "$((n + 1))"
+is 'long: body is 200 chars' "$(last '.body|length')" 200
+is 'long: one stderr line' "$(grep -c 'message is 201 chars, cut to 200' "$WORK/err5")" 1
+n=$(sent)
 HOME="$FH" "$NO" "·${long:0:199}" 2>/dev/null; is '200 chars: exit 0' "$?" 0
 is '200 chars: sent' "$(sent)" "$((n + 1))"
 
