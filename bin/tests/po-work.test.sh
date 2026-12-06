@@ -51,7 +51,7 @@ for f in "$d"/current/*.md; do
   if grep -qx 'from: worker' "$f"; then text="result: $(grep -m1 '^po-work: worker' "$f")"
   elif [ -n "$key" ]; then
     n=$(( $(cat "$WORK/ticket" 2>/dev/null || echo 100) + 1 )); echo "$n" >"$WORK/ticket"
-    echo "goal $key" >"$AGENT_WORK/briefs/T$n-$p-$key.md"
+    { echo "goal $key"; cat "$WORK/brief.ok"; } >"$AGENT_WORK/briefs/T$n-$p-$key.md"
     msg=$(po-work "$p" start "T$n" --brief "$AGENT_WORK/briefs/T$n-$p-$key.md" --channel discord --thread "$th" --asked-by fx); rc=$?
     case $rc in 0) text="plan: T$n $key" ;; 3) text="already running: $msg" ;; 4) text="queued: $msg" ;; *) text="start failed $rc" ;; esac
   else text="answer: $(tail -1 "$f")"; fi
@@ -65,6 +65,9 @@ printf '#!/bin/sh\nexit 0\n' >"$WORK/stubs/plan-usage"
 chmod +x "$WORK"/stubs/*
 export PATH="$WORK/stubs:$BIN:$PATH" WORK
 export SPAWN_GATE=off   # the real CPU never decides a fixture start; the D183 cases set their own stat files
+# a brief brief-lint passes (start runs it, T2388); brief <path> [extra lines]
+printf '1. Goal (*intent*): a fixture ticket.\n2. Where: the fixture.\n3. Steps: none.\n4. Out of scope: all else.\n5. Claim: none.\n6. Memory: mg. Guides: none.\n7. Check below.\nCHECK: true\n8. Report: max 6 lines.\n' >"$WORK/brief.ok"
+brief() { { cat "$WORK/brief.ok"; [ $# -lt 2 ] || printf '%s\n' "${@:2}"; } >"$1"; }
 
 # selftest
 if curl -sS -m 3 -o /dev/null https://ntfy.sh 2>/dev/null; then echo 'FAIL selftest: sandbox reaches the network'; exit 1; fi
@@ -105,15 +108,18 @@ ask 13 $'map again please\nwork: map'
 po-run mg >/dev/null 2>&1
 is '(e) a second ask for running work starts nothing' "$(replies 'already running: po-work: already running: T101 (map)')" 1
 is '(e) one unit launched so far' "$(wc -l <"$WORK/units.log")" 1
-echo b >"$AGENT_WORK/briefs/T201-mg-art.md"; echo b >"$AGENT_WORK/briefs/T202-mg-art.md"
-po-work mg start T201 --brief "$AGENT_WORK/briefs/T201-mg-art.md" >"$WORK/s1" 2>&1 & S1=$!
-po-work mg start T202 --brief "$AGENT_WORK/briefs/T202-mg-art.md" >"$WORK/s2" 2>&1; r2=$?; wait "$S1"; r1=$?
+brief "$AGENT_WORK/briefs/T201-rt-art.md"; brief "$AGENT_WORK/briefs/T202-rt-art.md"
+po-work rt start T201 --brief "$AGENT_WORK/briefs/T201-rt-art.md" >"$WORK/s1" 2>&1 & S1=$!
+po-work rt start T202 --brief "$AGENT_WORK/briefs/T202-rt-art.md" >"$WORK/s2" 2>&1; r2=$?; wait "$S1"; r1=$?
 is '(e) two racing starts of key art: one 0, one 3' "$(printf '%s\n' "$r1" "$r2" | sort | paste -sd' ')" '0 3'
 
-# (f, step 7) no cap: 3 workers run at once and a 4th request is answered in < 5 s
+# (f, step 7) a PO without a parent has no cap; a manager runs one task at a time (owner 2026-11-17, T2388); a 4th
+# request is answered in < 5 s
 ask 14 $'and the sound\nwork: sound'; po-run mg >/dev/null 2>&1
-timeout 10 wait-for --every 0.05 --until "[ \$(po-work mg list | grep -c ' running ') = 3 ]" >/dev/null 2>&1
-is '(f) 3 detached workers running at once (T101 map, art, T104 sound)' "$(po-work mg list | grep -c ' running ')" 3
+is '(f) manager: a second task while T101 runs starts nothing' "$(replies 'already running: po-work: po-mg is a manager')" 1
+brief "$AGENT_WORK/briefs/T203-rt-sound.md"; po-work rt start T203 --brief "$AGENT_WORK/briefs/T203-rt-sound.md" >/dev/null
+timeout 10 wait-for --every 0.05 --until "[ \$(po-work rt list | grep -c ' running ') = 2 ]" >/dev/null 2>&1
+is '(f) 3 detached workers running at once (mg T101 map, rt art, rt sound)' "$(( $(po-work mg list | grep -c ' running ') + $(po-work rt list | grep -c ' running ') ))" 3
 ask 17 "anything new?"
 t0=$(date +%s.%N); po-run mg >/dev/null 2>&1; secs=$(echo "$(date +%s.%N) - $t0" | bc)
 is '(f) the 4th request is answered' "$(replies 'answer: anything new?')" 1
@@ -122,7 +128,7 @@ ev "(f) answered within the ${lim} s budget with 3 workers running ($secs s)" 'a
 
 # (c) the worker's result reaches the inbox once and is relayed once
 : >"$WORK/stop-unused"; touch "$WORK/release"
-timeout 15 wait-for --every 0.1 --until "[ \$(grep -ls '^po-work: worker' '$M'/inbox/*.md | wc -l) -ge 3 ]" >/dev/null 2>&1
+timeout 15 wait-for --every 0.1 --until "[ \$(grep -ls '^po-work: worker' '$M'/inbox/*.md | wc -l) -ge 1 ]" >/dev/null 2>&1
 f=$(grep -l '^po-work: worker T101' "$M"/inbox/*.md 2>/dev/null)
 is '(c) one from: worker request for T101' "$(printf '%s' "$f" | grep -c .)" 1
 ev '(c) it names the thread, the outcome and the report' 'grep -qx "from: worker" $f && grep -qx "thread: 11" $f && grep -q "^po-work: worker T101 (map) done after" $f && grep -qx "1. did the work for ticket T101" $f'
@@ -133,12 +139,12 @@ is '(c) no open work left' "$(po-work mg list | wc -l)" 0
 rm -f "$WORK/release"
 
 # (d) a crashed worker is reported, and a runner killed hard is reaped as lost; neither is lost silently
-touch "$WORK/crash"; echo c >"$AGENT_WORK/briefs/T301-mg-crash.md"
+touch "$WORK/crash"; brief "$AGENT_WORK/briefs/T301-mg-crash.md"
 po-work mg start T301 --brief "$AGENT_WORK/briefs/T301-mg-crash.md" --thread 15 >/dev/null; touch "$WORK/release"
 timeout 15 wait-for --every 0.1 --until "grep -qs '^po-work: worker T301' '$M'/inbox/*.md" >/dev/null 2>&1
 ev '(d) a crashed worker files "failed (exit 1)"' 'grep -qs "^po-work: worker T301 (crash) failed (exit 1)" "$M"/inbox/*.md'
 rm -f "$WORK/crash" "$WORK/release"
-echo k >"$AGENT_WORK/briefs/T302-mg-killed.md"
+brief "$AGENT_WORK/briefs/T302-mg-killed.md"
 po-work mg start T302 --brief "$AGENT_WORK/briefs/T302-mg-killed.md" --thread 16 >/dev/null
 timeout 10 wait-for --every 0.05 --until "grep -q T302 '$WORK/exec.log'" >/dev/null 2>&1   # the worker itself runs
 pkill -9 -f "^bash [^ ]*po-work mg run T302|[s]tubs/agent-exec"
@@ -146,7 +152,7 @@ timeout 15 wait-for --every 0.1 --until "grep -qs '^po-work: worker T302' '$M'/i
 ev '(d) a killed runner is reaped as lost by ExecStopPost' 'grep -qs "^po-work: worker T302 (killed) lost" "$M"/inbox/*.md'
 po-work mg reap
 is '(d) each failure filed once' "$(grep -ls '^po-work: worker T30[12]' "$M"/inbox/*.md | wc -l)" 2
-touch "$WORK/launch.fail"; echo l >"$AGENT_WORK/briefs/T303-mg-launch.md"
+touch "$WORK/launch.fail"; brief "$AGENT_WORK/briefs/T303-mg-launch.md"
 po-work mg start T303 --brief "$AGENT_WORK/briefs/T303-mg-launch.md" >/dev/null 2>&1; is '(d) a failed launch exits 1' "$?" 1
 rm -f "$WORK/launch.fail"
 is '(d) a failed launch is not left open' "$(status T303)" failed
@@ -179,10 +185,13 @@ printf 'You are po-rt, the Discord router.\n' >"$HARNESS_HOME/po-rt/BRIEF.md"
 po-new rt --refresh >/dev/null 2>&1; is 'refresh: a hand-written brief (router) exits 2' "$?" 2
 is 'refresh: the hand-written brief is untouched' "$(cat "$HARNESS_HOME/po-rt/BRIEF.md")" 'You are po-rt, the Discord router.'
 
+# the cases below start several tickets on mg: as a PO without a parent (a manager runs one task at a time, T2388)
+sed -i '/^PARENT=/d' "$M/agent.env"
+
 # (T1632) the image key reaches a worker only when its brief carries the requester's grant
 mkdir -p "$WORK/argstub"; printf '#!/bin/sh\necho "$*" >>"$WORK/args.log"\n' >"$WORK/argstub/systemd-run"; chmod +x "$WORK/argstub/systemd-run"
-echo 'draw him' >"$AGENT_WORK/briefs/T401-mg-nogrant.md"
-printf 'AI image grant: "hazme una imagen con IA"\n' >"$AGENT_WORK/briefs/T402-mg-grant.md"
+brief "$AGENT_WORK/briefs/T401-mg-nogrant.md" 'draw him'
+brief "$AGENT_WORK/briefs/T402-mg-grant.md" 'AI image grant: "hazme una imagen con IA"'
 PATH="$WORK/argstub:$PATH" po-work mg start T401 --brief "$AGENT_WORK/briefs/T401-mg-nogrant.md" >/dev/null 2>&1
 PATH="$WORK/argstub:$PATH" po-work mg start T402 --brief "$AGENT_WORK/briefs/T402-mg-grant.md" >/dev/null 2>&1
 ev '(T1632, T1634-V10) a brief without a grant: the worker unit gets no key path and no mask' 'grep -q "po-work-mg-T401" "$WORK/args.log" && ! grep "po-work-mg-T401" "$WORK/args.log" | grep -q -e OPENROUTER_KEY_FILE -e secret-mask'
@@ -192,9 +201,9 @@ ev '(T1632) a brief with a grant: the key file is left as is' 'grep -q "po-work-
 # manager agent, where the vault refuses a lease, so it asks for none and passes none in the unit's arguments
 mkdir -p "$HARNESS_HOME/bin"; printf '#!/bin/sh\necho "$*" >>"%s/grant.log"\necho LEASE-FX\n' "$WORK" >"$HARNESS_HOME/bin/secret"
 chmod +x "$HARNESS_HOME/bin/secret"
-printf 'AI image grant: "hazme una imagen con IA"\n' >"$AGENT_WORK/briefs/T403-mg-lease.md"
+brief "$AGENT_WORK/briefs/T403-mg-lease.md" 'AI image grant: "hazme una imagen con IA"'
 PATH="$WORK/argstub:$PATH" po-work mg start T403 --brief "$AGENT_WORK/briefs/T403-mg-lease.md" >/dev/null 2>&1
-echo 'draw him again' >"$AGENT_WORK/briefs/T404-mg-nolease.md"
+brief "$AGENT_WORK/briefs/T404-mg-nolease.md" 'draw him again'
 PATH="$WORK/argstub:$PATH" po-work mg start T404 --brief "$AGENT_WORK/briefs/T404-mg-nolease.md" >/dev/null 2>&1
 ev '(T1634-V5) start asks the vault for no lease, granted brief or not' '[ ! -e "$WORK/grant.log" ] && grep -q "po-work-mg-T403" "$WORK/args.log" && grep -q "po-work-mg-T404" "$WORK/args.log"'
 ev '(T1634-V5) no lease in any unit'"'"'s arguments' '! grep -q -e LEASE-FX -e FLEET_LEASE "$WORK/args.log"'
@@ -206,7 +215,7 @@ touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tre
 
 # (T1728) start routes the model through model-route: class, downgrade note, owner's words, unknown class
 jm() { jq -r "$2" "$M/state/work/$1.json"; }
-for k in 1 2 3 4; do echo "goal $k" >"$AGENT_WORK/briefs/T50$k-mg-route$k.md"; done
+for k in 1 2 3 4; do brief "$AGENT_WORK/briefs/T50$k-mg-route$k.md"; done
 out=$(PATH="$WORK/argstub:$PATH" po-work mg start T501 --brief "$AGENT_WORK/briefs/T501-mg-route1.md" --class fix --model claude-fable-5-2)
 is '(T1728) fix asked with Fable records opus high' "$(jm T501 '.class + " " + .model + " " + .effort')" 'fix opus high'
 ev '(T1728) the downgrade line is printed, ledgered and logged' 'printf "%s\n" "$out" | grep -q "^model-route: claude-fable-5-2 asked for fix, an Opus class: downgraded" && jm T501 .route | grep -q downgraded && grep -q "downgraded to opus" "$M/logs/work/T501.log"'
@@ -222,7 +231,7 @@ ev '(T1728) unknown class records and launches nothing' '[ ! -e "$M/state/work/T
 
 # (T1754-B D183) start asks spawn-gate: CPU busy refuses with one line (exit 4, nothing recorded); calm starts
 printf 'cpu  1000 0 0 1000 0 0 0 0 0 0\n' >"$WORK/stat.a"; printf 'cpu  1950 0 0 1050 0 0 0 0 0 0\n' >"$WORK/stat.busy"
-printf 'cpu  1200 0 0 1800 0 0 0 0 0 0\n' >"$WORK/stat.calm"; echo "goal gate" >"$AGENT_WORK/briefs/T601-mg-gate.md"
+printf 'cpu  1200 0 0 1800 0 0 0 0 0 0\n' >"$WORK/stat.calm"; brief "$AGENT_WORK/briefs/T601-mg-gate.md"
 out=$(SPAWN_GATE= SPAWN_GATE_STAT1="$WORK/stat.a" SPAWN_GATE_STAT2="$WORK/stat.busy" PATH="$WORK/argstub:$PATH" \
       po-work mg start T601 --brief "$AGENT_WORK/briefs/T601-mg-gate.md" 2>&1); rc=$?
 is '(D183) busy CPU: exit 4' "$rc" 4
@@ -232,4 +241,20 @@ ev '(D183) busy CPU: nothing recorded or launched' '[ ! -e "$M/state/work/T601.j
 SPAWN_GATE= SPAWN_GATE_STAT1="$WORK/stat.a" SPAWN_GATE_STAT2="$WORK/stat.calm" PATH="$WORK/argstub:$PATH" \
   po-work mg start T601 --brief "$AGENT_WORK/briefs/T601-mg-gate.md" >/dev/null 2>&1
 is '(D183) calm CPU: started' "$?" 0
+
+# (T2388) start gates: brief-lint (a FAIL starts nothing, a WARN starts), the BACKLOG row, one task per manager
+printf 'goal only\n' >"$AGENT_WORK/briefs/T701-mg-red.md"
+out=$(PATH="$WORK/argstub:$PATH" po-work mg start T701 --brief "$AGENT_WORK/briefs/T701-mg-red.md" 2>&1); rc=$?
+is '(T2388) a brief brief-lint fails: exit 5' "$rc" 5
+ev '(T2388) it prints the FAIL line and records or launches nothing' 'printf "%s\n" "$out" | grep -q "^FAIL .*T701-mg-red.md: missing" && [ ! -e "$M/state/work/T701.json" ] && ! grep -q T701 "$WORK/args.log" && ! grep -q "| T701 |" "$M/state/BACKLOG.md"'
+brief "$AGENT_WORK/briefs/T702-mg-warn.md" 'CHECK: false'
+out=$(PATH="$WORK/argstub:$PATH" po-work mg start T702 --brief "$AGENT_WORK/briefs/T702-mg-warn.md" 2>&1); rc=$?
+is '(T2388) a brief with only a WARN starts' "$rc" 0
+ev '(T2388) start adds one BACKLOG row for the ticket' '[ "$(grep -c "^| T702 | warn " "$M/state/BACKLOG.md")" = 1 ]'
+po-new m2 "M2" --parent rt >/dev/null; brief "$AGENT_WORK/briefs/T711-m2-one.md"; brief "$AGENT_WORK/briefs/T712-m2-two.md"
+PATH="$WORK/argstub:$PATH" po-work m2 start T711 --brief "$AGENT_WORK/briefs/T711-m2-one.md" >/dev/null 2>&1
+is '(T2388) manager: the first task starts' "$?" 0
+out=$(PATH="$WORK/argstub:$PATH" po-work m2 start T712 --brief "$AGENT_WORK/briefs/T712-m2-two.md" 2>&1); rc=$?
+is '(T2388) manager: a second task while one runs: exit 3' "$rc" 3
+ev '(T2388) it names the running task and records nothing' 'printf "%s\n" "$out" | grep -q "one task at a time.*T711" && [ ! -e "$HARNESS_HOME/po-m2/state/work/T712.json" ] && ! grep -q T712 "$WORK/args.log"'
 exit $bad

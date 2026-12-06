@@ -12,9 +12,11 @@
 # `AI image grant: "<quote>"`: the requester's verbatim words asking for an AI image (T1632; it counts as
 # `Secrets: openrouter` with that quote). Without a lease no worker reaches the image model: the key lives only in the
 # vault (T1634-V10: no key path, no mask).
-# `list`: open work, one line per ticket. No cap on workers at once (owner 2026-11-11); start exits 3 when the same key
-# or ticket is open (nothing starts), 4 when `spawn-gate` finds the CPU busy (nothing starts; SPAWN_GATE=off passes one
-# light ticket), 1 when the launch fails, 2 on bad usage.
+# `list`: open work, one line per ticket. No cap on workers at once (owner 2026-11-11), except a manager (PARENT= in
+# agent.env): one task at a time (owner 2026-11-17). `start` runs `brief-lint` (a WARN starts) and adds a
+# state/BACKLOG.md row for a ticket it has none for (T2388). Start exits 3 when the same key or ticket is open, or a
+# manager has a task open, 4 when `spawn-gate` finds the CPU busy (SPAWN_GATE=off passes one light ticket), 5 when
+# brief-lint FAILs the brief (nothing starts on 3, 4, 5), 1 when the launch fails, 2 on bad usage.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 set -uo pipefail
@@ -66,6 +68,7 @@ case "$verb" in
     [[ $t =~ ^T[0-9]+$ ]] || { echo "po-work: ticket must be T<n>, got '$t'" >&2; exit 2; }
     [ -r "$brief" ] || { echo "po-work: cannot read brief '$brief'" >&2; exit 2; }
     brief=$(readlink -f "$brief")
+    lint=$("$(dirname "$SELF")/brief-lint" "$brief" 2>&1) || { printf '%s\npo-work: %s not started: brief-lint fails the brief; fix it and start again\n' "$lint" "$t"; exit 5; }
     [ -n "$key" ] || key=$(basename "$brief" .md | sed -E "s/^T[0-9]+-($p-)?//")
     [[ $key =~ ^[a-z0-9-]+$ && $channel$thread =~ ^[A-Za-z0-9_.-]*$ ]] ||
       { echo "po-work: --key takes [a-z0-9-], --channel/--thread [A-Za-z0-9_.-]" >&2; exit 2; }
@@ -81,11 +84,16 @@ case "$verb" in
       echo "po-work: already running: $o ($(jget "$o" key)) since $(jget "$o" started), asked by $(jget "$o" asked_by); nothing started"
       exit 3
     done
+    par=$(sed -n 's/^PARENT=\([a-z0-9-]*\).*/\1/p' "$dir/agent.env" 2>/dev/null | tail -1)
+    o=$(open | head -1)
+    [ -z "$par" ] || [ -z "$o" ] || { echo "po-work: po-$p is a manager (parent po-$par): one task at a time (owner 2026-11-17); $o ($(jget "$o" key)) runs since $(jget "$o" started); start the next when po-work $p list is empty; nothing started"; exit 3; }
     jq -n --arg t "$t" --arg k "$key" --arg b "$brief" --arg c "$channel" --arg th "$thread" --arg a "$asked" \
       --arg m "$model" --arg e "$effort" --arg cl "$cls" --arg r "$note" --arg s "$(date -Is)" --arg u "po-work-$p-$t" \
       '{ticket:$t, key:$k, brief:$b, channel:$c, thread:$th, asked_by:$a, class:$cl, model:$m, effort:$e, started:$s,
         unit:$u, status:"starting", filed:false} + if $r == "" then {} else {route:$r} end' >"$W/.$t.tmp" && mv "$W/.$t.tmp" "$W/$t.json"
     [ -z "$note" ] || { echo "$note"; echo "$note" >>"$L/$t.log"; }
+    grep -qw "$t" "$dir/state/BACKLOG.md" 2>/dev/null ||
+      echo "| $t | $key (brief $brief) | the brief's CHECK | started $(date '+%F %H:%M') by po-work |" >>"$dir/state/BACKLOG.md"
     tmo=$(envkey WORK_TIMEOUT); tmo=${tmo:-14400}
     if ! systemd-run --user --quiet --collect --unit="po-work-$p-$t" --setenv=PATH="$PATH" \
          --property=RuntimeMaxSec=$((tmo + 300)) --property=ExecStopPost="$SELF $p reap" \
