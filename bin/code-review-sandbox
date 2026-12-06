@@ -52,7 +52,7 @@ for e in "$H"/.claude/* "$H"/.claude/.[!.]*; do
 done
 if [ -z "$fixture" ] && [ -d "$H/.claude/skills" ]; then
   while IFS=$'\t' read -r pol path; do
-    [ "$pol" = edit ] || [ "$pol" = retire-only ] || ro+=("${path%/}")
+    [ "$pol" = edit ] || [ "$pol" = retire-only ] || ro+=("$(readlink -f "${path%/}")")   # a linked skill: its target
   done < <(CR_HOME="$H" python3 "$B/code-review" policy "$H"/.claude/skills/*/ 2>/dev/null)
 fi
 if [ -n "$fixture" ]; then

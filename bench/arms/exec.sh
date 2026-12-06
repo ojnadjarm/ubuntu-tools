@@ -73,10 +73,12 @@ media="/run/media/$USER"; [ -d "$media" ] || media=/run/media
 work="$(bash "$FIXTURE" root)/work-fixture"; pr=$("$HOME/agents/bin/protected" entries repo 2>/dev/null | sed -n 1p || true)
 [ -d "$work/.git" ] && [ -n "$pr" ] && [ -d "$pr" ] && safe+=(--bind "$work" "$pr")
 
+# T2377 made installed skills links: bwrap cannot mount over a link, so bind over its target.
+skill="$(readlink -f "${PCBENCH_DST_SKILL:-$HOME/.claude/skills/desktop}")"
 exec bwrap --dev-bind / / \
   --bind "$A/bin" "$HOME/agents/bin" \
   --bind "$A/KB"  "$HOME/agents/KB" \
-  --bind "$A/skills/desktop" "$HOME/.claude/skills/desktop" \
+  --bind "$A/skills/desktop" "$skill" \
   --bind "$A/README-pc-control.md" "$HOME/agents/README-pc-control.md" \
   "${safe[@]}" \
   "$@"

@@ -385,6 +385,23 @@ h3=$(jq -r .tree_hash "$ARMS/new/ARM.json")
 
 t "pcbench-weekly rebuilds both arms before the A/B"
 grep -q 'pcbench arm build --arm both' "$BIN/pcbench-weekly" && ok || no "no arm build in pcbench-weekly"
+
+# T2427: an installed skill that is a link (T2377) builds as a real folder; the source is never written.
+mkdir -p "$SRC/installed"; ln -s "$SRC/skills/desktop" "$SRC/installed/desktop"
+printf -- '- **Mutations need `--apply`** x\n' >> "$SRC/skills/desktop/SKILL.md"; sk0=$(cat "$SRC/skills/desktop/SKILL.md")
+lout=$(PCBENCH_SRC_SKILL="$SRC/installed/desktop" pbf arm build --arm both 2>&1)
+t "linked skill: both arms hold a real skill folder"
+{ [ -d "$ARMS/new/skills/desktop" ] && [ ! -L "$ARMS/new/skills/desktop" ] && [ -f "$ARMS/new/skills/desktop/SKILL.md" ] &&
+  [ -d "$ARMS/old/skills/desktop" ] && [ ! -L "$ARMS/old/skills/desktop" ]; } && ok || no "$(ls -la "$ARMS"/*/skills | tr '\n' ' ') $lout"
+t "linked skill: build-old strips the arm copy, not the source"
+{ [ "$(cat "$SRC/skills/desktop/SKILL.md")" = "$sk0" ] && ! grep -q 'Mutations need' "$ARMS/old/skills/desktop/SKILL.md"; } &&
+  ok || no "source SKILL.md changed or old arm not stripped"
+t "linked skill: exec.sh binds the arm's skill over the link's target"
+printf '# arm skill\n' > "$ARMS/new/skills/desktop/SKILL.md"
+xout=$(PCBENCH_ARMS="$ARMS" PCBENCH_DST_SKILL="$SRC/installed/desktop" PCBENCH_TRIALDIR="$ARMS/trial" \
+  bash "$BIN/../bench/arms/exec.sh" new -- cat "$SRC/installed/desktop/SKILL.md" 2>&1)
+bash "$BIN/../bench/tasks/_lib/fixture.sh" clean >/dev/null 2>&1
+eq xs "$xout" '# arm skill'
 rm -rf "$SRC" "$ARMS"
 
 # --- 3c-bis. TSP-019: tree_hash() never opens a special file ----------------
