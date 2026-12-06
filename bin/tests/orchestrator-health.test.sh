@@ -17,9 +17,9 @@ WORK=$(mktemp -d)
 TMX=$(mktemp -d /tmp/tmx.XXXXXX)
 BIN="$WORK/agents/bin"; ST="$WORK/agents/sentinel/state"; CALLS="$WORK/calls.log"
 FXS="claude-fx-$$"; FXU="claude-fx-$$.service"
-mkdir -p "$BIN" "$ST" "$WORK/xdg/pc-status" "$WORK/fxbin"
+mkdir -p "$BIN" "$ST" "$WORK/xdg/pc-status" "$WORK/fxbin" "$WORK/proc"
 REAL_TMUX=$(command -v tmux)
-fx() { env -u TMUX TMUX_TMPDIR="$TMX" HOME="$WORK" HARNESS_HOME="$WORK/agents" PC_REBOOT_FILE="$WORK/reboot-required" \
+fx() { env -u TMUX TMUX_TMPDIR="$TMX" HOME="$WORK" HARNESS_HOME="$WORK/agents" PC_REBOOT_FILE="$WORK/reboot-required" PC_PROC="$WORK/proc" \
        XDG_RUNTIME_DIR="$WORK/xdg" ORCHESTRATOR_TMUX_SESSION="$FXS" ORCHESTRATOR_UNIT="$FXU" \
        KEEPALIVE_UNITS=fx-keep.service KEEPALIVE_HTTP=fx=http://127.0.0.1:1/ HARNESS_ENV_LOADED=1 \
        PATH="$BIN:$PATH" CALLS="$CALLS" SENTINEL_STATUS_CMD="$BIN/status-real" SENTINEL_ORCH_WAIT=1 SENTINEL_SETTLE=0 FX_UNIT_ENABLED="${FX_UNIT_ENABLED:-enabled}" "$@"; }
@@ -51,6 +51,7 @@ seed tailscale '{"BackendState":"Running"}'; seed internet reachable; seed dns 1
 seed wifi 'fixture-ssid 3'; seed lock unlocked; seed mode agent; seed screenshot 102400
 seed players none; seed power_profile balanced; seed seat_logins 0; seed idle 1.0
 seed time_to_empty ''; seed claude_sessions 1; seed keepalive "$(printf 'fx-keep.service active\nhttp-fx 200')"
+printf 'MemTotal: 32000000 kB\nMemAvailable: 30000000 kB\nSwapTotal: 1000000 kB\nSwapFree: 1000000 kB\n' >"$WORK/proc/meminfo"   # host swap never leaks in
 seed failed_units ''; seed fleet ''; seed unit_loops ''; seed netdata_alerts none
 printf '#!/bin/sh\nsleep 300\n' >"$WORK/fxbin/claude"   # comm=claude, as the real pane shows
 cat >"$WORK/fxbin/dialog" <<S
