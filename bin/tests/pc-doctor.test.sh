@@ -80,6 +80,9 @@ printf '#!/bin/sh\necho "[{\\"id\\":0}]"\n' >"$DS/pw-dump"
 printf '#!/bin/sh\necho "{\\"BackendState\\":\\"Running\\"}"\n' >"$DS/tailscale"
 printf '#!/bin/sh\ncase "$1" in info) echo 27.0;; esac\n' >"$DS/docker"
 printf '#!/bin/sh\n[ "$*" = "-c import bcc" ] && exit 0\nexec %s "$@"\n' "$(command -v python3)" >"$DS/python3"
+# The T2397 rows: one wifi interface with power save off, a flat pointer.
+printf '#!/bin/sh\ncase "$*" in dev) printf "\\tInterface wlfix0\\n";; *power_save) echo "Power save: off";; esac\n' >"$DS/iw"
+printf '#!/bin/sh\necho "'"'"'flat'"'"'"\n' >"$DS/gsettings"
 chmod +x "$FB"/* "$DS"/*
 # fdoc <doctor args…> — the fixture doctor; LEDGER=, FPROC=, FLOAD=, SLOW= and MODE= override the ledger, /proc,
 # load, the fake pc-slow and the fake `pc mode status` (never|once|always; pc-slow also serial: runs 1 and 3).

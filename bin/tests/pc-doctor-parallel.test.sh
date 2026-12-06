@@ -43,6 +43,9 @@ case "$1" in ps) exit 0;; *) echo "docker $*" >>"$FAKE_STATE/refused"; exit 99;;
 EOF
 printf '#!/bin/sh\ncase " $* " in *" Ping"*) ;; *" GetAddress"*) echo "s \\"unix:path=/fixture\\"";; *) exit 1;; esac\n' >"$DS/busctl"
 for s in pgrep pactl journalctl; do printf '#!/bin/sh\n[ %s = pgrep ] && exit 1\nexit 0\n' "$s" >"$DS/$s"; done
+# The T2397 rows: one wifi interface with power save off, a flat pointer.
+printf '#!/bin/sh\ncase "$*" in dev) printf "\\tInterface wlfix0\\n";; *power_save) echo "Power save: off";; esac\n' >"$DS/iw"
+printf '#!/bin/sh\necho "'"'"'flat'"'"'"\n' >"$DS/gsettings"
 chmod +x "$FB"/* "$DS"/*
 
 # fdoc <jobs> <doctor args…> — the fixture doctor with PC_DOCTOR_JOBS=<jobs>.
