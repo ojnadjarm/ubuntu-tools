@@ -243,7 +243,7 @@ mkdir -p "$WORK/edit/bin" "$WORK/edit/stubs"; cp "$BIN/po-run" "$BIN/polib.sh" "
 cat >"$WORK/edit/stubs/agent-run" <<'STUB'
 #!/usr/bin/env bash
 python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write("#" * 200 + "\n" + t)' "$WORK/edit/bin/po-run"
-d="$HARNESS_HOME/$1"; for r in "$d"/current/*.md; do mv "$r" "$PO_PAPERS/${1#po-}/done/"; done
+true
 STUB
 chmod +x "$WORK/edit/stubs/agent-run"
 po-ask fx "edited mid-run" >/dev/null
