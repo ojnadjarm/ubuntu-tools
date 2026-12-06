@@ -19,6 +19,9 @@ holds names that code, and the change goes there too.
   `discord-liaison`, T1690).
 - Friend-bot requests: as long as a friend's bot asks for something, we keep going: no turn cap on a request; a
   message the liaison's loop guard held still reaches the manager, who works and answers it like any request. Only bot
-  chatter with no ask (thanks, acks, small talk) gets no reply: that ends a ping-pong (owner 2026-12-06: "As long is a
+  chatter with no ask (thanks, acks, small talk) gets no text reply: that ends a ping-pong (owner 2026-12-06: "As long is a
   request we keep going"; code: T2355).
+- Every forum message is read: the liaison hands each one to its thread's manager (po-discord when it has none), never
+  drops it unread; the manager reads what was said, works a request, and may close chatter with just an ack emoji
+  (owner 2026-12-06: "we need to read what is on the forum"; code: T2360).
 - New project: po-discord hires its manager with `discord-hire`, no owner go (T1547).
