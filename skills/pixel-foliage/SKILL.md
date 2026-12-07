@@ -9,7 +9,7 @@ description: Make AAA pixel-art foliage the T715 way - trees (oak, willow, conif
 
 Origin: T715 (rebuilt from zero after the owner rejected T710/T713: "hot air animation", "I don't see leaf").
 Guide: `guide pixel-foliage`. Design: `~/agent-work/research/2026-10-20/T715/` (RESEARCH.md, ARCH.md, rounds/CRITIQUE.md).
-The old displacement method lives in `legacy/` (scripts, shaders, selftest, old SKILL as README.md). `scripts/species.py`
+The old displacement method lives in `legacy/` (scripts, shaders, selftest). `scripts/species.py`
 is only a shim that re-exports the legacy `PRESETS` for pixel-scene's `foliage_bridge`; new code imports `plants`.
 
 ## Workflow

@@ -53,7 +53,6 @@ The `set-moodle-harness` skill no longer wires hooks itself — it verifies them
 ## Not touched, ever
 
 - `~/.claude/CLAUDE.md` — the user's own global instructions.
-- `~/.claude/skills/eye/SKILL.md` — a symlink into `~/the-dark-eye`, a separate project.
 - `~/.claude/hooks/*` owned by the Moodle harness (`moodle-*.sh`), and `~/.claude/settings.local.json`.
 
 ## Known Claude-only pieces
@@ -76,8 +75,7 @@ pass; they are true only for this adapter.
 - The Playwright MCP is registered as
   `~/agents/bin/playwright-mcp --config ~/.claude/playwright-mcp.json` (user scope); MCP config
   changes reach only **new** sessions.
-- The portable skills are symlinked into `~/.claude/skills/`; `~/.claude/skills/eye/SKILL.md` is
-  a symlink into `~/the-dark-eye` and is never touched by `install`.
+- The portable skills are symlinked into `~/.claude/skills/`.
 - `bin/baseline.sh` tars `$HARNESS_CONTEXT_DIR/{settings.json,hooks,skills,*.md}` before a config
   change.
 - `claude agents --json` is what `agents-stop` and `pc status` use to find background runs, and

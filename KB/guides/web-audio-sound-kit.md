@@ -8,7 +8,7 @@ Ticket: T57 · Last verified: 2026-11-03 (T1414 third pass: 27 combat cues + duc
 - A page needs soft UI sound: taps, chimes, whooshes, ambient beds that follow a live value (mic level, state).
 - Start from `~/the-dark-eye/body/src/remote-www/sound.js` (286 lines, one IIFE, `window.Sound.create()`), and invoke the
   `ui-sound-design` skill for the describe-generate-listen-refine loop and its rulebook.
-- A fixed spoken word or clip is not synthesis: see `eye-ack-tts-clip.md`. The dashboard does not have the kit yet (T57 scope:
+- A fixed spoken word or clip is not synthesis (/kokoro-narration). The dashboard does not have the kit yet (T57 scope:
   second pass only after the owner likes it).
 
 ## The path we took

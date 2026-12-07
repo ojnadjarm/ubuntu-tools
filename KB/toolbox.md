@@ -2,8 +2,7 @@
 
 Every agent reads this before building anything. If a line here answers your question, do not
 re-derive it. Deeper detail: `~/agents/KB/machine.md`, `~/agents/KB/quirks.md`,
-`~/agents/README-pc-control.md`, `~/agents/RUNNER.md`, `~/agents/FLEET.md`,
-`~/the-dark-eye/RUNBOOK.md`.
+`~/agents/README-pc-control.md`, `~/agents/RUNNER.md`, `~/agents/FLEET.md`.
 
 ## 0. Roles: user vs owner
 - **The user** — whoever is talking to an agent right now (voice or terminal); use this noun in instruction files.
@@ -61,106 +60,6 @@ read-only without `--apply`; the ledger, `pc undo` and the guard exits are in
 - `agents-log --pc [--since 24h]` prints your pixel:text ratio; `pc status --json` carries
   `pc_look_ratio_24h`. Target: one screenshot per task, not per step.
 
-## 3. The Eye (`~/the-dark-eye`)
-
-- `eye` = `~/.local/bin/eye` → `~/the-dark-eye/bridge/relay/eye-tap` → `bridge/eye.sh` (installed by `bridge/relay/install.sh`). `eye help`. Commands: `speak <text>`, `listen`,
-  `listen-loop`, `mic [on|off]`, `status <id> working|done|error <label>`, `status` (list them),
-  `ack` (a voice line that needs no words: the page nods and plays a pre-rendered "Understood", T63),
-  `show <title> <file|-> [--ask]`, `health`. **Orbiters are automatic**: the `SubagentStart` /
-  `SubagentStop` hooks (`~/agents/bin/orbit-hook`) light one per subagent, labelled with the Agent
-  call's description (start it with the ticket: "T58 …"), and put it out when it ends;
-  `sentinel-check` runs `orbit-hook sweep` every 15 min to put out any whose transcript has been
-  still for 30 min. The body replays its set on every renderer `ready` and pushes each change to
-  the phone page (≤ 0.2 s). Never hand-send `eye status` for agents: it doubles the orbiter.
-  The `/eye` skill (in the agent CLI's skills dir) is how a session gets the owner's voice:
-  `eye health`, then the **Monitor** tool running `eye listen-loop` persistently.
-- **The TV going off is never detected — say it**: `eye tv off` blanks the eye (0 render ticks,
-  ~21 points of gnome-shell back), `eye tv on` / `eye tv auto` bring it back, `eye tv` prints the
-  mode and `eye health` carries it. Persisted across a restart. The Samsung keeps HPD, EDID and
-  ELD up in standby, so no sysfs/DDC/ELD rung can see it (EF10, `KB/quirks.md`).
-- Units: `dark-eye.service` (node `body/src/main.js` → bridge on 127.0.0.1:8642, forked voice worker,
-  spawned `render/target/release/eye-render`), `dark-eye-failed.service` (pushes the owner). Logs: `journalctl --user -u dark-eye -f`.
-- Render socket: `$XDG_RUNTIME_DIR/dark-eye/render.sock`, one JSON object per line; override with
-  `DARK_EYE_RENDER_SOCK`. Env flags: `DARK_EYE_IDLE_FPS` (60 on the GPU, 30 in software),
-  `DARK_EYE_STATS=1` (fps/ms lines), `DARK_EYE_DEBUG=1` (unredacted speech), `DARK_EYE_GPU`
-  (`0` software, `1` force, unset = GPU), `DARK_EYE_GPU_FAIL_AFTER` (fallback test hook),
-  `DARK_EYE_DDC`, `DARK_EYE_DDCUTIL`, `DARK_EYE_DISPLAY_SYSFS`, `DARK_EYE_PARITY_DIR`.
-- **Backend, since G07 (2026-09-06): the GPU.** `eye-render` is one binary with two backends and
-  draws through EGL + GL ES on the Iris Xe by default, falling back to its cairo software renderer
-  by itself if EGL/GL fails at start or mid-run. Which one is live:
-  `journalctl --user -u dark-eye -n 200 --no-pager | grep -E 'EGL|backend |eye up at'` →
-  `[eye-render] backend gpu` and `eye up at 1010,372 (340x380) on HDMI-1 (gpu)`; the same word is
-  the `backend` field of `ready`. Unit idle: **2.0 % of a core, 103 MB RSS / 48 PSS at 60 fps**
-  (software was 3.3 % / 30 MB at 30). First frame `Started` → `eye up at`: **0.31 s**.
-  Rollback, no rebuild: `systemctl --user edit dark-eye` → `[Service]` `Environment=DARK_EYE_GPU=0`
-  → `systemctl --user restart dark-eye` (`systemctl --user revert dark-eye` undoes it).
-  Full block: `RUNBOOK.md` "GPU backend".
-- **The page, phone and desktop (R04 2026-09-06, M11 · M12 2026-09-15)**:
-  `https://$HARNESS_TAILNET_FQDN:8644/` — tap to talk into the same ear, replies come back on it
-  (`eye speak --to remote`). Tailnet only via `tailscale serve`, loopback bind, login is the
-  body's `secret`. **A turn survives a browser tab switch** (M11): the tab reads `● listening`
-  while it records, the upload is counted off the worklet, the turn cap is 300 s / 10 MB, an
-  iPhone's `mute` pauses instead of losing it, and a "keep visible" glyph puts the eye in a Document-PiP
-  window where the browser has it. **Every Eye line has a ▶ glyph** (M12): the ring's bytes
-  while they last, else the body says those words again **to the page only** — which is also how
-  a reply waiting in audio notes mode is heard without a sound in the room. **Two modes, the
-  Eye's own and global to every channel** (M14): `call` plays a reply as it arrives, `audio
-  notes` leaves it waiting for his ▶ — `eye mode [call|notes]`, `eye health` carries it, and
-  `eye quiet on|off` is the old name of the same thing. RUNBOOK.md "Remote (the page — phone and desktop)"; silent
-  end-to-end: `bash ~/the-dark-eye/body/test/e2e-remote.sh` (needs the live `remotePort`; a
-  sandbox drops it — drive the page with `remote.js` in-process on a loopback port instead).
-- **A hand-run body or eye: `body-sandbox`, never the recipe by hand** (EF06,
-  `body/scripts/body-sandbox` → `~/.local/bin/body-sandbox`). It is the only sanctioned way to run
-  a second body or a bare `eye-render`; typing `DARK_EYE_RENDER_SOCK=`/`XDG_CONFIG_HOME=`/
-  `node src/main.js` by hand is what hijacked the owner's eye on 2026-09-06 (E29).
-  - `eval "$(body-sandbox up --name <ticket> --eye offscreen --stats --audio null)"` — a second body with its own
-    config and port (8643+, **`remotePort` dropped**: never a second tailnet listener), its own
-    `render.sock`, its own `orbiters.json`, its own state dir and its own `module-null-sink`, all
-    under `$XDG_RUNTIME_DIR/dark-eye/sandbox/<name>/`. Up in **~0.2 s**; it exports
-    `DARK_EYE_CONFIG` (so `eye health`/`eye speak` talk to the sandbox), `MEASURE_PIDS` and
-    `BODY_PID`. `--eye off` runs a body with no renderer at all. Without `--name` the name is
-    `sb-<pid>` (unique); a name already up fails and prints `export DARK_EYE_CONFIG=/nonexistent;
-    false`, so an eval'd session cannot reach the live body by mistake.
-  - **An agent's shell resets its environment between bash calls**, so the `eval` is gone on the
-    next call and the next `eye speak` hits the **live** body — that is how a sentence was spoken
-    in the owner's room on 2026-09-15. Re-`eval "$(body-sandbox env --name <n>)"` inside *every*
-    bash call that touches the sandbox, or prefix each command with `DARK_EYE_CONFIG=…`.
-  - `body-sandbox eye [--dump PNG --scene S] [--demo --busy] [--gpu 0|1] [--stats] [--seed N]
-    [--seconds N]` — a bare `eye-render` on a dead socket, **always** the offset the script
-    derives from RandR at launch; no caller-supplied `--x-offset` is accepted. `place()` puts the
-    eye at `largest.x + largest.w - 356 + offset`, so a *fixed* offset is only offscreen on the
-    output it was calibrated for: `-1400` was offscreen on the 1366-wide TV and put the eye at
-    **x = 164 on the laptop panel with the TV off** (2026-09-15). The script now computes an
-    offset that misses every output (1920 wide alone → -2244, x = -680). Its dead socket must be
-    inside `$XDG_RUNTIME_DIR/dark-eye/sandbox` and `--dump` an absolute `*.png` there or under
-    `/tmp` — an ambient `DARK_EYE_RENDER_SOCK` pointing at a note used to **delete that note**.
-    Scenes the binary actually has: `caption`, `resolved`, `heard-caption`, `rings`, `agents`
-    (there is no `idle` scene). `DARK_EYE_SEED=<n>` makes both backends draw the same frame.
-  - `eval "$(body-sandbox restart --name <ticket>)"` — the same body again on the same dir, config,
-    port and sink: `mode.json`, `active.json` and `state/` survive, which is how "this is read back
-    on boot" is checked by hand (`eye mode notes` → `restart` → `eye mode` is still `notes`). `up`
-    wipes the dir, so the same sequence with `up` loses it. Needs `--name`; non-zero if it is not up.
-  - `body-sandbox status | logs [-f] | env | down --name N|--all` — `down` needs an explicit name
-    (no shared default); `env`/`logs` need one unless a single sandbox exists. `down` kills by PID (node, then any
-    surviving `eye-render`), unloads the sink it loaded, removes the dir and exits 1 if anything
-    survived. Down in ~0.15 s. `up` and `eye` **exit 2** if the socket resolves to the live
-    `render.sock`. Test: `bash ~/agents/bin/tests/run.sh` (or `body/test/body-sandbox.test.sh`);
-    guards on a stub: `bridge/tests/body-sandbox-guards.test.sh`.
-- **`agent-preflight` is the first command of every Dark-Eye agent** (`~/agents/bin`, **0.08–0.16 s**):
-  unit state + `NRestarts` + backend + last `eye up at`, `eye health`, dirty-file count, any hand-run
-  body outside the unit cgroup (sandboxes listed apart), the working orbiters, and hour/sink/buds/
-  pipewire `log.level` — the six things every agent used to re-derive. It **exits 1 when the tree is
-  dirty or a hand-run body is live**: do not restart. `--brief` prints the six lines only.
-  - Backend parity: `cargo test parity` in `body/render` — surfaceless EGL FBO + `glReadPixels`,
-    `Rng::seeded(0x2545F491)`, per-region PSNR, PNGs and an amplified diff in `DARK_EYE_PARITY_DIR`
-    (default `target/parity/`). `LIBGL_ALWAYS_SOFTWARE=1` runs it on llvmpipe.
-- Measurement: `body/scripts/measure.sh --state idle|speaking|mic|tvoff [--seconds N] [--append]` —
-  CPU %/process, RSS/PSS, GPU busy, RC6, fps. `MEASURE_PIDS=<pids>` for a hand-run body,
-  `MEASURE_PROC=<dir>` for fixtures. **`speaking` and `mic` refuse without `--allow-sound` — the owner
-  may be asleep.** Same night rule for anything that makes noise or lights the TV.
-- **Speak without interrupting**: the body holds speech while his mic is open (buds or phone)
-  and for 1.5 s after, then says it in order; just `eye speak`. `eye health` shows `held`.
-
 ## 4. Audio and Bluetooth
 
 - `pc spotify status|play|pause|toggle|next|prev|vol|seek|open|output|search|library|auth` — MPRIS for
@@ -217,7 +116,7 @@ read-only without `--apply`; the ledger, `pc undo` and the guard exits are in
   `ci-window` (exit 1 in the nightly CI window 00:50–01:50: `ci-window && <heavy run>`; `--quiet` waits until the 1-min load < 4, cap 30 min),
   `quiet-gate` (one quiet-machine rule: rc 0 when load1 < `--max-per-cpu F` × nproc (default 0.25) or `--max-load1 N`, rc 3 busy; `--gpu [PCT]` also busy when the user's other GPU clients (gnome-shell/Xwayland excluded, i915 fdinfo) keep the render engine > PCT % (default 15) over 1 s, `--json` adds `gpu_busy_pct`; `--wait S`, `--json`; game-ci, perfgate, cpp-ci, gamedev-perf, motion-video build use it; sourceable `qg_load1`, `qg_gpu_pct`),
   `playwright-mcp` (headless unless `PW_HEADED=1`, `PW_PROFILE=<name>`).
-- Skills: `/desktop` (pc), `/browser` + `/moodle-web` (Playwright MCP), `/eye`, `/moodle-ci`,
+- Skills: `/desktop` (pc), `/browser` + `/moodle-web` (Playwright MCP), `/moodle-ci`,
   `/moodle-docs` (offline moodledev.io mirror — never web-fetch it), `/moodle-guidelines`,
   `/moodle-install`, `/moodle-pluginskel`, `/set-moodle-harness`, `/i-have-adhd`.
 
@@ -254,6 +153,7 @@ Runner, orchestrator, CI:
 - `orchestrator-pulse` (hourly idle-prompt nudge), `pulse-5h-reset` (a pulse after each 5-hour window reset).
 - `orchestrator-handover` (hand-run `claude --continue` → the unit), `orchestrator-login-watch` (push on login loss),
   `orchestrator-update-restart` (nightly move onto the installed Claude Code).
+- `agent-preflight [--brief]` — Dark-Eye state, rules, commands; --brief: state only (the Eye is retired since 2026-11-28).
 - `idle-compact` (5-min timer: `/compact` into an idle tmux Claude session before its cache expires; `idle-compact status`).
 - `fleet-ci-daily` (nightly `bin/tests/run.sh -j 8`), `tier-nightly` (what tiered tickets skipped), `ci-autofix <cmd>`
   (one fixer per cause on red), `ailearning-ci-daily` (ailearning suite on a throwaway copy).

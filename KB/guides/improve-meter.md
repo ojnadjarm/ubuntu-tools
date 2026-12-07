@@ -7,7 +7,6 @@ Ticket: T48-L1 · Last verified: 2026-10-20 (timer enabled, next 06:45; metrics.
 ## When to use
 You need the loop's daily numbers (orchestrator context per turn, headless cache_creation per run, `pc doctor` wall,
 pcbench pass rate, corpus WER, idle watts) or a before/after row for an improve ticket's keep-or-roll-back check.
-Not for per-turn voice latency (use `eye-latency`).
 
 ## The path we took
 `bin/improve-meter` is a read-only Python script: it prints a header and one TSV row over the last 24 h.
