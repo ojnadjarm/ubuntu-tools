@@ -26,4 +26,13 @@ python3 ~/.claude/skills/context-rot/selftest.py $OUT/corpus.jsonl   # offline o
 - Hand-written text in `results.md` (outside the `ctxrot:auto` markers) and edits to `page/index.html` survive a rerun;
   set the proposed limit with `<body data-proposed="NNN000">`.
 - `ctxrot`/`drop-link` live in `~/agents/bin`, which may not be on PATH: use full paths. A changed variant keeps its own mode name.
-- Pitfalls and numbers: `~/agents/KB/guides/context-rot-test.md`.
+- Not for public benchmark scores or multi-step reasoning quality. Results: `~/agent-work/research/2026-09-27/T129/results.md`.
+
+## Pitfalls (measured)
+- A trial can take 2 API calls and double its input (800k hard → 1.63M tokens); `report` drops rows ≥ 1.5x target from the mean.
+- Opus 5.5 saturates it (63/63 at 32k-970k): flat means no retrieval drop, not no reasoning drop. Use stress16 at effort low (control 74 %).
+- Prompt arms (T144, T146) were within noise (1 SE ≈ 9.5 points); quote-first trips a `reasoning_extraction` classifier (6/7 at 800k).
+- Sonnet 5.5 `[1m]` stress16: 76 % at 500k, 72 % at 800k, 13 points under Opus 5.5 low.
+- 6 parallel 500k/800k runs hit the plan's 429 after 10 calls; a 429 is not a model call, keep it out of a call cap.
+  Match `api_error_status":429`: a bare `"429" in err` matches `duration_ms`.
+- Cost: ~$0.8 per 100k input tokens uncached; 28 trials took 10 min and $130 list price; 970k: 14.4 s a call.

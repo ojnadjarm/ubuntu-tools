@@ -22,4 +22,12 @@ Triggers: he corrected you, he stated a preference, a decision was taken, a meas
 3. Gate after any change to the network, its concepts or carriers: `memory check --recall` exit 0 (beats the control arm).
 4. Kill switch: `MEMORY_RECALL=off`. Sunday digest: the `recall:` line `memory apply` prints.
 
-Guides: `~/agents/KB/guides/agent-memory.md` (`guide agent-memory`), `~/agents/KB/guides/memory-recall.md` (`guide memory recall`).
+## Pitfalls
+- `claude -p` drops an unapproved `@~/memory/...` import from a repo's CLAUDE.md (M00): `memory load` and the brief's `Memory:` line are the sure paths.
+- A card reword that drops a quiz row's must words turns it red later (T1766): reword the question in the same edit.
+- Re-asks in one chunk are not independent votes: re-ask a red alone (T1769).
+- `memory check --live` draws only questions whose must words are in the loaded text, not ones a `→ topic` file alone answers.
+- A must cell is `a;b` (every word) or `a|b` (any word).
+- `MEMORY.md` holds no index until the keeper's first apply writes `INDEX.md`.
+
+Guide: `guide memory recall`. Design: `~/agent-work/research/2026-11-10/T1599/`.

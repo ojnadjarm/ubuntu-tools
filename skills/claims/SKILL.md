@@ -14,4 +14,8 @@ Triggers: parallel agents collide, parallel-agent board, flock, FILE-CLAIMS.md.l
 5. `claims check` is the `pc doctor` WARN row (exit 2 when a row is stale).
 
 Rules: never edit the board by hand while agents run (the CLI holds the lock). Rows with `pin` or `do not move` never expire;
-nothing under 24 h is ever dropped (CLAIMS_STALE_H cannot go lower). Guide: `~/agents/KB/guides/file-claims.md`.
+nothing under 24 h is ever dropped (CLAIMS_STALE_H cannot go lower). Not for owner to-dos (`owner-todo`) or pushes (`pc need`).
+
+## Pitfalls
+- Verifiers read `claims diff T<n>`: `git diff` mixes tickets (T946). A path claimed before its snapshot shows `no baseline: <path>`: read it with `git diff`.
+- A glob counts as its directory: overlap checks over-report rather than miss.

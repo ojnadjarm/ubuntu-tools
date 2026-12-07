@@ -1,6 +1,6 @@
 # query (a real Agent description, last 14 days)	relevant guides/skills ("-" = nothing in the KB fits; /name = skill)
 T379 guides at subagent start	orbit-hook-orbiters
-T378 file claims expire	file-claims,/claims
+T378 file claims expire	/claims
 T376 wait-for nudge	wait-for-and-stuck-loops
 T381 brief CHECK CLI	brief-check
 T372 owner-todo page	owner-todo,/owner-todo
@@ -20,7 +20,7 @@ T272 lesson board	lesson-board
 T271 ailearning single site	local-sites,learning-site-repo
 T147 finance tracker build	finance-month,/finance-month
 T134 invoicing tool and skill	invoice,/invoice
-T129 context-rot test	context-rot-test,/context-rot
+T129 context-rot test	/context-rot
 work project keepalive (T269)	workproj-keepalive
 Need-you resolve verb (T264)	need-resolve,/need-resolve
 Migration runbook (T246)	migration

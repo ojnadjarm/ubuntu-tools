@@ -227,7 +227,7 @@ def unclaimed(ticket, cwd):
             bad.append(f)
     if not bad:
         return {}
-    print(f'red: {ticket} changed {len(bad)} file(s) with no claim row; `claims add {ticket} <paths>` before editing (guide file-claims):')
+    print(f'red: {ticket} changed {len(bad)} file(s) with no claim row; `claims add {ticket} <paths>` before editing (skill /claims):')
     print('\n'.join(f'  {f}' for f in bad))
     return {'unclaimed': bad}
 
