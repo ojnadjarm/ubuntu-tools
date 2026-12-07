@@ -205,6 +205,8 @@ t_ipct=$(( ${t_itot:-0} > 0 ? 100 * (t_itot - t_ifree) / t_itot : 0 ))
 IFS=$'\t' read -r r_ramav r_ramtot r_swap r_swpct < <(awk '/^MemAvailable:/{a=$2} /^MemTotal:/{t=$2}
      /^SwapTotal:/{s=$2} /^SwapFree:/{f=$2}
      END{printf "%d\t%d\t%d MB / %d MB\t%d\n", a/1024, t/1024, (s-f)/1024, s/1024, (s>0 ? 100*(s-f)/s : -1)}' "$PC_PROC/meminfo")
+# Memory PSI "some avg300", whole percent; 0 without PSI.
+r_psi=$(awk '/^some /{sub(/.*avg300=/, ""); printf "%d", $1}' "$PC_PROC/pressure/memory" 2>/dev/null); : "${r_psi:=0}"
 read -r r_load l5 l15 _ </proc/loadavg
 r_temp=$(sensors -j 2>/dev/null | jq -r '[..|objects|to_entries[]|select(.key|test("^temp[0-9]+_input$"))|.value]|max // 0' 2>/dev/null)
 r_temp=${r_temp%%.*}; : "${r_temp:=0}"
@@ -349,6 +351,9 @@ gate orchestrator _orch_bad
 # band <tag> <value> <warn-at> <fail-at> — WARN/FAIL once value reaches the threshold, else OK.
 band() { if [ "$2" -ge "$4" ]; then V[$1]=FAIL; elif [ "$2" -ge "$3" ]; then V[$1]=WARN; else V[$1]=OK; fi; }
 if [ "$r_swpct" -lt 0 ]; then V[swap]=-; else band swap "$r_swpct" 80 95; fi
+# A full swap of idle pages is a WARN; a FAIL needs memory pressure: < 10 % RAM available or PSI some avg300 >= 10 % (T2461).
+_mem_pressed() { [ $((r_ramav * 100)) -lt $((r_ramtot * 10)) ] || [ "$r_psi" -ge 10 ]; }
+[ "${V[swap]}" = FAIL ] && ! _mem_pressed && V[swap]=WARN
 band tmp_inodes "$t_ipct" 70 80
 # Failed units that are known harmless and stay failed by design; space-separated, empty by default.
 FAILED_UNITS_IGNORE=${FAILED_UNITS_IGNORE:-}
@@ -404,6 +409,7 @@ _await netdata_alerts
 h_nd_crit=(); h_nd_warn=(); h_nd_ok=0; h_nd_oomk=(); h_nd_oom=
 while read -r _s _a; do
   [[ $_a = mem.oom_kill.* ]] && { h_nd_oomk=("$_s" "$_a"); continue; }
+  [ "$_s $_a" = "CRITICAL mem.swap.used_swap" ] && ! _mem_pressed && _s=WARNING
   case $_s in CRITICAL) h_nd_crit+=("$_a");; WARNING) h_nd_warn+=("$_a");; none) h_nd_ok=1;; esac
 done < <(cached netdata_alerts 60 _netdata)
 # The oom_kill alarm cannot tell a run.sh fixture's memcg kill from a real one; `pc kernel oom` can.
@@ -672,7 +678,7 @@ add power profile "$(slow power_profile 60 _profile)"
 add power lid "$p_lid"
 
 add resources ram_available "${r_ramav} MB of ${r_ramtot} MB" "${V[ram]}"
-add resources swap "$([ "$r_swpct" -ge 0 ] && echo "$r_swpct% ($r_swap)" || echo none)" "${V[swap]}"
+add resources swap "$([ "$r_swpct" -ge 0 ] && echo "$r_swpct% ($r_swap), PSI some300 $r_psi%" || echo none)" "${V[swap]}"
 add resources disk_root "${r_disk}% used, ${r_dfree} free" "${V[disk]}"
 # The top-level /tmp entries with the most files, read only once inode use is high.
 _tmp_top() { find "$TMP_ROOT" -xdev -mindepth 1 -printf '%P\n' 2>/dev/null | sed 's|/.*||' | sort | uniq -c | sort -rn | head -3 | sed -E 's/^ *([0-9]+) (.*)/\2 \1/' | paste -sd, | sed 's/,/, /g'; }

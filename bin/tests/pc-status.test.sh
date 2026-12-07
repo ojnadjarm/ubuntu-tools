@@ -176,6 +176,9 @@ case "$*" in *alarms*) cat "$ALARMS";; *) printf 200;; esac
 S
 chmod +x "$WORK/fbin"/*
 printf 'MemTotal: 32000000 kB\nMemAvailable: 30000000 kB\nSwapTotal: 1000000 kB\nSwapFree: %s kB\n' 10000 >"$WORK/proc/meminfo"
+# psi <avg> — memory PSI "some" at <avg> in every window; the fault fixture runs under pressure (T2461).
+psi() { mkdir -p "$WORK/proc/pressure"; printf 'some avg10=%s avg60=%s avg300=%s total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n' "$1" "$1" "$1" >"$WORK/proc/pressure/memory"; }
+psi 25.00
 printf '{"alarms":{"mem.swap.used_swap":{"status":"CRITICAL"},"system.post_update_reboot_status.x":{"status":"WARNING"}}}' >"$WORK/alarms-crit.json"
 printf '{"alarms":{"system.post_update_reboot_status.x":{"status":"WARNING"}}}' >"$WORK/alarms-warn.json"
 printf '*** System restart required ***\n' >"$WORK/reboot-required"
@@ -272,6 +275,20 @@ has "fresh sentinel tick is OK"           "$(st "$j" agents sentinel_age)" "OK 0
 nf=$(jq '[.sections[][]|select(.state=="FAIL")]|length' <<<"$j")
 [ "$(jq .fails <<<"$j")" = "$nf" ] && ok "WARN rows are not counted as failures" || nok "WARN not counted" "fails=$(jq .fails <<<"$j") FAIL rows=$nf"
 has "no reboot-required file is OK none"  "$(st "$jt" host reboot_required)" "OK none"
+# T2461: a 99 % swap and netdata's used_swap CRITICAL are a FAIL only under memory pressure
+# (RAM available < 10 % or PSI some avg300 >= 10); idle swapped pages with RAM to spare are a WARN.
+sw() { printf 'MemTotal: 32000000 kB\nMemAvailable: %s kB\nSwapTotal: 1000000 kB\nSwapFree: 10000 kB\n' "$1" >"$WORK/proc/meminfo"; psi "$2"; }
+sw 30000000 0.00; jn=$(ALARMS="$WORK/alarms-crit.json" run_faults --json); bn=$(run_faults --brief)
+has "swap 99%, RAM 93% free, PSI 0: swap WARN"       "$(st "$jn" resources swap)" "WARN 99%"
+has "swap 99%, RAM 93% free, PSI 0: used_swap WARN"  "$(st "$jn" host netdata_alerts)" "WARN 2 WARNING"
+case "${bn##*FAIL=}" in *swap*|*netdata*) nok "no pressure: brief FAIL has no swap/netdata" "$bn";; *) ok "no pressure: brief FAIL has no swap/netdata";; esac
+sw 1600000 0.00; jl=$(ALARMS="$WORK/alarms-crit.json" run_faults --json)
+has "swap 99%, RAM 5% free: swap FAIL"               "$(st "$jl" resources swap)" "FAIL 99%"
+has "swap 99%, RAM 5% free: used_swap FAIL"          "$(st "$jl" host netdata_alerts)" "FAIL 1 CRITICAL, 1 WARNING: mem.swap.used_swap"
+sw 30000000 12.00; jp=$(ALARMS="$WORK/alarms-crit.json" run_faults --json)
+has "swap 99%, PSI some300 12: swap FAIL"            "$(st "$jp" resources swap)" "FAIL 99%"
+has "swap 99%, PSI some300 12: used_swap FAIL"       "$(st "$jp" host netdata_alerts)" "FAIL 1 CRITICAL, 1 WARNING: mem.swap.used_swap"
+printf 'MemTotal: 32000000 kB\nMemAvailable: 30000000 kB\nSwapTotal: 1000000 kB\nSwapFree: %s kB\n' 150000 >"$WORK/proc/meminfo"; psi 25.00
 # T398: a reboot flag without its .pkgs list is read quietly. T466: a fresh box (no USER, no
 # KEEPALIVE_*) runs quietly and lists no keepalive row.
 mkdir -p "$WORK/rb"; printf '*** System restart required ***\n' >"$WORK/rb/reboot-required"

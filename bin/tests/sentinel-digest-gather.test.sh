@@ -31,14 +31,16 @@ printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"%s/push.log"\n' "$SB" >"$ST
 chmod +x "$ST"/*
 for n in pc agents-log notify-owner; do is "selftest: $n is the stub" "$(PATH="$ST:$PATH" command -v $n)" "$ST/$n"; done
 R="$SB/REPORT.md"; H="$A/sentinel-digest/state/history.tsv"
-gather() { HARNESS_HOME="$A" PATH="$ST:$PATH" bash "$G" --report "$R" "$@" 2>"$SB/err"; }
+# T2461: a full swap is a fact on the trend line, read from meminfo.
+mkdir -p "$SB/proc"; printf 'MemTotal: 32000000 kB\nMemAvailable: 30000000 kB\nSwapTotal: 1000000 kB\nSwapFree: 10000 kB\n' >"$SB/proc/meminfo"
+gather() { HARNESS_HOME="$A" PC_PROC="$SB/proc" PATH="$ST:$PATH" bash "$G" --report "$R" "$@" 2>"$SB/err"; }
 
 gather; is 'a run: exit 0' "$?" 0
 is 'REPORT has 5 lines' "$(grep -c . "$R" 2>/dev/null)" 5
 grep -q '^- Incidents: 1 in 24 h (1 cleared or fixed, 0 escalated). Doctor FAIL: roster = MISMATCH fixture.$' "$R" 2>/dev/null && ok 'incidents and doctor FAIL rows' || nok 'incidents and doctor FAIL rows' "$(sed -n 1p "$R" 2>&1)"
 grep -qE '^- Runaway: (killed 1, removed 2|removed 2, killed 1)\.$' "$R" 2>/dev/null && ok 'runaway counts the window only' || nok 'runaway' "$(sed -n 2p "$R" 2>&1)"
 grep -q '^- Agent runs: 3, not exit 0: other 1\. Tokens: 40 turns, mean ctx 1,000, cacheR 22.0 M, out 4.0 k\. Top 3 token sinks: bbbbbbbb 9.5 M, dddddddd 7.0 M, aaaaaaaa 5.0 M\.$' "$R" 2>/dev/null && ok 'runs, failed runs, tokens, top 3' || nok 'runs line' "$(sed -n 3p "$R" 2>&1)"
-grep -q '^- Disk 49% (was 48%), battery 59% on AC, SMART PASSED, wear 7% (flat), bhealth 72% (flat)\.$' "$R" 2>/dev/null && ok 'trend vs yesterday' || nok 'trend' "$(sed -n 4p "$R" 2>&1)"
+grep -q '^- Disk 49% (was 48%), swap 99%, battery 59% on AC, SMART PASSED, wear 7% (flat), bhealth 72% (flat)\.$' "$R" 2>/dev/null && ok 'trend vs yesterday' || nok 'trend' "$(sed -n 4p "$R" 2>&1)"
 is 'one push' "$(grep -c . "$SB/push.log" 2>/dev/null)" 1
 p=$(sed 's/^-t daily digest //' "$SB/push.log" 2>/dev/null); ev 'the push is <= 200 chars and names the failure' '[ -n "$p" ] && [ "${#p}" -le 200 ] && grep -q "failed: other 1" <<<"$p"'
 is 'one history line for today' "$(grep -c "^$(date +%F)	49	59	1	3	PASSED	7	72$" "$H")" 1

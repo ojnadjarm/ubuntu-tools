@@ -20,6 +20,8 @@ field() { grep -oE "(^| )$1=[^ ]*" <<<"$st" | head -1 | cut -d= -f2 | tr -d '%';
 disk=$(field disk); smart=$(field smart); wear=$(field wear); bh=$(field bhealth)
 power=$(awk '{print $1}' <<<"$st"); batt=$(awk '{print $2}' <<<"$st" | tr -d '%')
 [ -n "$disk" ] && [ -n "$batt" ] || die "pc status --brief has no disk= or battery: $st"
+# Swap use is a fact, not a fault: pc status FAILs it only under memory pressure (T2461).
+swap=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{if (t > 0) printf "%d", 100*(t-f)/t}' "${PC_PROC:-/proc}/meminfo" 2>/dev/null)
 
 doc=$(pc doctor --quick --json 2>/dev/null)
 fails=$(jq -r '.[] | select(.status == "FAIL") | "\(.name) = \(.detail)"' <<<"$doc" 2>/dev/null) || die "pc doctor --quick --json gave no JSON"
@@ -54,7 +56,7 @@ owner="nothing to decide"
 { echo "- Incidents: $inc in 24 h ($cleared cleared or fixed, $escal escalated). Doctor FAIL: $( [ -n "$fails" ] && paste -sd';' <<<"$fails" | cut -c1-300 || echo none)."
   echo "- Runaway: ${run:-none}."
   echo "- Agent runs: $runs, $( [ -n "$bad" ] && echo "not exit 0: $bad" || echo "all exit 0"). Tokens: $total. Top 3 token sinks: ${top3:-none}."
-  echo "- $(trend "$disk" 2 Disk), battery $batt% on $power, SMART $smart, $(trend "$wear" 7 wear), $(trend "$bh" 8 bhealth)."
+  echo "- $(trend "$disk" 2 Disk),${swap:+ swap $swap%,} battery $batt% on $power, SMART $smart, $(trend "$wear" 7 wear), $(trend "$bh" 8 bhealth)."
   echo "- Owner: $owner."
 } >"$report"
 
