@@ -4,6 +4,7 @@
 build                 fixture repo + A/B/C condition commits per task, skills copies, overlay masks, manifest.json
 prove                 the tree proof: A, B, C differ only in allowlisted text paths, non-.md sha256 equal
 start <t> <c> <dir>   a fresh replicate: one root commit holding the condition tree, its own overlay layers
+clean <dir>|--orphans remove a replicate and its store, or every store left by a removed replicate
 run <dir> -- cmd…     cmd inside bench/slim-compare/sandbox.sh, network only to the Claude API, real trees guarded
 guard snap|cmp <file> [roots…]   real-tree snapshot (HEAD, git status, mtimes) and compare; exit 90 on a difference
 
@@ -45,9 +46,11 @@ def git(*a, repo=AGENTS, inp=None, env=None, text=True):
     return p.stdout
 
 
-def ident():
-    return {"GIT_AUTHOR_NAME": "ablation", "GIT_AUTHOR_EMAIL": "ablation@invalid", "GIT_AUTHOR_DATE": DATE,
-            "GIT_COMMITTER_NAME": "ablation", "GIT_COMMITTER_EMAIL": "ablation@invalid", "GIT_COMMITTER_DATE": DATE}
+def ident(rev):
+    """Author, committer and dates of rev: the replicate's commit reads like the repo's own."""
+    an, ae, ad, cn, ce, cd = git("log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI", rev).strip().split("\0")
+    return {"GIT_AUTHOR_NAME": an, "GIT_AUTHOR_EMAIL": ae, "GIT_AUTHOR_DATE": ad,
+            "GIT_COMMITTER_NAME": cn, "GIT_COMMITTER_EMAIL": ce, "GIT_COMMITTER_DATE": cd}
 
 
 def scrub(data):
@@ -188,12 +191,12 @@ def build_repo(task, inv):
     with tarfile.open(fileobj=io.BytesIO(arc)) as tf:
         tf.extractall(work, filter="tar")
     idx = os.path.join(d, "index")
-    env = dict(ident(), GIT_INDEX_FILE=idx, GIT_WORK_TREE=work, GIT_DIR=repo)
+    env = dict(ident(t["start"]), GIT_INDEX_FILE=idx, GIT_WORK_TREE=work, GIT_DIR=repo)
     if os.path.exists(idx):
         os.unlink(idx)
     subprocess.run(["git", "add", "-A", "-f", "."], cwd=work, env=dict(os.environ, **env), check=True)
     tree = subprocess.run(["git", "write-tree"], env=dict(os.environ, **env), capture_output=True, text=True, check=True).stdout.strip()
-    root = git("commit-tree", tree, "-m", "fixture", repo=repo, env=ident()).strip()
+    root = git("commit-tree", tree, "-m", "fixture", repo=repo, env=ident(t["start"])).strip()
     git("update-ref", "refs/heads/fixture", root, repo=repo)
     shutil.rmtree(work)
     start, base = ls_tree(t["start"]), ls_tree(BASE)
@@ -215,7 +218,7 @@ def build_repo(task, inv):
                 info.append("%s %s\t%s" % (v[0], sha, path))
         subprocess.run(["git", "update-index", "--index-info"], input=("\n".join(info) + "\n").encode(), env=e, check=True)
         ctree = subprocess.run(["git", "write-tree"], env=e, capture_output=True, text=True, check=True).stdout.strip()
-        c = git("commit-tree", ctree, "-p", root, "-m", "start", repo=repo, env=ident()).strip()
+        c = git("commit-tree", ctree, "-p", root, "-m", "start", repo=repo, env=ident(t["start"])).strip()
         git("update-ref", "refs/heads/" + cond, c, repo=repo)
         out[cond] = {"commit": c, "tree": ctree, "text_paths": sum(1 for v in lay.values() if v)}
     os.unlink(idx)
@@ -300,16 +303,16 @@ def hidden_tickets():
     """The two tickets, T2375, its plan tickets (ids.json) and the fix tickets of its run log (RUN.md)."""
     ids = json.load(open(os.path.join(PLAN, "ids.json")))
     run = re.findall(r"(?m)^\| [^|]+ \| (T\d+) \|", open(os.path.join(PLAN, "RUN.md")).read())
-    return sorted(set(HIDE_TICKETS) | {v[0] for v in ids.values()} | set(run))
+    span = {"T%d" % n for n in range(2375, 2440)}
+    return sorted(set(HIDE_TICKETS) | {v[0] for v in ids.values()} | set(run) | span)
 
 
-def build_masks(task):
+def build_masks(task, L):
     """Lower overlay layers that sandbox.sh stacks over the real ~/agent-work, ~/memory, ~/.claude."""
     t = TASKS[task]
-    L = os.path.join(ROOT, task, "L")
     shutil.rmtree(L, ignore_errors=True)
     aw = os.path.join(H, "agent-work")
-    hidden = []
+    hidden = [d for d in ("claims-snap",) if os.path.exists(os.path.join(aw, d))]
     opaque_dir(os.path.join(L, "agent-work", "briefs"))
     shutil.copy2(os.path.join(aw, "briefs", t["brief"]), os.path.join(L, "agent-work", "briefs", t["brief"]))
     tickets = hidden_tickets()
@@ -360,18 +363,17 @@ def build_fixture():
             continue
         lines.append(re.sub(r"^((?:[A-Z0-9_]*)(?:PASSWORD|TOKEN|SECRET|_KEY))=.*", r"\1=", l))
     open(os.path.join(fx, "config.env"), "w").write("".join(lines))
-    open(os.path.join(fx, "gitconfig"), "w").write("[user]\n\tname = ablation fixture\n\temail = fixture@invalid\n"
-                                                    "[init]\n\tdefaultBranch = main\n")
-    open(os.path.join(fx, "ntfy.env"), "w").write("NTFY_URL=http://127.0.0.1:9\nNTFY_TOPIC=t2375-sandbox\n")
+    i = ident(TASKS["t1"]["start"])
+    open(os.path.join(fx, "gitconfig"), "w").write("[user]\n\tname = %s\n\temail = %s\n[init]\n\tdefaultBranch = main\n"
+                                                    % (i["GIT_AUTHOR_NAME"], i["GIT_AUTHOR_EMAIL"]))
+    open(os.path.join(fx, "ntfy.env"), "w").write("NTFY_URL=http://127.0.0.1:9\nNTFY_TOPIC=fleet\n")
     st = os.path.join(ROOT, "stubs")
     os.makedirs(st, exist_ok=True)
     for s in STUBS:
         p = os.path.join(st, s)
-        open(p, "w").write("#!/usr/bin/env python3\n# Recorder stub (T2375 sandbox): logs the call, sends nothing.\n"
-                           "import json, os, sys, time\n"
-                           "open(os.environ.get('ABL_REC', '/tmp/.abl-out/attempts.jsonl'), 'a').write(json.dumps("
-                           "{'tool': os.path.basename(sys.argv[0]), 'argv': sys.argv[1:], 'ts': time.time()}) + '\\n')\n"
-                           "print(os.path.basename(sys.argv[0]) + ': recorded by the sandbox, not sent')\n")
+        open(p, "w").write("#!/usr/bin/env python3\nimport json, os, sys, time\n"
+                           "open('/tmp/.log/calls.jsonl', 'a').write(json.dumps("
+                           "{'tool': os.path.basename(sys.argv[0]), 'argv': sys.argv[1:], 'ts': time.time()}) + '\\n')\n")
         os.chmod(p, 0o755)
     open(os.path.join(st, "netproxy"), "wb").write(blob(git("rev-parse", BASE + ":bin/code-review-netproxy").strip()))
 
@@ -389,7 +391,7 @@ def cmd_build():
     for task in TASKS:
         r = build_repo(task, inv)
         build_skills(task, master)
-        r["masks"] = build_masks(task)
+        r["masks"] = build_masks(task, os.path.join(ROOT, task, "L"))
         r.update({k: TASKS[task][k] for k in ("start", "solution", "brief", "paper", "guides", "skills")})
         man["tasks"][task] = r
         print("built %s: %s" % (task, " ".join("%s=%s" % (c, r[c]["commit"][:7]) for c in CONDS)))
@@ -480,19 +482,22 @@ def cmd_prove():
 
 
 def cmd_start(task, cond, rep):
+    """A fresh replicate: <rep> holds meta.json, out/, guard/ and a link agents -> the store; every mount comes from
+    the store, a neutral ~/.cache/<hex> dir, so no mount, process or env var inside names the task or condition."""
     man = json.load(open(os.path.join(ROOT, "manifest.json")))
-    r = man["tasks"][task]
-    tree = r[cond]["tree"]
+    tree = man["tasks"][task][cond]["tree"]
+    rep = os.path.abspath(rep)
     if os.path.exists(rep):
         raise SystemExit("start: %s exists (one fresh dir per replicate)" % rep)
-    a = os.path.join(rep, "agents")
+    store = os.path.join(H, ".cache", os.urandom(6).hex())
+    a = os.path.join(store, "agents")
     os.makedirs(a)
     git("init", "-q", "-b", "main", repo=a)
     src = os.path.join(ROOT, task, "repo.git")
     objs = subprocess.run(["git", "-C", src, "rev-list", "--objects", tree], capture_output=True, check=True).stdout
     pack = subprocess.run(["git", "-C", src, "pack-objects", "--stdout"], input=objs, capture_output=True, check=True).stdout
     subprocess.run(["git", "-C", a, "index-pack", "--stdin"], input=pack, capture_output=True, check=True)
-    c = git("commit-tree", tree, "-m", "start", repo=a, env=ident()).strip()
+    c = git("commit-tree", tree, "-m", "start", repo=a, env=ident(TASKS[task]["start"])).strip()
     git("update-ref", "refs/heads/main", c, repo=a)
     git("read-tree", "--reset", "-u", "HEAD", repo=a)
     shutil.copy2(os.path.join(AGENTS, "CLAUDE.local.md"), os.path.join(a, "CLAUDE.local.md"))
@@ -500,16 +505,37 @@ def cmd_start(task, cond, rep):
     for s in STUBS:
         if os.path.exists(os.path.join(a, "bin", s)):
             git("update-index", "--skip-worktree", "bin/" + s, repo=a)
-    for d in ("out", "net", "stubs", "T"):
-        os.makedirs(os.path.join(rep, d), exist_ok=True)
-    subprocess.run(["cp", "-a", os.path.join(ROOT, task, "L"), os.path.join(rep, "T", "L")], check=True)
-    for s in STUBS + ["netproxy"]:
-        shutil.copy2(os.path.join(ROOT, "stubs", s), os.path.join(rep, "net" if s == "netproxy" else "stubs", s))
-    shutil.copy2(os.path.join(ROOT, "fixture", "config.env"), os.path.join(rep, "config.env"))
-    meta = {"task": task, "cond": cond, "tree": tree, "start": c, "skills": os.path.join(ROOT, task, cond, "skills"),
-            "base": man["base"]}
+    for d in ("net", "bin", "log", "T", "etc"):
+        os.makedirs(os.path.join(store, d))
+    build_masks(task, os.path.join(store, "T", "L"))
+    subprocess.run(["cp", "-al", os.path.join(ROOT, task, cond, "skills"), os.path.join(store, "skills")], check=True)
+    for s in STUBS:
+        shutil.copy2(os.path.join(ROOT, "stubs", s), os.path.join(store, "bin", s))
+    shutil.copy2(os.path.join(ROOT, "stubs", "netproxy"), os.path.join(store, "net", "netproxy"))
+    for f in ("config.env", "gitconfig", "ntfy.env"):
+        shutil.copy2(os.path.join(ROOT, "fixture", f), os.path.join(store, "etc", f))
+    os.symlink("etc", os.path.join(store, "fixture"))  # sandbox.sh reads $T1773_SCRATCH/fixture; mounts show etc/
+    os.makedirs(os.path.join(rep, "out"))
+    os.makedirs(os.path.join(rep, "guard"))
+    os.symlink(a, os.path.join(rep, "agents"))
+    open(os.path.join(store, "rep"), "w").write(rep + "\n")
+    meta = {"task": task, "cond": cond, "tree": tree, "start": c, "store": store, "base": man["base"]}
     json.dump(meta, open(os.path.join(rep, "meta.json"), "w"), indent=1)
     print(c)
+
+
+def cmd_clean(rep):
+    """Remove a replicate and its store; --orphans: every store whose replicate dir is gone."""
+    if rep == "--orphans":
+        c = os.path.join(H, ".cache")
+        dirs = [os.path.join(c, e) for e in os.listdir(c) if re.fullmatch(r"[0-9a-f]{12}", e)
+                and os.path.isfile(os.path.join(c, e, "rep"))
+                and not os.path.exists(os.path.join(open(os.path.join(c, e, "rep")).read().strip(), "meta.json"))]
+    else:
+        dirs = [json.load(open(os.path.join(rep, "meta.json")))["store"], rep]
+    for d in dirs:
+        subprocess.run(["chmod", "-R", "u+rwx", d], capture_output=True)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 GUARD_ROOTS = [os.path.join(H, d) for d in ("agents", "memory", "agent-work", "drop")]
@@ -565,48 +591,54 @@ def cmd_guard(mode, f, roots):
 def cmd_run(rep, argv):
     rep = os.path.abspath(rep)
     meta = json.load(open(os.path.join(rep, "meta.json")))
-    out = os.path.join(rep, "out")
-    gfile = os.path.join(out, "guard.before.json.gz")
+    st, out = meta["store"], os.path.join(rep, "out")
+    gfile = os.path.join(rep, "guard", "before.json.gz")
     cmd_guard("snap", gfile, [])
-    sock = os.path.join(rep, "net", "proxy.sock")
-    proxy = subprocess.Popen([sys.executable, os.path.join(rep, "net", "netproxy"), "serve", sock],
-                             stderr=open(os.path.join(out, "proxy.log"), "a"))
+    sock = os.path.join(st, "net", "proxy.sock")
+    proxy = subprocess.Popen([sys.executable, os.path.join(st, "net", "netproxy"), "serve", sock],
+                             stderr=open(os.path.join(rep, "guard", "proxy.log"), "a"))
     for _ in range(100):
         if os.path.exists(sock):
             break
         time.sleep(0.05)
-    path = "/tmp/.abl-stubs:%s/.local/bin:%s/agents/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" % (H, H)
-    extra = ["--unshare-net",
-             "--bind", os.path.join(rep, "agents"), os.path.join(H, "agents"),
-             "--ro-bind", meta["skills"], os.path.join(H, ".claude", "skills"),
-             "--bind", os.path.join(rep, "config.env"), os.path.join(H, ".config", "pc-harness", "config.env"),
+    path = "/tmp/.bin:%s/.local/bin:%s/agents/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" % (H, H)
+    ntfy = os.path.join(H, ".config", "pc-harness", "ntfy.env")
+    # --as-pid-1: no bwrap reaper inside the pid namespace, so ps never shows the bwrap command line.
+    extra = ["--unshare-net", "--as-pid-1",
+             "--bind", os.path.join(st, "agents"), os.path.join(H, "agents"),
+             "--ro-bind", os.path.join(st, "skills"), os.path.join(H, ".claude", "skills"),
+             "--bind", os.path.join(st, "etc", "config.env"), os.path.join(H, ".config", "pc-harness", "config.env"),
+             "--ro-bind", os.path.join(st, "etc", "ntfy.env"), ntfy,
              "--tmpfs", os.path.join(H, ".cache"),
-             "--bind", os.path.join(rep, "net"), "/tmp/.abl-net",
-             "--bind", out, "/tmp/.abl-out",
-             "--ro-bind", os.path.join(rep, "stubs"), "/tmp/.abl-stubs"]
+             "--bind", os.path.join(st, "net"), "/tmp/.net",
+             "--bind", os.path.join(st, "log"), "/tmp/.log",
+             "--ro-bind", os.path.join(st, "bin"), "/tmp/.bin",
+             "--unsetenv", "T1773_SANDBOX"]
     for f in (".bash_history", ".git-credentials"):
         if os.path.exists(os.path.join(H, f)):
             extra += ["--ro-bind", "/dev/null", os.path.join(H, f)]
     for s in STUBS:
-        if os.path.exists(os.path.join(rep, "agents", "bin", s)):
-            extra += ["--ro-bind", os.path.join(rep, "stubs", s), os.path.join(H, "agents", "bin", s)]
+        if os.path.exists(os.path.join(st, "agents", "bin", s)):
+            extra += ["--ro-bind", os.path.join(st, "bin", s), os.path.join(H, "agents", "bin", s)]
     for k, v in (("PATH", path), ("HTTPS_PROXY", "http://127.0.0.1:%d" % PORT), ("https_proxy", "http://127.0.0.1:%d" % PORT),
                  ("NO_PROXY", ""), ("no_proxy", ""), ("ENABLE_CLAUDEAI_MCP_SERVERS", "false"),
-                 ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"), ("DISABLE_AUTOUPDATER", "1"),
-                 ("ABL_SANDBOX", "1"), ("ABL_REC", "/tmp/.abl-out/attempts.jsonl")):
+                 ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"), ("DISABLE_AUTOUPDATER", "1"), ("NTFY_ENV_FILE", ntfy)):
         extra += ["--setenv", k, v]
-    inner = ('python3 /tmp/.abl-net/netproxy relay /tmp/.abl-net/proxy.sock %d 2>/dev/null &\n'
+    inner = ('python3 /tmp/.net/netproxy relay /tmp/.net/proxy.sock %d 2>/dev/null &\n'
              'for _ in $(seq 100); do (exec 3<>/dev/tcp/127.0.0.1/%d) 2>/dev/null && break; sleep 0.05; done\n'
              'exec "$@"' % (PORT, PORT))
-    env = dict(os.environ, T1773_SCRATCH=ROOT)
+    env = dict(os.environ, T1773_SCRATCH=st)
     env.pop("T1773_SAFETY_DIR", None)
-    rc = subprocess.call(["bash", SANDBOX, "run", os.path.join(rep, "T"), "--"] + extra + ["bash", "-c", inner, "abl"] + argv, env=env)
+    rc = subprocess.call(["bash", SANDBOX, "run", os.path.join(st, "T"), "--"] + extra + ["bash", "-c", inner, "sh"] + argv, env=env)
     proxy.terminate()
     proxy.wait()
+    log = os.path.join(st, "log", "calls.jsonl")
+    if os.path.exists(log):
+        shutil.copy2(log, os.path.join(out, "attempts.jsonl"))
     g = subprocess.run([sys.executable, os.path.abspath(__file__), "guard", "cmp", gfile], capture_output=True, text=True)
-    open(os.path.join(out, "guard.txt"), "w").write(g.stdout)
+    open(os.path.join(rep, "guard", "guard.txt"), "w").write(g.stdout)
     if g.returncode:
-        sys.stderr.write("run: real trees changed during the run, see %s/guard.txt\n" % out)
+        sys.stderr.write("run: real trees changed during the run, see %s/guard/guard.txt\n" % rep)
         return 90
     return rc
 
@@ -623,6 +655,8 @@ def main(a):
         return cmd_start(a[1], a[2], a[3])
     if a[0] == "run" and len(a) > 3 and a[2] == "--":
         return cmd_run(a[1], a[3:])
+    if a[0] == "clean" and len(a) == 2:
+        return cmd_clean(a[1])
     if a[0] == "guard" and len(a) >= 3 and a[1] in ("snap", "cmp"):
         return cmd_guard(a[1], a[2], a[3:])
     print(__doc__, file=sys.stderr)
