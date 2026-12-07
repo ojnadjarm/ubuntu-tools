@@ -539,6 +539,14 @@ def cmd_clean(rep):
 
 
 GUARD_ROOTS = [os.path.join(H, d) for d in ("agents", "memory", "agent-work", "drop")]
+GUARD_IGNORED = [AGENTS]  # the fleet writes its own logs into ignored paths of ~/agents from outside the sandbox
+
+
+def ignored(r):
+    """Git-ignored paths of r (directories end in /)."""
+    out = subprocess.run(["git", "-C", r, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+                         capture_output=True, text=True).stdout
+    return {x.rstrip("/") for x in out.split("\0") if x}
 
 
 def snapshot(roots):
@@ -549,10 +557,14 @@ def snapshot(roots):
             d["HEAD"] = subprocess.run(["git", "-C", r, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
             d["status"] = subprocess.run(["git", "--no-optional-locks", "-C", r, "status", "--porcelain"],
                                          capture_output=True, text=True).stdout
+        skip = ignored(r) if r in GUARD_IGNORED else set()
         m = {}
         for dp, dns, fns in os.walk(r):
+            dns[:] = [x for x in dns if os.path.relpath(os.path.join(dp, x), r) not in skip]
             for f in dns + fns:
                 p = os.path.join(dp, f)
+                if os.path.relpath(p, r) in skip:
+                    continue
                 try:
                     m[os.path.relpath(p, r)] = os.lstat(p).st_mtime_ns
                 except OSError:

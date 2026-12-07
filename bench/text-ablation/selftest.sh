@@ -11,6 +11,11 @@ python3 "$BT" prove; ok $? "tree proof (build_trees.py prove)"
 g=$(mktemp -d); mkdir "$g/r"; echo a > "$g/r/f"
 python3 "$BT" guard snap "$g/s.gz" "$g/r"; python3 "$BT" guard cmp "$g/s.gz" "$g/r" >/dev/null; ok $? "guard green on an unchanged tree"
 touch -d 2001-01-01 "$g/r/f"; python3 "$BT" guard cmp "$g/s.gz" "$g/r" >/dev/null; [ $? = 90 ]; ok $? "guard red (exit 90) on a changed tree"
+git -C "$g/r" init -q; echo ign/ > "$g/r/.gitignore"; git -C "$g/r" add -A; git -C "$g/r" -c user.name=t -c user.email=t@invalid commit -qm t
+gi() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_trees as b; b.GUARD_IGNORED = [sys.argv[4]]; sys.exit(b.cmd_guard(sys.argv[2], sys.argv[3], [sys.argv[4]]))' "$(dirname "$BT")" "$@" >/dev/null; }
+gi snap "$g/s.gz" "$g/r"; mkdir "$g/r/ign"; echo x > "$g/r/ign/log"; gi cmp "$g/s.gz" "$g/r"; ok $? "guard ignores a new git-ignored file of ~/agents"
+echo u > "$g/r/u"; gi cmp "$g/s.gz" "$g/r"; [ $? = 90 ]; ok $? "guard red (exit 90) on a new untracked file of ~/agents"
+rm "$g/r/u"; echo b >> "$g/r/f"; gi cmp "$g/s.gz" "$g/r"; [ $? = 90 ]; ok $? "guard red (exit 90) on a changed tracked file of ~/agents"
 rm -rf "$g"
 
 port=$(ss -ltnH | awk '$4 ~ /^127\.0\.0\.1:/ {sub(/.*:/, "", $4); print $4; exit}')
