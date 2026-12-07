@@ -60,5 +60,5 @@ systemctl --user restart agents-dashboard && curl -sI http://127.0.0.1:19998/ | 
 - Code: `~/agents/dashboard/static/next/` (`js/stage.js`, `js/gl/{engine,eye,life}.js`, `js/gl/eyes/swarm.js`, `vendor/three.sub.js`)
 - Tests: `~/agents/dashboard/tests/{test_next.py,test_next.js,test_needs.py}`
 - Design / results: `~/agent-work/research/2026-09-22/T52/spec.md`, `research/2026-09-23/T53/art-direction.md`, scripts in
-  `research/2026-09-2{2,3}/T5{2,3,4,6}/build/`, history lines in `~/agents/dashboard/CLAUDE.md` · briefs `~/agent-work/briefs/T5{2,3,4,6}-*.md`
+  `research/2026-09-2{2,3}/T5{2,3,4,6}/build/`, history lines in `git show b3a40c3:dashboard/CLAUDE.md` · briefs `~/agent-work/briefs/T5{2,3,4,6}-*.md`
 - Skill: `frontend-design` (design plan and quality floor before code)

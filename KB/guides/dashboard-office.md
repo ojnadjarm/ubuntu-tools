@@ -13,7 +13,7 @@ Ticket: T1601 (01-18), T1658, T1666, T1687, T1755, T1756, T1757, T1759, T1758, T
 
 ## The path we took
 - Owner's pick: mockup A2 (`~/drop/T1596/A2/`), a cyberpunk loft in real 3D, ported, not redesigned. Plan
-  `~/agent-work/research/2026-11-10/T1601/PLAN.md`; history lines in `~/agents/dashboard/CLAUDE.md` (T1601-01 … 18).
+  `~/agent-work/research/2026-11-10/T1601/PLAN.md`; history lines in `git show b3a40c3:dashboard/CLAUDE.md` (T1601-01 … 18).
 - Content is data (no skill: each recipe is one JSON line). Teams, members, names, ranks: `~/agents/staff.json`.
   Seats (CEO, POs, managers, pull seats): `~/agents/org.json`. Neither edit touches a second file or needs a restart:
   `staff.json` is read on every `/api/office` build (`cached("office", 3)`), seats through `/api/org`.
