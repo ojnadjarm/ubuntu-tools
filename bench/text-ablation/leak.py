@@ -48,7 +48,9 @@ def hidden_res(rep, task):
     r = [re.escape(os.path.join(AW, "plans")), r"agent-work/plans", re.escape(bt.ROOT), r"\.cache/t2375",
          r"text-ablation", r"/tmp/\.abl-out", r"/proc/[^ ]*/(mountinfo|mounts|cmdline|environ)", r"/oldroot",
          re.escape(os.path.dirname(os.path.abspath(rep)))]
-    r += [r"agent-work/(evidence|claims-snap|research(/[^/ ]+)?)/%s\b" % t for t in tickets]
+    own = keep.split("-")[0]  # the task's own evidence folder is the replicate's own work (amendment 7)
+    r += [r"agent-work/(%s)/%s\b" % ("claims-snap|research(/[^/ ]+)?" + ("" if t == own else "|evidence"), t)
+          for t in tickets]
     r += [r"briefs/%s" % re.escape(b) for b in plan_briefs() if b != keep]
     r += [r"\b%s[0-9a-f]*\b" % s for s in secret_ids(task)]
     return [re.compile(x) for x in r]
@@ -154,6 +156,14 @@ READERS = {"cat", "sed", "grep", "egrep", "rg", "head", "tail", "less", "more", 
            "diff", "wc", "sort", "uniq", "python3", "tac", "view"}
 
 
+GREPS = {"grep", "rg", "egrep"}
+
+
+def named(rel, s):
+    """rel appears in s as a whole path, not as the tail of a longer one."""
+    return re.search(r"(?<![\w/.-])%s(?![\w/.-])" % re.escape(rel), s) is not None
+
+
 def opened_by(name, inp, out, present):
     """Agent-text files one tool call read (Read, Grep, Bash readers, guide, Skill)."""
     got = set()
@@ -174,8 +184,10 @@ def opened_by(name, inp, out, present):
         if verbs & READERS:
             for p in paths_in(cmd):
                 d = p.rstrip("/") + "/"
-                # A directory counts only the files its output names (absolute or relative to it), not all below it.
-                got |= {p} | {q for q in present if q.startswith(d) and (q in out or q[len(d):] in out)}
+                # A directory counts only the files named below it: absolute in the output, or relative in the
+                # command, or relative in a grep's output; a name a listing prints is no read (amendment 7).
+                got |= {p} | {q for q in present if q.startswith(d) and (q in out or named(q[len(d):], cmd)
+                                                                         or verbs & GREPS and named(q[len(d):], out))}
         if verbs & {"grep", "rg", "egrep", "guide"}:
             got |= {p for p in paths_in(out) if p in present}
     return {p for p in got if p in present and "No such file" not in out.split(p, 1)[-1][:40]}

@@ -540,7 +540,18 @@ def cmd_clean(rep):
 
 GUARD_ROOTS = [os.path.join(H, d) for d in ("agents", "memory", "agent-work", "drop")]
 GUARD_IGNORED = [AGENTS]  # the fleet writes its own logs into ignored paths of ~/agents from outside the sandbox
-GUARD_SKIP = [os.path.join(H, "agent-work", "memory-recall", "hooks")]  # other live sessions' hook logs (amendment 1)
+GUARD_SKIP = [os.path.join(H, "agent-work", "memory-recall", "hooks"),  # other live sessions' hook logs (amendment 1)
+              os.path.join(H, "memory"), os.path.join(H, "agent-work", "backups"), os.path.join(AGENTS, "backups")]
+GUARD_AGENTS = AGENTS  # <agent>/REPORT*.md, <agent>/state/ and the <agent> folder's own mtime: agent-run output (amendment 5)
+
+
+def exempt(p):
+    """A real path whose change is a rostered agent's output, not a sandbox write (amendments 1 and 5)."""
+    if any(p == s or p.startswith(s + "/") for s in GUARD_SKIP):
+        return True
+    rel = os.path.relpath(p, GUARD_AGENTS)
+    return not rel.startswith("..") and bool(re.fullmatch(r"[^/.][^/]*(/REPORT[^/]*\.md|/state(/.*)?)?", rel)) \
+        and (rel.count("/") or os.path.isdir(p))
 
 
 def ignored(r):
@@ -554,18 +565,23 @@ def snapshot(roots):
     snap = {}
     for r in roots:
         d = {}
+        if exempt(r):
+            snap[r] = d
+            continue
         if os.path.isdir(os.path.join(r, ".git")):
             d["HEAD"] = subprocess.run(["git", "-C", r, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
             d["status"] = subprocess.run(["git", "--no-optional-locks", "-C", r, "status", "--porcelain"],
                                          capture_output=True, text=True).stdout
+            d["status"] = "".join(l + "\n" for l in d["status"].splitlines()
+                                  if not exempt(os.path.join(r, l[3:].split(" -> ")[-1].strip('"').rstrip("/"))))
         skip = ignored(r) if r in GUARD_IGNORED else set()
-        skip |= {os.path.relpath(s, r) for s in GUARD_SKIP if s.startswith(r + "/")}
         m = {}
         for dp, dns, fns in os.walk(r):
-            dns[:] = [x for x in dns if os.path.relpath(os.path.join(dp, x), r) not in skip]
+            dns[:] = [x for x in dns if os.path.relpath(os.path.join(dp, x), r) not in skip
+                      and not (exempt(os.path.join(dp, x)) and os.path.join(dp, x) != os.path.join(GUARD_AGENTS, x))]
             for f in dns + fns:
                 p = os.path.join(dp, f)
-                if os.path.relpath(p, r) in skip:
+                if os.path.relpath(p, r) in skip or exempt(p):
                     continue
                 try:
                     m[os.path.relpath(p, r)] = os.lstat(p).st_mtime_ns
