@@ -7,9 +7,11 @@ BIN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 pc_usage 'usage: pc tmp [--apply] [--if-over <size>] [--if-inodes-over <pct>]
 
 Lists KIND PATH MB AGE REASON for what is safe to delete from $PC_TMP_ROOT (default /tmp):
-  test-dir  tmp*, orbit-test-*, run-tests.*, night-probe-*, t<n>-* directories idle > 24 h
+  test-dir  tmp*, orbit-test-*, run-tests.*, night-probe-*, t<n>-*, game-ci-wine.* directories idle > 24 h
+  ticket    top-level T<n>* or t<n>* directories (t<n>-* is test-dir) idle > 24 h whose T<n> is done
+            and unclaimed (same history and claims as scratch); protected words never read
   scratch   <scratchpad>/T<n>*/ idle > 6 h whose T<n> has a done line in $PC_TMP_HISTORY
-            (default ~/agent-work/history.md, "- <date> T<n>") and no row on $PC_TMP_CLAIMS
+            (default ~/agent-work/history.md, "- <date> [HH:MM] T<n>") and no row on $PC_TMP_CLAIMS
             (default ~/agents/FILE-CLAIMS.md); protected projects'"'"' sessions are never read
   scratch-idle  <scratchpad>/<dir>/ with no T<n> in its name idle > 24h, any session
             (live ones too); names or sessions with a protected word (`protected entries text`) or char3d are never read
@@ -68,6 +70,12 @@ OPEN=$(find "$PC_PROC"/[0-9]*/fd -maxdepth 1 -type l -printf '%l\n' 2>/dev/null
 OPEN=$(grep -F -e "$ROOT/" ${JOBS:+-e "$JOBS/"} <<<"$OPEN" | sed 's/ (deleted)$//' | sort -u)
 held() { [ -n "$OPEN" ] && awk -v p="$1" 'index($0, p) == 1 && (length($0) == length(p) || substr($0, length(p) + 1, 1) == "/") {f=1; exit} END {exit !f}' <<<"$OPEN"; }
 
+# done_unclaimed T<n> — a "- <date> [HH:MM] T<n>" history line and no claims row.
+done_unclaimed() {
+  grep -qE "^- [0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{1,2}:[0-9]{2})? $1([^0-9]|$)" "$PC_TMP_HISTORY" 2>/dev/null &&
+    ! grep -qE "^- $1([^0-9]|$)" "$PC_TMP_CLAIMS" 2>/dev/null
+}
+
 ROWS=(); SKIPPED=0
 add() {  # add <kind> <path> <idle_h> <reason> [<mb>]
   if held "$2"; then SKIPPED=$((SKIPPED + 1)); return; fi
@@ -75,9 +83,17 @@ add() {  # add <kind> <path> <idle_h> <reason> [<mb>]
 }
 
 me=$(id -u)
-for p in "$ROOT"/tmp* "$ROOT"/orbit-test-* "$ROOT"/run-tests.* "$ROOT"/night-probe-* "$ROOT"/t[0-9]*-*; do
+for p in "$ROOT"/tmp* "$ROOT"/orbit-test-* "$ROOT"/run-tests.* "$ROOT"/night-probe-* "$ROOT"/t[0-9]*-* "$ROOT"/game-ci-wine.*; do
   [ -d "$p" ] && [ -O "$p" ] || continue
   h=$(idle_h "$p"); [ "$h" -ge 24 ] && add test-dir "$p" "$h" "idle ${h}h > 24h"
+done
+for p in "$ROOT"/[Tt][0-9]*; do
+  n=${p##*/}; [[ $n =~ ^[Tt]([0-9]+)([^0-9]|$) ]] || continue
+  t=T${BASH_REMATCH[1]}; [[ $n == t[0-9]*-* ]] && continue
+  [ -d "$p" ] && [ ! -L "$p" ] && [ -O "$p" ] || continue
+  protected_match text "$p" >/dev/null && continue
+  done_unclaimed "$t" || continue
+  h=$(idle_h "$p"); [ "$h" -ge 24 ] && add ticket "$p" "$h" "$t done, no claim, idle ${h}h > 24h"
 done
 for p in "$ROOT"/remotion-webpack-bundle-* "$ROOT"/cc*.ltrans*; do
   [ -e "$p" ] && [ -O "$p" ] || continue
@@ -121,8 +137,7 @@ for p in "$ROOT"/claude-"$me"/*/*/scratchpad/T[0-9]*/; do
   p=${p%/}; [ -d "$p" ] || continue
   protected_match text "$p" >/dev/null && continue
   t=$(grep -oE '^T[0-9]+' <<<"${p##*/}")
-  grep -qE "^- [0-9]{4}-[0-9]{2}-[0-9]{2} $t([^0-9]|$)" "$PC_TMP_HISTORY" 2>/dev/null || continue
-  grep -qE "^- $t([^0-9]|$)" "$PC_TMP_CLAIMS" 2>/dev/null && continue
+  done_unclaimed "$t" || continue
   h=$(idle_h "$p"); [ "$h" -ge 6 ] && add scratch "$p" "$h" "$t done, no claim, idle ${h}h > 6h"
 done
 for p in "$ROOT"/claude-"$me"/*/*/scratchpad/*/; do

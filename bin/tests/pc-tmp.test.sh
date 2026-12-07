@@ -121,6 +121,22 @@ is 'leak: the held, named, socket and young members stay' "$(cd "$R/root" && ls 
 is 'leak: a family of 19 and a non-random suffix stay' "$(ls -d "$R"/root/few-* "$R"/root/frame* | wc -l)" 44
 kill "$LKH" "$LKC" 2>/dev/null
 
+# T2453: a finished ticket's top-level folder (t<n>, T<n>…; done line with or without a clock time) and a game-ci Wine prefix idle > 24 h.
+printf -- '- 2026-10-01 T500: done\n- 2026-10-01 T501: done\n- 2026-10-01 T503: done\n- 2026-10-01 T504: done\n- 2026-10-01 T505: done\n- 2026-10-01 T506: done\n- 2026-10-01 17:15 T507 x: done\n' >>"$PC_TMP_HISTORY"
+printf -- '- T503 · /x · 2026-10-01 10:00\n' >>"$PC_TMP_CLAIMS"
+for d in t500 T501-w t502 T503 t504 T506-acme t507 game-ci-wine.Ab12 game-ci-wine.Cd34; do mkdir -p "$R/root/$d/s"; echo x >"$R/root/$d/s/f"; done
+echo x >"$R/root/T505.png"
+for d in t500 T501-w t502 T503 T506-acme t507 game-ci-wine.Ab12 T505.png; do age "$R/root/$d" 30; done; age "$R/root/t504" 2; age "$R/root/game-ci-wine.Cd34" 2
+dry=$("$BIN/pc-tmp")
+is 'ticket: dry run lists the done, unclaimed, idle ticket folders and the old Wine prefix' \
+  "$(awk '$1 == "ticket" || $1 == "test-dir" {print $1, $2}' <<<"$dry" | sed "s#$R/root/##" | LC_ALL=C sort | tr '\n' ';')" \
+  'test-dir game-ci-wine.Ab12;ticket T501-w;ticket t500;ticket t507;'
+grep -q 'T501 done, no claim, idle 30h > 24h' <<<"$dry" && ok 'ticket: reason names the ticket' || nok 'ticket reason' "$dry"
+out=$("$BIN/pc-tmp" --apply); rc=$?
+is 'ticket: apply removes the 4' "$rc $(grep -o 'deleted [0-9]*, failed [0-9]*' <<<"$out")" '0 deleted 4, failed 0'
+is 'ticket: not done, claimed, young, protected, plain-file and young prefix stay' \
+  "$(cd "$R/root" && ls -d t50* T50* game-ci-wine.* | LC_ALL=C sort | tr '\n' ' ')" 'T503 T505.png T506-acme game-ci-wine.Cd34 t502 t504 '
+
 # --if-inodes-over gates on df's IUse%, alone or with --if-over (either limit passed runs the sweep).
 mkdir -p "$R/stubi"; printf '#!/bin/sh\ncase "$*" in *ipcent*) printf "IUse%%%%\\n %%s%%%%\\n" "$STUB_IPCT";; *) printf "Used\\n%%s\\n" "$STUB_USED";; esac\n' >"$R/stubi/df"; chmod +x "$R/stubi/df"
 n=$(wc -l <"$PC_LEDGER")
