@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 
 from .claims import claimed_by_others
 from .common import AREAS, AUDIT, BACKUPS, DATE, FIXTURE, HOME, QUEUE, RULES, RUNS, STATE, SWARM, TOOLSMITH, rel, run_dir, test_exists
@@ -90,7 +91,7 @@ def toolsmith_backlog():
 
 def area_files(paths):
     """Every reviewable file under an area's paths with its mtime, sorted by path."""
-    skip = re.compile(SNAP_SKIP.pattern + r'|/\.git(/|$)')
+    skip = re.compile(SNAP_SKIP.pattern + r'|/\.git(/|$)|/\.ruff_cache(/|$)')
     out = []
     for root in paths:
         for d, ds, fs in os.walk(root):
@@ -170,8 +171,8 @@ def cmd_prep(a):
         'lenses': [{'key': k, 'ask': q} for k, q in LENSES],
         'policy': policy_rules(),
         'skip_verdicts': list(SKIP_VERDICTS),
-        'seen': [{'key': k, 'verdict': v.get('verdict'), 'date': v.get('date'), 'title': v.get('title'),
-                  'file': v.get('file')} for k, v in seen.items()],
+        'seen': [{'key': k, 'verdict': v.get('verdict'), 'title': v.get('title'), 'file': v.get('file')}
+                 for k, v in seen.items() if v.get('verdict') in SKIP_VERDICTS],
         'claimed': [p for _, p in claimed_by_others('')],
         'open_items': open_items(),
         'toolsmith_backlog': toolsmith_backlog(), 'toolsmith_dir': TOOLSMITH,
@@ -181,4 +182,11 @@ def cmd_prep(a):
     p = os.path.join(rdir, 'args.json')
     with open(p, 'w') as fh:
         json.dump(args, fh, indent=1)
+    # The swarm loads args.js with workflow(): the data never crosses the model's context (TSP-074).
+    js = os.path.join(rdir, 'args.js')
+    with open(js, 'w') as fh:
+        fh.write("export const meta = { name: 'code-review-args', description: 'code-review prep args for swarm.js' }\n"
+                 f'return {json.dumps(args)}\n')
     print(p)
+    print(f'args: {p} · {os.path.getsize(p) // 1024} KB · areas {len(areas)} · seen {len(args["seen"])}', file=sys.stderr)
+    print('workflow: ' + json.dumps({'scriptPath': SWARM, 'args': {'args_path': js}}), file=sys.stderr)

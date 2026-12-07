@@ -20,7 +20,7 @@ COMMANDS = {
 def main():
     ap = argparse.ArgumentParser(prog='code-review', description=__doc__)
     sub = ap.add_subparsers(dest='cmd', required=True)
-    sub.add_parser('prep', help='pick the run id; write state/runs/<run>/args.json for swarm.js; print its path')
+    sub.add_parser('prep', help='pick the run id; write state/runs/<run>/args.json and args.js; print its path, then the Workflow call on stderr')
     p = sub.add_parser('policy', help='print edit|retire-only|review-only|forbidden per path')
     p.add_argument('paths', nargs='+')
     p = sub.add_parser('usage', help='audit-log uses per name in the last N days, and log coverage')
@@ -46,7 +46,8 @@ def main():
     p.add_argument('what', choices=['skills', 'guides'])
     sub.add_parser('cleanup', help='after a session: drop stale code-review claims, restore unverified backups')
     p = sub.add_parser('deliver', help='publish the findings doc and send the one weekly push (outside the sandbox)')
-    p.add_argument('--since', type=float, default=0, help='session start: no args.json since then = not started, push, rc 1')
+    p.add_argument('--since', type=float, default=0, help='session start: no args.json since then = not started, push, rc 1; '
+                   'an error result with found 0 or a session under 5 min = high push, rc 1')
     p = sub.add_parser('retire', help='move a NOT USEFUL item to backups/retired/<date>/ after the gates; rc 4 = kept')
     p.add_argument('path')
     p.add_argument('--id', default='')

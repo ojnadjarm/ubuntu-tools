@@ -1,4 +1,4 @@
-// Weekly code-review swarm (T74), started from research-swarm/template.js. Args: state/runs/<date>/args.json (code-review prep).
+// Weekly code-review swarm (T74), started from research-swarm/template.js. Args: {args_path: <run_dir>/args.js} (code-review prep), or the args object.
 export const meta = {
   name: 'code-review-weekly',
   description: 'Fleet code review: area x lens lanes, 2-3 refuters per finding, then fix, retire or queue lanes',
@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-const A = args
+const A = args && args.args_path ? await workflow({ scriptPath: args.args_path }) : args
 const head = `Read ${A.rules} first; it is binding. Mode: ${A.mode}. Home: ${A.home}. Run dir: ${A.run_dir}. Date: ${A.date}. ` +
   `CLI: \`${A.cli}\` (CR_HOME is already exported for fixture runs; never change it).`
 

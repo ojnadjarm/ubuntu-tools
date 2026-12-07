@@ -2,7 +2,9 @@
 import fs from 'node:fs'
 const [swarmPath, argsPath] = process.argv.slice(2)
 const args = JSON.parse(fs.readFileSync(argsPath, 'utf8'))
-const H = args.home
+// The Workflow tool's workflow() hook: runs a script file and returns what it returns.
+const workflow = async ref => new Function(fs.readFileSync(ref.scriptPath, 'utf8').replace(/^export const meta/m, 'const meta'))()
+const H = (args.args_path ? await workflow({ scriptPath: args.args_path }) : args).home
 const calls = []
 let live = {}, maxLive = {}
 const F = {
@@ -43,6 +45,6 @@ const agent = async (prompt, opts) => {
 }
 const parallel = thunks => Promise.all(thunks.map(t => t().catch(() => null)))
 const src = fs.readFileSync(swarmPath, 'utf8').replace(/^export const meta/m, 'const meta')
-const run = new Function('args', 'agent', 'parallel', 'phase', 'log', `return (async () => {${src}})()`)
-const res = await run(args, agent, parallel, () => {}, m => process.stderr.write(`log: ${m}\n`))
+const run = new Function('args', 'agent', 'parallel', 'phase', 'log', 'workflow', `return (async () => {${src}})()`)
+const res = await run(args, agent, parallel, () => {}, m => process.stderr.write(`log: ${m}\n`), workflow)
 console.log(JSON.stringify({ res, calls, maxBinLive: maxLive.bin || 0 }))

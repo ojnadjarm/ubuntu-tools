@@ -74,9 +74,9 @@ for b in notify-owner plan-publish; do printf '#!/bin/sh\nexit 0\n' >"$RL/agents
 real_runs="$(ls -A "$CODE_REVIEW_PAPERS/runs" 2>/dev/null | wc -l)"
 out="$(env -u AGENT_WORK -u FLEET_BACKUPS_DIR -u TOOLSMITH_PAPERS -u IMPROVE_PAPERS -u CODE_REVIEW_PAPERS -u ASR_CORPUS \
   -u HARNESS_ENV_LOADED HOME="$RL" HARNESS_CONFIG="$RL/none" timeout 60 bash "$BIN/code-review-sandbox" -- \
-  python3 "$RL/agents/bin/code-review" prep 2>&1)"
+  python3 "$RL/agents/bin/code-review" prep 2>"$WORK/rl.err")"
 { [ -f "$out" ] && case "$out" in "$RL/agent-work/code-review/runs/"*/args.json) true ;; *) false ;; esac &&
-  [ "$(ls -A "$CODE_REVIEW_PAPERS/runs" 2>/dev/null | wc -l)" = "$real_runs" ]; } && ok || no "$(tail -c 300 <<<"$out")"
+  [ "$(ls -A "$CODE_REVIEW_PAPERS/runs" 2>/dev/null | wc -l)" = "$real_runs" ]; } && ok || no "$(tail -c 300 <<<"$out") $(tail -c 300 "$WORK/rl.err")"
 
 t "sandbox --post: a failed prep pushes once and exits 1"
 PF="$SBX/pf"; python3 "$CR/selftest/build.py" "$PF" >/dev/null
@@ -96,13 +96,13 @@ for i in $(seq -w 1 40); do echo "# fx $i" >"$FH/agents/bin/fx-$i"; done
 fcr() { CR_HOME="$FH" cr "$@"; }
 T0=$(( $(date +%s) - 86400 ))
 done_run() { printf '{"found":0,"items":[]}\n' >"$(dirname "$1")/result.json"; touch -d "@$T0" "$1"; }
-fa="$(fcr prep)"; s0="$(jq -c '[.areas[].sweep] | unique' "$fa")"; done_run "$fa"
+fa="$(fcr prep 2>/dev/null)"; s0="$(jq -c '[.areas[].sweep] | unique' "$fa")"; done_run "$fa"
 find "$FH/agents" "$FH/.claude" "$FH/agent-work/code-review" -type f -exec touch -d "@$((T0 - 100))" {} +
 touch -d "@$((T0 + 100))" "$FH/agents/bin/log-size"
 all="$(cd "$FH" && jq -r '.areas[].paths[]' "$fa" | sed "s|^$FH/||" | xargs find | while read -r p; do [ -f "$p" ] && [ ! -L "$p" ] && echo "$FH/$p"; done | sort)"
 reads=""; sw=""; rot=""
 for k in 0 1 2 3; do
-  fa="$(fcr prep)"; sw="$sw$(jq -c '[.areas[].sweep] | unique | .[0]' "$fa") "
+  fa="$(fcr prep 2>/dev/null)"; sw="$sw$(jq -c '[.areas[].sweep] | unique | .[0]' "$fa") "
   if [ "$(jq '.areas[0].sweep' "$fa")" = true ]; then reads="$reads$all"$'\n'
   else reads="$reads$(jq -r '.areas[].focus[]' "$fa")"$'\n'
     rot="$rot$(jq -r '.areas[].focus[]' "$fa" | grep -vx "$FH/agents/bin/log-size")"$'\n'
@@ -369,11 +369,70 @@ rm -f "$q"
 
 unset CR_RUN
 t "prep: run id, args.json with fixture areas, 5 lenses, deferred comes back"
-args="$(cr prep)"; RUN="$(cat "$H/agents/code-review/state/current-run")"
+args="$(cr prep 2>/dev/null)"; RUN="$(cat "$H/agents/code-review/state/current-run")"
 { [ "$(jq -r '.mode' "$args")" = fixture ] && [ "$(jq -c '[.areas[].key]' "$args")" = '["bin","skills","guides"]' ] &&
   [ "$(jq '.lenses|length' "$args")" = 5 ] && [ "$(jq -r '.run' "$args")" = "$RUN" ] && [[ "$RUN" == 2026-09-26-* ]] &&
   [ "$(jq '.skip_verdicts | index("deferred")' "$args")" = null ] && [ "$(jq -c '.areas[1].tests' "$args")" = '["code-review lint skills"]' ]; } &&
   ok || no "$(jq -c . "$args" | head -c 300)"
+
+# TSP-074: prep hands the swarm a path (args.js), not the args object; the Workflow payload stays under 1 KB.
+BH="$WORK/big"; python3 "$CR/selftest/build.py" "$BH" >/dev/null
+mkdir -p "$BH/agents/bin/many" "$BH/agents/bin/.ruff_cache/0.5"; : >"$BH/agents/bin/.ruff_cache/0.5/cache"
+for i in $(seq 500); do : >"$BH/agents/bin/many/f$i"; done
+python3 - "$BH/agents/code-review/state/seen.jsonl" <<'EOF'
+import json, sys
+v = ['refuted', 'fixed', 'deferred', 'queued', 'reported', 'unverified']
+with open(sys.argv[1], 'a') as fh:
+    for i in range(600):
+        fh.write(json.dumps({'key': f'/h/agents/bin/t{i}|bug|main', 'date': '2026-11-28', 'run': 'r', 'verdict': v[i % 6],
+                             'title': f'finding {i} about a tool that misbehaves', 'file': f'/h/agents/bin/t{i}'}) + '\n')
+EOF
+: >"$WORK/big.mark"
+t "prep (600 seen, 500 changed): Workflow payload < 1 KB, args.js = args.json"
+bargs="$(CR_HOME="$BH" cr prep 2>"$WORK/big.err")"; rc=$?
+wf="$(sed -n 's/^workflow: //p' "$WORK/big.err")"
+same="$(node -e 'const fs = require("fs"); const [js, j] = process.argv.slice(1)
+  const a = new Function(fs.readFileSync(js, "utf8").replace(/^export const meta/m, "const meta"))()
+  console.log(JSON.stringify(a) === JSON.stringify(JSON.parse(fs.readFileSync(j, "utf8"))))' \
+  "$(jq -r '.args.args_path' <<<"$wf" 2>/dev/null)" "$bargs" 2>&1)"
+{ [ "$rc" = 0 ] && [ -n "$wf" ] && [ "${#wf}" -lt 1024 ] && [[ "$(jq -r '.scriptPath' <<<"$wf")" == */code-review/swarm.js ]] &&
+  [ "$same" = true ]; } && ok || no "rc=$rc wf=${wf:0:200} same=${same:0:200}"
+
+t "prep: seen only skip verdicts, no dates; cache dirs out of the focus"
+{ [ "$(jq '[.seen[] | select(.verdict as $v | $sv | index($v) | not)] | length' --argjson sv "$(jq -c .skip_verdicts "$bargs")" "$bargs")" = 0 ] &&
+  [ "$(jq '.seen | length' "$bargs")" -ge 300 ] && [ "$(jq '[.seen[] | select(has("date"))] | length' "$bargs")" = 0 ] &&
+  [ "$(jq '[.areas[].focus[] | select(test("ruff_cache"))] | length' "$bargs")" = 0 ] && [ "$(jq '.areas[0].changed >= 500' "$bargs")" = true ]; } &&
+  ok || no "seen=$(jq '.seen | length' "$bargs") $(jq -c '.seen[0]' "$bargs")"
+
+t "prep (selftest): only its run dir and current-run written in the fixture"
+w="$(find "$BH" -newer "$WORK/big.mark" -type f | sed "s|^$BH/||" | LC_ALL=C sort | tr '\n' ' ')"
+rd="$(jq -r '.run_dir' "$bargs" | sed "s|^$BH/||")"
+[ "$w" = "$rd/args.js $rd/args.json agents/code-review/state/current-run " ] && ok || no "$w"
+
+t "swarm: args_path loads the args through workflow(); same result as inline"
+MOCK="$BIN/tests/fixtures/code-review/swarm-mock.mjs"
+printf '{"args_path": "%s"}\n' "${bargs%.json}.js" >"$WORK/byref.json"
+m1="$(node "$MOCK" "$CR/swarm.js" "$bargs" 2>>"$WORK/mock.err" | jq -c '[.res, (.calls | sort)]')"
+m2="$(node "$MOCK" "$CR/swarm.js" "$WORK/byref.json" 2>>"$WORK/mock.err" | jq -c '[.res, (.calls | sort)]')"
+{ [ -n "$m1" ] && [ "$m1" = "$m2" ] && [ "$(jq '.[0].lanes' <<<"$m2")" -gt 0 ]; } && ok || no "m2=${m2:0:200} $(tail -2 "$WORK/mock.err")"
+
+# TSP-074: deliver --since: a run whose swarm did not run pushes high once and exits 1.
+DH="$WORK/dlv"; python3 "$CR/selftest/build.py" "$DH" >/dev/null
+dnl="$DH/agents/code-review/state/outbox/notify.log"
+dcase() {  # $1 result.json, $2 session seconds → rc:pushes:start of the push
+  CR_HOME="$DH" cr prep >/dev/null 2>&1; local run rc; run="$(cat "$DH/agents/code-review/state/current-run")"
+  printf '%s\n' "$1" >"$DH/agent-work/code-review/runs/$run/result.json"; rm -f "$dnl"
+  CR_HOME="$DH" cr finish >/dev/null; CR_HOME="$DH" cr deliver --since "$(($(date +%s) - $2))" >/dev/null; rc=$?
+  CR_HOME="$DH" cr deliver --since "$(($(date +%s) - $2))" >/dev/null
+  echo "$rc:$(wc -l <"$dnl"):$(head -c 30 "$dnl")"
+}
+t "deliver --since: an error result with found 0 pushes high once, rc 1"
+got="$(dcase '{"found": 0, "items": [], "error": "swarm not started: args too large"}' 4000)"
+[[ "$got" == "1:1:[high] code-review: found 0"* ]] && ok || no "$got"
+
+t "deliver --since: under 5 min pushes high, rc 1; a full run default, rc 0"
+a="$(dcase '{"found": 0, "items": []}' 40)"; b="$(dcase '{"found": 0, "items": []}' 4000)"
+[[ "$a" == "1:1:[high] code-review: found 0"* && "$b" == "0:1:code-review: found 0"* ]] && ok || no "short=$a full=$b"
 
 # swarm.js control flow with canned agents: dedup, seen-skip, refute, routing, per-area serial fixes.
 mkdir -p "$H/moodle-harness/skills/x"
@@ -436,7 +495,7 @@ n1=$(wc -l <"$H/agents/code-review/state/outbox/notify.log")
 [ $((n1 - n0)) = 0 ] && ok || no "pushes $((n1 - n0))"
 
 t "cleanup: stale claims dropped, unverified backups restored (a retired item stays retired), timeout report"
-cr prep >/dev/null; RUN2="$(cat "$H/agents/code-review/state/current-run")"
+cr prep >/dev/null 2>&1; RUN2="$(cat "$H/agents/code-review/state/current-run")"
 cr claim F01 "$H/agents/bin/orbit-lite" >/dev/null; cr backup F01 "$H/agents/bin/orbit-lite" >/dev/null
 echo '# half-applied' >>"$H/agents/bin/orbit-lite"
 cr backup F03 "$H/agents/bin/old-sweeper" >/dev/null; cr tests F03 before >/dev/null
@@ -508,7 +567,7 @@ EOF
 for i in 101 102 103 104 000; do printf '# TSP-%s\n\n## Success check\n- metric: m\n- measured by: `grep -c x f%s`\n' "$i" "$i" >"$TS/proposals/TSP-$i.md"; done
 
 t "prep: toolsmith lane takes auto-ok go rows first, then proposed (not owner-go, hold, example)"
-targs="$(cr prep)"; RUN3="$(cat "$H/agents/code-review/state/current-run")"
+targs="$(cr prep 2>/dev/null)"; RUN3="$(cat "$H/agents/code-review/state/current-run")"
 [ "$(jq -c '[.toolsmith_backlog[] | [.id, .status, .path, .accept]]' "$targs")" = "[[\"TSP-104\",\"go\",\"$TS/proposals/TSP-104.md\",\"\`grep -c x f104\`\"],[\"TSP-103\",\"proposed\",\"$TS/proposals/TSP-103.md\",\"\`grep -c x f103\`\"]]" ] &&
   ok || no "$(jq -c '.toolsmith_backlog' "$targs")"
 
@@ -549,12 +608,12 @@ t "swarm: null votes retried once (25 verify calls); 0 answers → unverified"
   ok || no "$(st 'walk is slow') $(st 'label read before meta lands') $(cat "$WORK/mock.err" | tail -3)"
 
 t "finish: an unverified finding is recorded unverified, not refuted, and is not skipped"
-cr prep >/dev/null; RUN4="$(cat "$H/agents/code-review/state/current-run")"
+cr prep >/dev/null 2>&1; RUN4="$(cat "$H/agents/code-review/state/current-run")"
 printf '%s\n' "$res" >"$H/agent-work/code-review/runs/$RUN4/result.json"
 cr finish >/dev/null
 wk="$(jq -r '.items[] | select(.title == "walk is slow") | .key' <<<"$res")"
 { [ "$(jq -r --arg k "$wk" --arg r "$RUN4" 'select(.key == $k and .run == $r) | .verdict' "$H/agents/code-review/state/seen.jsonl")" = unverified ] &&
-  [ "$(jq '.skip_verdicts | index("unverified")' "$(cr prep)")" = null ] &&
+  [ "$(jq '.skip_verdicts | index("unverified")' "$(cr prep 2>/dev/null)")" = null ] &&
   grep -q '^## Unverified' "$H/agent-work/code-review/runs/$RUN4/findings.md"; } && ok ||
   no "$(grep -F "$wk" "$H/agents/code-review/state/seen.jsonl" | tail -1)"
 

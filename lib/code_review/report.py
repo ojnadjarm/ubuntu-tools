@@ -18,6 +18,7 @@ redact = audit_log.redact
 
 # Verdicts that keep a finding out of later weeks; deferred (skipped, capped, reverted, failed, unverified) comes back.
 SKIP_VERDICTS = ('refuted', 'queued', 'staged', 'reported', 'retired', 'kept')
+MIN_SESSION = 300  # a session shorter than this cannot have run the swarm
 SEEN_VERDICT = {'fixed': 'fixed', 'retired': 'retired', 'queued': 'queued', 'staged': 'staged', 'kept': 'kept',
                 'left': 'reported'}
 
@@ -150,13 +151,29 @@ def cmd_deliver(a):
         return
     link = publish(box['doc'])
     sent = os.path.join(rdir, 'pushed')
+    why = not_run(rdir, a.since) if a.since else ''
     if os.path.exists(sent):
         print(f'deliver: doc republished at {link}; push already sent for this run')
     else:
-        notify(f'{box["msg"]} {link}'[:200])
+        notify(f'{box["msg"]} {link}'[:200], high=bool(why))
         open(sent, 'w').write(box['msg'] + '\n')
         print(f'deliver: published {link} · one push sent')
     open(mark, 'w').write(link + '\n')
+    if why:
+        die(f'the swarm did not run: {why}')
+
+
+def not_run(rdir, since):
+    """Why the session that began at since did not run the swarm, or '': an error result with nothing found, or under MIN_SESSION."""
+    try:
+        res = json.load(open(os.path.join(rdir, 'result.json')))
+    except (OSError, ValueError):
+        res = {}
+    if isinstance(res, dict) and res.get('error') and not res.get('found'):
+        return str(res['error'])[:120]
+    if since and time.time() - since < MIN_SESSION:
+        return f'the session ended after {int(time.time() - since)} s'
+    return ''
 
 
 def publish(doc):
@@ -171,10 +188,10 @@ def publish(doc):
     return re.sub(r'^http://([^/:]+):19998', r'https://\1:8498', url)
 
 
-def notify(msg):
+def notify(msg, high=False):
     if FIXTURE:
         os.makedirs(os.path.join(STATE, 'outbox'), exist_ok=True)
         with open(os.path.join(STATE, 'outbox', 'notify.log'), 'a') as fh:
-            fh.write(msg + '\n')
+            fh.write(('[high] ' if high else '') + msg + '\n')
         return
-    subprocess.run(['notify-owner', '-t', 'code-review', msg], check=False)
+    subprocess.run(['notify-owner', '-t', 'code-review'] + (['-p', 'high'] if high else []) + [msg], check=False)
