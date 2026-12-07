@@ -540,6 +540,7 @@ def cmd_clean(rep):
 
 GUARD_ROOTS = [os.path.join(H, d) for d in ("agents", "memory", "agent-work", "drop")]
 GUARD_IGNORED = [AGENTS]  # the fleet writes its own logs into ignored paths of ~/agents from outside the sandbox
+GUARD_SKIP = [os.path.join(H, "agent-work", "memory-recall", "hooks")]  # other live sessions' hook logs (amendment 1)
 
 
 def ignored(r):
@@ -558,6 +559,7 @@ def snapshot(roots):
             d["status"] = subprocess.run(["git", "--no-optional-locks", "-C", r, "status", "--porcelain"],
                                          capture_output=True, text=True).stdout
         skip = ignored(r) if r in GUARD_IGNORED else set()
+        skip |= {os.path.relpath(s, r) for s in GUARD_SKIP if s.startswith(r + "/")}
         m = {}
         for dp, dns, fns in os.walk(r):
             dns[:] = [x for x in dns if os.path.relpath(os.path.join(dp, x), r) not in skip]
