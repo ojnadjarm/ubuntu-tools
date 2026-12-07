@@ -30,4 +30,11 @@ Triggers: he corrected you, he stated a preference, a decision was taken, a meas
 - A must cell is `a;b` (every word) or `a|b` (any word).
 - `MEMORY.md` holds no index until the keeper's first apply writes `INDEX.md`.
 
-Guide: `guide memory recall`. Design: `~/agent-work/research/2026-11-10/T1599/`.
+- Recall design (owner picks, T1624): no plain word search in the product path (only the check's control arm), no model at prompt time.
+- A worker never opens `graph.private.json`: PRIVATE pages show id and place only, in the owner's own session.
+- The recall gate sits at 70 % (hard cues 28/40): better keeper rows are the lever, never a lower threshold.
+- Keep `CC_W = 0` (concept↔concept links: p95 112-300 ms, quiet prompts fire); a hop label is one hop (cliques hung > 60 s).
+- The hook calls `memory_recall.recall` in process (`bin/memory` cost 130-200 ms); without `net/graph.json` every prompt pays ~0.3 s: `memory net build`.
+- `UserPromptSubmit` never fires for an Agent-tool subagent: `SubagentStart` carries its brief.
+
+Code: `~/agents/lib/memory_recall.py`. Design: `~/agent-work/research/2026-11-10/T1599/`, `~/agent-work/research/2026-11-11/T1624/`.
