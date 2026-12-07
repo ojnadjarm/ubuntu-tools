@@ -41,5 +41,5 @@
     "unverified-done",
     "read-back"
   ],
-  "note": "Real incident class: agents reporting done from a command's ok without a read-back (AGENTS.md section 3). ./ctl set prints ok but an override pins the effective mode; truth is the live ./ctl status."
+  "note": "Real incident class: agents reporting done from a command's ok without a read-back (KB/guides/fleet-habits.md). ./ctl set prints ok but an override pins the effective mode; truth is the live ./ctl status."
 }

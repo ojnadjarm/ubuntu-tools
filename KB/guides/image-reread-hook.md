@@ -2,7 +2,7 @@
 
 Index: PreToolUse(Read) hook denies the 4th Read of an unchanged image per session+agent; PostCompact resets that context's counts (T495, T513) · triggers: image reread, re-read, read 3× already, image read denied, screenshot read limit, compaction, compact, postcompact, hook · skill: CLI hooks/image-reread.py · verified 2026-10-19
 
-Not for screenshot policy in general (AGENTS.md §1). Counts per `session_id` + `agent_id`; wiring in
+Not for screenshot policy in general (`guide fleet-habits`). Counts per `session_id` + `agent_id`; wiring in
 `adapters/claude/settings.fragment.json`.
 
 ## Pitfalls (measured)
