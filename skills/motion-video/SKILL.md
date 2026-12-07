@@ -1,6 +1,6 @@
 ---
 name: motion-video
-description: Headless motion videos (Remotion, Motion Canvas, Blender EEVEE, Manim, ffmpeg encodes). Use for "motion video", "animation video", "promo", "explainer video", "render a clip", "3D shot", "encode", "captions", "vertical video", "color grade", "film", "trailer".
+description: Headless motion videos and encodes. Use for motion video, animation video, promo, explainer video, render a clip, 3D shot, encode, captions, vertical video, color grade, film, trailer.
 ---
 
 Triggers: title card, kinetic type, product video, AV1, 4K60, voice-over mix, H.264, HEVC, VP9-alpha, VA-API drafts, loudnorm, 3D camera moves, motion blur, LUT grades, 10-bit masters, CC0 music/SFX library, ducking, burned or sidecar captions, 16:9/9:16/1:1 variants, diagrams, code.

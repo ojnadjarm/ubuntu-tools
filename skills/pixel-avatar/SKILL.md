@@ -1,6 +1,6 @@
 ---
 name: pixel-avatar
-description: Build AAA pixel-art character sprites (RPG avatars / NPCs) the T702 way - each character is a small Python signed-distance model posed per frame, ray-marched to palette-ramp pixel art with outlines, plus OpenGL normal map, emissive mask, glow light track and 4 portraits, in a universal sheet Godot imports (rows = anim x down/left/right/up, 96 px cells, layout.json). Walk cycles come from a keyed gait (contact/down/passing/up, heel-toe roll, hip sway, hip/shoulder counter-rotation, pendulum arms), mitten hands with grip states (open/relaxed/hook/fist/grip on a staff, bow, sword or shield) and spring-damper follow-through for capes, robes, hair, plumes. Use for "avatar", "NPC sprite", "character sprite sheet", "pixel character", "walk cycle", "sprite normal map", "portrait", "T702 method", "new character", "Godot sprite sheet". Not for maps/tiles (T703) or title/key art (T704).
+description: Pixel-art character sprite sheets for Godot. Use for avatar, NPC sprite, character sprite sheet, pixel character, walk cycle, sprite normal map, portrait, new character. Not for maps (/pixel-scene).
 ---
 
 # pixel-avatar: posed SDF characters -> lit pixel sheets

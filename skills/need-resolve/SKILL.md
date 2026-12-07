@@ -1,6 +1,6 @@
 ---
 name: need-resolve
-description: Clear a stale "need you" dashboard alert. Use for "need you", "clear alert", "mark fixed", "resolve push", "stale notification". `pc need`, then `pc need resolve <id> --fixed "<what>" --apply` (ledgered, `pc undo`); any agent, no owner approval.
+description: Clear a stale need-you dashboard alert with `pc need resolve`, any agent. Use for need you, clear alert, mark fixed, resolve push, stale notification.
 ---
 
 Triggers: needs you, alert, dashboard headline count, high-priority, asking pushes, append-only ledger, rollback.

@@ -1,6 +1,6 @@
 ---
 name: copperplate
-description: Copperplate engraving and Escher-like line hatching made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - burin lines as iso-lines of world coordinates with level-of-detail line insertion (even spacing all the way to a vanishing point, correct motion, no shower-door), width swelling with tone, oblique cross-hatching, lozenge dots, flicks in the lights, tapered contours, intaglio print (plate mark, plate tone, laid paper, ink spread), engraved lettering in IM FELL. Use for "engraving", "copperplate", "etching look", "line hatching", "Escher", "Doré", "Piranesi", "banknote / intaglio", "woodcut-like lines", or a narrated film in that style (T1465).
+description: Copperplate engraving and line hatching by code. Use for engraving, copperplate, etching look, line hatching, Escher, Doré, Piranesi, banknote, intaglio, woodcut-like lines, a film in that style.
 ---
 
 Triggers: engraving, copperplate, copper plate, intaglio, burin, etching look, line engraving, cross-hatching, hatching, Escher,

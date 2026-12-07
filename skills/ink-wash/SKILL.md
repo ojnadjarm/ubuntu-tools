@@ -1,6 +1,6 @@
 ---
 name: ink-wash
-description: Sumi-e ink and watercolour on rice paper made 100% with code (numpy + OpenCV + scikit-image + cairo, CPU, headless) - fibre paper, wet-in-wet blooms with tide lines and feathered halos, water backruns, granulating washes, bristle brushes with flying white, Beer-Lambert pigments. Use for "sumi-e", "ink wash", "watercolour", "rice paper", "ensō", "brush stroke", "ink bloom", "hand-painted look", or a narrated film in that style (T1461).
+description: Sumi-e ink and watercolour on rice paper, made with code. Use for sumi-e, ink wash, watercolour, rice paper, ensō, brush stroke, ink bloom, hand-painted look, a narrated film in that style.
 ---
 
 Triggers: sumi-e, ink wash, ink painting, watercolor, watercolour, rice paper, xuan paper, ensō, enso, brush stroke, dry brush,

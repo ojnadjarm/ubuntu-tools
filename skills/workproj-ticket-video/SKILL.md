@@ -1,6 +1,6 @@
 ---
 name: workproj-ticket-video
-description: Spanish narrated antes/después video for a work-project ticket from a JSON shot list (front or back steps, highlights, WS side-by-side); edge Álvaro voice; mp4, stills and guion.md in ~/drop/<ticket>/ with a checked link. Use for "antes video", "después video", "repro video".
+description: Spanish narrated before/after video of a work-project ticket, dropped with a checked link. Use for antes video, después video, repro video.
 ---
 
 Triggers: work project video, antes/después, replication video, fix video, ticket video, Marina video, campus front video.

@@ -1,6 +1,6 @@
 ---
 name: painted-film
-description: Painted 3D/4D film engine (atelier, CLI `film`): oil strokes tied to surfaces, coloured from an EEVEE reference. Use for "painted film", "atelier", "film qa", "golden pair", "wedge", "turntable", fourd stills. Stills only: no video until he says the engine is complete.
+description: Painted 3D/4D film engine (atelier, CLI `film`), stills only for now. Use for painted film, atelier, film qa, golden pair, wedge, turntable, fourd stills.
 ---
 
 Triggers: painted film, atelier, film qa, film paint, film ref, golden pair, loupe, wedge, crop, strip, clay, turntable,

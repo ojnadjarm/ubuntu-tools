@@ -1,6 +1,6 @@
 ---
 name: desktop
-description: Drive this machine's GNOME desktop with the `pc` CLI. Use when a task needs the real screen ("look at my screen", "click that", a native app, a dialog) - screenshots, pointer, keyboard, clipboard, launching apps. Not for web scraping or testing (Playwright MCP).
+description: Drive this machine's GNOME desktop with the `pc` CLI. Use for look at my screen, click that, a native app, a dialog, screenshots, pointer, keyboard, clipboard. Not for web pages (/browser).
 ---
 
 Triggers: physical desktop, owner's browser profile, headless browser, web app testing.

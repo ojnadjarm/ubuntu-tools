@@ -1,6 +1,6 @@
 ---
 name: stained-glass
-description: Stained glass with light passing through, made 100% with code (numpy + OpenCV + pycairo, CPU, headless) - leaded pieces rasterised to a label map (leads re-form round moving pieces every frame), pot-metal glass per piece (own density, tint, streaks, seeds, texture direction; Beer-Lambert), grisaille trace / matte / stickwork, iron saddle bars, halation over the leads, coloured spill on stone, Chartres lancet builders (border + pearls, diamond mosaic, medallion frames, quarries), and a church view that ray-marches coloured shafts and floor pools from the rendered window. Use for "stained glass", "cathedral window", "leaded glass", "Chartres", "rose window", "light through glass", or a narrated film in that style (T1467).
+description: Stained glass with light passing through, made with code. Use for stained glass, cathedral window, leaded glass, Chartres, rose window, light through glass, a narrated film in that style.
 ---
 
 Triggers: stained glass, cathedral window, church window, leaded glass, lead came, Chartres, Sainte-Chapelle, rose window,

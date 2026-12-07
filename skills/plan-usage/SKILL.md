@@ -1,6 +1,6 @@
 ---
 name: plan-usage
-description: Read the Claude plan limits (5-hour and weekly used %, reset times); gate with `plan-usage --check 80`. Use for "limits", "usage", "how much plan is left", "weekly %", "5-hour limit", "when does it reset", before big runs, every "Pulse:" prompt.
+description: Read the Claude plan limits (5-hour and weekly %, resets). Use for limits, usage, how much plan is left, weekly %, 5-hour limit, when does it reset, before big runs, every Pulse prompt.
 ---
 
 Triggers: plan's own numbers, endpoint /usage reads, lesson build, orchestrator.

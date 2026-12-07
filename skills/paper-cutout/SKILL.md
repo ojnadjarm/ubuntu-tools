@@ -1,6 +1,6 @@
 ---
 name: paper-cutout
-description: Paper cut-out stop-motion diorama made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - hand-cut card pieces on parallel planes in a shallow box, real cast shadows that soften with the gap, contact shadows, lit cut edges, curl, paper fibre and tooth (cartridge, card, watercolour, kraft, vellum), a warm lamp pool, depth of field, light through holes and vellum, puppets on twos with a hand boil. Use for "paper cut-out", "papercraft", "paper diorama", "layered card", "shadow box", "multiplane", "stop-motion look", "Reiniger", "Tearaway", or a narrated film in that style (T1464).
+description: Paper cut-out stop-motion diorama made with code. Use for paper cut-out, papercraft, paper diorama, layered card, shadow box, multiplane, stop-motion look, Reiniger, Tearaway, a film in that style.
 ---
 
 Triggers: paper cut-out, cut paper, papercraft, paper craft, paper diorama, diorama, layered card, layered paper, shadow box,

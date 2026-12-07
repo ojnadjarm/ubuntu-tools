@@ -1,6 +1,6 @@
 ---
 name: context-rot
-description: Measure a Claude model's context-rot curve. Use for "context rot", "long-context test", "needle test", "where does quality drop", "compaction limit", a new model. Plants facts in agent filler (32k..800k), asks headless `claude -p`, scores recall, latency, tokens; table + chart.
+description: Measure a Claude model's context-rot curve (recall vs context size). Use for context rot, long-context test, needle test, where does quality drop, compaction limit, a new model.
 allowed-tools: Bash(ctxrot:*), Bash(~/agents/bin/ctxrot:*)
 ---
 

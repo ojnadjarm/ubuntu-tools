@@ -1,6 +1,6 @@
 ---
 name: pixel-foliage
-description: Make AAA pixel-art foliage the T715 way - trees (oak, willow, conifer, blossom), shrubs (bush, holly, hydrangea), fern, grass tufts (tuft, tallgrass, meadow) and glowing night flora, each a rig of rigid pixel pieces (leaf clusters of big readable leaves with a lit half and a dark lower edge, loose edge leaves, blade/frond/strand links, falling leaves and petals) moved by a travelling gust in whole-pixel steps with rest holds, baked to sprite atlases (day, night, normal, emissive) plus .json and Godot .tscn that pick the frame by time and world x - no displacement shader, every piece keeps its shape every frame (checked). Use for "tree sprite", "foliage", "bush", "fern", "grass tuft", "pixel tree", "sway", "wind", "canopy", "flora", "leaves moving", "falling leaves", a map that needs vegetation (pixel-scene calls this). Not for characters (pixel-avatar) or whole maps/tiles (pixel-scene).
+description: Swaying pixel-art foliage. Use for tree sprite, pixel tree, bush, fern, grass tuft, sway, wind, canopy, flora, leaves moving, falling leaves. Not characters (/pixel-avatar), maps (/pixel-scene).
 ---
 
 # pixel-foliage: rigid-piece rigs -> baked wind atlases -> Godot scenes

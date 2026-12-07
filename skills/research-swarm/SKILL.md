@@ -1,6 +1,6 @@
 ---
 name: research-swarm
-description: Run a research swarm as a Workflow script. Use when a brief asks for a swarm, lanes, spikes, mockups plus judge, options compared, an adversarial verify, or to resume a stalled workflow. Lanes (research, spikes, diagnosis lenses, mockups), a judge, an adversarial critic.
+description: A research swarm as a Workflow script with lanes, a judge and a critic. Use for a swarm, lanes, spikes, mockups plus judge, options compared, an adversarial verify, resume a stalled workflow.
 ---
 
 Triggers: verifier, T65/T69/T70/T71 pattern, steering.

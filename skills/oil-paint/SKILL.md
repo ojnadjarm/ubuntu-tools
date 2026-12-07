@@ -1,6 +1,6 @@
 ---
 name: oil-paint
-description: Impressionist oil paint made 100% with code (numpy + OpenCV + pycairo + a small C compositor, CPU, headless) - bristle brushstrokes with paint load, touch-down heap, edge ridges, bristle grooves and dry-brush tails; strokes seeded on a cairo source in each plane's own pixels (Meier anchoring, no swimming), coarse to fine where the picture needs detail (Hertzmann), oriented by the structure tensor and stopped at edges (Litwinowicz); broken colour with coloured shadows; grey (lead white + ivory black) or colour per stroke; raking gallery light over the impasto on primed linen; boil on twos. Use for "oil painting", "Impressionist", "Monet", "brush strokes", "impasto", "painterly", "Loving Vincent", "Hammershøi", "colour reveal", or a narrated film in that style (T1468).
+description: Impressionist oil paint made with code. Use for oil painting, Impressionist, Monet, brush strokes, impasto, painterly, Loving Vincent, Hammershøi, colour reveal, a narrated film in that style.
 ---
 
 Triggers: oil paint, oil painting, Impressionist, Monet, Renoir, Pissarro, Sisley, Hammershøi, Van Gogh strokes, painterly,

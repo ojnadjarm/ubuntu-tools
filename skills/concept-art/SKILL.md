@@ -1,6 +1,6 @@
 ---
 name: concept-art
-description: Get an AI concept image to aim at (mood, palette, density) - OpenRouter via `concept-img` (paid, capped) or `genai ask` (Google plan, free). Use for "concept art", "concept image", "AI image", "generate a concept", "mood board", "reference image". Never the delivered asset.
+description: An AI concept image to aim at, never the delivered asset (concept-img or genai ask). Use for concept art, concept image, AI image, generate a concept, mood board, reference image.
 allowed-tools: Bash(concept-img:*), Bash(genai:*), Bash(secret:*), Bash(drop-link:*)
 ---
 

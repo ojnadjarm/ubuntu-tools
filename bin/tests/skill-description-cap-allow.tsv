@@ -1,0 +1,4 @@
+# Dated offenders of skill-description-cap.test.sh: <skill><TAB><chars today, the cap><TAB><why>. Never add a row or raise a cap;
+# a description cut to <= 200 chars with Use for deletes its row.
+drop-link	230	2026-12-07 T2439: skipped, another agent's uncommitted SKILL.md edit (2026-12-05); new text in ~/agent-work/evidence/T2439/pending.tsv
+weekly-code-review	266	2026-12-07 T2439: skipped, another agent's uncommitted SKILL.md edit (2026-12-05); new text in ~/agent-work/evidence/T2439/pending.tsv

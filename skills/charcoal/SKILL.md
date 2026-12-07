@@ -1,6 +1,6 @@
 ---
 name: charcoal
-description: Charcoal and chalk on black paper made 100% with code (numpy + OpenCV + pycairo, CPU, headless) - equalised paper tooth with pressure-vs-tooth deposit (broken pastel edges), LOD chalk hatching along world coordinates, stump smudge and glow, trois-crayons pigments (white chalk, charcoal haze, sanguine), eraser discs, Kentridge erasure ghosts, hand-chalked lettering (Caveat), plus a numpy Schwarzschild ray tracer (Luminet thin disk, redshift, shadow). Use for "charcoal", "chalk", "pastel on black paper", "Kentridge", "chalkboard drawing", "black hole image", or a narrated film in that style (T1466).
+description: Charcoal and chalk on black paper, stills or film, made with code. Use for charcoal, chalk, pastel on black paper, Kentridge, chalkboard drawing, black hole image, a narrated film in that style.
 ---
 
 Triggers: charcoal, chalk, pastel, conte, sanguine, red chalk, trois crayons, black paper, chalkboard, blackboard drawing,

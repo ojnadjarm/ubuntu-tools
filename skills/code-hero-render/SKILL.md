@@ -1,6 +1,6 @@
 ---
 name: code-hero-render
-description: AAA hero shots and character loops made 100% with code (Blender EEVEE by script + numpy audio, no AI image model, no stock) - the T1415 self-portrait look as a library. Use for "made with code", "no AI image", "hero shot", "character loop", "Blender by script", "logo loop", Discord art, a "shocking and breathtaking" render.
+description: Hero shots and character loops made with code in Blender, no AI image. Use for made with code, no AI image, hero shot, character loop, Blender by script, logo loop, Discord art, a breathtaking render.
 ---
 
 Triggers: hecho con código, sin IA, handcrafted render, self-portrait, mascot loop, logo island, hero loop, product hero, bokeh,

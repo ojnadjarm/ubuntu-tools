@@ -1,6 +1,6 @@
 ---
 name: ui-sound-design
-description: Programmatic UI sound design (Web Audio API, Tone.js). Use for click sounds, hover sounds, toggle feedback, notification chimes, success/error audio, whoosh effects or a UI sound library. Iterative describe-generate-listen-refine workflow in plain English.
+description: Programmatic UI sound design in the browser. Use for click sounds, hover sounds, toggle feedback, notification chimes, success/error audio, whoosh effects, a UI sound library.
 license: MIT
 metadata:
   author: dannyjpwilliams

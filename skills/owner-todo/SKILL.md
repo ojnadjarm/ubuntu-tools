@@ -1,6 +1,6 @@
 ---
 name: owner-todo
-description: The owner's "waiting on you" list. Use for "owner step", "needs the owner", "waiting on you", "blocked on owner", "he must run". `owner-todo add` a step only he can take (sudo/ufw, an account setting, a decision) with the exact how-to; list; `owner-todo done`.
+description: The owner's waiting-on-you list of steps only he can take. Use for owner step, needs the owner, waiting on you, blocked on owner, he must run.
 ---
 
 Triggers: owner-only, to do for Oscar, owner command, Discord setting, go TSP-…, restore from Trash, dashboard headline, Machine > To do, Copy + Done.

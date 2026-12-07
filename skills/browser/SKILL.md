@@ -1,6 +1,6 @@
 ---
 name: browser
-description: Drive a web page with the Playwright MCP. Use for web scraping, web app testing; Moodle UI work loads /moodle-web. Persistent logins, headless by default, headed with PW_HEADED=1. Not for native apps or the owner's Chrome profile (`desktop` skill).
+description: Drive a web page with the Playwright MCP, headless by default. Use for web scraping, web app testing, persistent logins; Moodle UI is /moodle-web. Not for native apps or the owner's Chrome (/desktop).
 ---
 
 Triggers: real desktop, pc CLI.

@@ -1,6 +1,6 @@
 ---
 name: ligne-claire
-description: Ligne claire comic art (Hergé, E. P. Jacobs, clean Moebius) made 100% with code (pycairo + numpy, CPU, headless) - even ink contours, brush-pen detail strokes, flat colour, Hergé clouds, flat-band skies, panels and gutters, pale-yellow narration boxes, speech and thought balloons, onomatopoeia, page-space paper grain, panels that ink then colour themselves. Use for "ligne claire", "Hergé / Tintin style", "clean line comic", "comic page", "motion comic", "comic panels", "speech balloon", or a narrated film in that style (T1462).
+description: Ligne claire comic art made with code. Use for ligne claire, Hergé, Tintin style, clean line comic, comic page, motion comic, comic panels, speech balloon, a narrated film in that style.
 ---
 
 Triggers: ligne claire, clear line, Hergé, Tintin look, Moebius, Jacobs, bande dessinée, BD, comic strip, comic page, motion comic,

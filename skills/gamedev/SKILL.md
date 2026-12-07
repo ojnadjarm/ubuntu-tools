@@ -1,6 +1,6 @@
 ---
 name: gamedev
-description: Godot 4.7.2 and C++ SDL3/Vulkan games headless here (new-cpp-game, cpp-ci, game-ci). Use for "game", "Godot", "C++ game", "Vulkan", "export a game", "FPS", "RenderDoc", "Tracy", "GUT", "asset pipeline", "CC0 assets". Not for Blender or browser games (explainer-engine).
+description: Godot 4 and C++ SDL3/Vulkan games, headless here. Use for game, Godot, C++ game, Vulkan, export a game, FPS, RenderDoc, Tracy, GUT, asset pipeline, CC0 assets. Not browser games (/explainer-engine).
 ---
 
 Triggers: 3D scene, frame capture, profile a frame, Vulkan validation, AAA tools, Unreal, LOD, KTX2, perf gate, fps regression, Godot tests, shader validation, SPIR-V, Poly Haven, ambientCG, Kenney, SDL3, Vulkan template, vcpkg, Godot .NET, offscreen GPU run, Intel Iris Xe, Mesa ANV, gltfpack, assimp, Krita, GIMP, Inkscape, Blender to glTF, GLSL, JUnit, licence log, Windows export, gameplay capture, Wine smoke, vertical-slice template, CMake, clang, mold, ccache, weston.

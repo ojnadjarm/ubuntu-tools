@@ -1,6 +1,6 @@
 ---
 name: memory
-description: The fleet's memory ($MEMORY_HOME, `memory` CLI). Use for "memory", "remember this", "memory note", "what did he decide", "domain card", "memory check", "keeper", "quiz", "memory recall", "memory stirs", "hints". Load cards, note a lesson, run the gate, read recall hints.
+description: The fleet's memory via the `memory` CLI. Use for memory, remember this, memory note, what did he decide, domain card, memory check, keeper, quiz, memory recall, memory stirs, hints.
 ---
 
 Triggers: he corrected you, he stated a preference, a decision was taken, a measured pitfall cost over 10 minutes.

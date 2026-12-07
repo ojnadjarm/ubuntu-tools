@@ -1,6 +1,6 @@
 ---
 name: riso-print
-description: Risograph print look made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - spot-ink plates drawn as density maps, AM halftone screens per plate angle, grain, paper tooth, ink starvation, drum banding, misregistration with per-print jitter, Neugebauer overprints (blue over fluorescent pink = purple), official Riso ink colours. Use for "risograph", "riso print", "riso zine", "two-colour print", "spot colour", "halftone", "misregistration", "screen print look", "overprint", or a narrated film in that style (T1463).
+description: Risograph print look made with code. Use for risograph, riso print, riso zine, two-colour print, spot colour, halftone, misregistration, screen print look, overprint, a narrated film in that style.
 ---
 
 Triggers: risograph, riso, riso zine, spot colour, spot ink, two-colour print, duotone print, halftone, halftone dots, grain touch,

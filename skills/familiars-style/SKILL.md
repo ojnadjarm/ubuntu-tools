@@ -1,6 +1,6 @@
 ---
 name: familiars-style
-description: Draw agents as "Familiars" - the owner's chosen creature look (T1515, look A) - soft toon 3D creatures with an ink outline, one stable creature per id, role worn as gear (CEO crown, PO, worker hard hat, crew) and five acted states (working, idle, talking, error, sleep), with a matching SVG for lists. Use for "Familiars", "agent avatars", "creatures", "court creatures", "agent mascot", or any new place an agent needs a face.
+description: Agents drawn as Familiars, the owner's toon creature look, role worn as gear. Use for Familiars, agent avatars, creatures, court creatures, agent mascot, any place an agent needs a face.
 ---
 
 # familiars-style: the Familiars, as a kit and a set of rules

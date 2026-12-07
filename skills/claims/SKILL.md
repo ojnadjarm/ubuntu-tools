@@ -1,6 +1,6 @@
 ---
 name: claims
-description: File claims board ~/agents/FILE-CLAIMS.md via the `claims` CLI. Use for "file claims", "claim files", "claims board", "FILE-CLAIMS", "release my claim", "stale claim", "who is editing". Declare, release, list, expire; unpinned rows are stale after 48 h.
+description: The file claims board (~/agents/FILE-CLAIMS.md) via the `claims` CLI. Use for file claims, claim files, claims board, FILE-CLAIMS, release my claim, stale claim, who is editing.
 ---
 
 Triggers: parallel agents collide, parallel-agent board, flock, FILE-CLAIMS.md.lock.

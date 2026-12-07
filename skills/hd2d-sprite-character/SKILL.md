@@ -1,6 +1,6 @@
 ---
 name: hd2d-sprite-character
-description: HD-2D battle sprites (Octopath / FFBE look) from a short spec - knight, caster, beast, kobold, wisp; 8-frame lit idle with normal and emissive maps for a Blender diorama. Use for "HD-2D / FFBE / Octopath sprite", "party / monster sprite". Not Godot walk sheets (/pixel-avatar).
+description: HD-2D battle sprites with lit idle, normal and emissive maps. Use for HD-2D, FFBE, Octopath sprite, party sprite, monster sprite. Not Godot walk sheets (/pixel-avatar).
 ---
 
 # hd2d-sprite-character: one spec file per character -> 8-frame lit battle idle

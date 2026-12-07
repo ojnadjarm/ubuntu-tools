@@ -1,6 +1,6 @@
 ---
 name: kokoro-narration
-description: Narration with local Kokoro TTS (af_heart, English) or edge-tts (es-ES-AlvaroNeural, Spanish). Use for narrated explainers, voice-over, TTS clips with word timestamps, audio-driven animation timelines. Gives word timings, {cue} marks, cues.json and -16 LUFS Opus/AAC clips.
+description: Narration with Kokoro TTS (English) or edge-tts (Spanish), with word timings. Use for narrated explainers, voice-over, TTS clips, word timestamps, cues, audio-driven animation timelines.
 allowed-tools: Bash(~/.local/opt/kokoro/bin/python:*)
 ---
 

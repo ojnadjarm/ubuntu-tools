@@ -1,6 +1,6 @@
 ---
 name: world-pipeline
-description: Build, validate, render and test an AI Avatars game world (Godot agent-world, T714) - world spec tools/worldgen/worlds/<id>.json -> /pixel-scene + /pixel-foliage art -> world.tscn -> MAPSCALE validator -> headless stills -> test suite, every run in the heavy idle CPU slice with nice 19. Use for "world pipeline", "agent-world world", "Magic Forest", "Darkwood", "rebuild a world", "MAPSCALE", "world spec", "world.tscn", "interiors", "ambient audio slots", "T714". Not for one plant (/pixel-foliage), one character (/pixel-avatar) or a standalone map scene outside the game (/pixel-scene).
+description: Build, validate, render and test an AI Avatars game world in Godot. Use for agent-world, Magic Forest, Darkwood, rebuild a world, MAPSCALE, world spec, world.tscn, interiors, ambient audio slots.
 ---
 
 # world-pipeline: one AI Avatars world from spec to checked stills
