@@ -112,7 +112,7 @@ esac
 # One candidate per line: "<kind>\t<where>\t<text searched and shown>".
 candidates() {
   sed -n 's/^- \([a-z0-9-]*\) — /guide\t'"${GUIDES//\//\\/}"'\/\1.md\t/p' "$GUIDES/INDEX.md" 2>/dev/null
-  find "$SKILLS" -name SKILL.md 2>/dev/null | sort | while read -r s; do
+  find -L "$SKILLS" -name SKILL.md 2>/dev/null | sort | while read -r s; do
     awk -v p="${s%/SKILL.md}" '
       NR == 1 && $0 != "---" { exit }
       NR > 1 && $0 == "---" { exit }
