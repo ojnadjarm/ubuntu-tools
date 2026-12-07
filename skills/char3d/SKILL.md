@@ -13,17 +13,14 @@ Guide: `guide char3d` (`~/agents/KB/guides/char3d.md`). Architecture, interfaces
 
 ## Workflow
 ```bash
-C=~/.claude/skills/char3d/scripts/char3d
-$C build  SPEC [--out DIR] [--draft] [--until STAGE]          # DIR/<id>.blend, <id>.glb, <id>_LOD1..n.glb, textures/, build.json
-$C render SPEC [--out DIR] [--draft] [--shots a,b] [--max-frames N] [--keep-frames]  # DIR/renders/<shot>.mp4|jpg
-$C qa     SPEC [--out DIR]                                    # DIR/qa.json, exit 1 on any failed check
+C=~/.claude/skills/char3d/scripts/char3d                      # build|render|qa SPEC; flags and stages: char3d --help
+$C build SPEC; $C render SPEC --draft --shots closeup --max-frames 12; $C qa SPEC   # qa.json, exit 1 on a failed check
 gltf_validator -o DIR/<id>.glb                                # glTF gate: 0 errors, 0 warnings
 ```
 1. Write the spec: copy `specs/darksaddler.json`, validate with `specs/schema.json` (unknown keys fail, exit 2). New character = new spec, no code (see `T1032/GROK-LUNA.md`).
-2. Iterate with `--draft` (960x540, 16 spp) and one shot (`--shots closeup --max-frames 12`); finals without `--draft` (1920x1080).
-3. `build` runs body -> face -> hair -> garments -> props -> materials -> detail -> retopo -> uv -> bake -> texture -> haircards -> rig -> facerig -> motion -> lookdev -> secondary -> export -> lod (one module each in `scripts/c3d/stages/`); `--until rig` stops early. `build.json` carries state, so `render` and `qa` rerun alone. Stages still on a stand-in report `stub: true` and a `todo` in `build.json.stages`.
-4. Every Blender/encode run goes through `heavy run --ticket $CHAR3D_TICKET`; renders also hold `flock $CHAR3D_LOCK` (one render at a time).
-5. Read `qa.json` (`summary.failed`), fix the stage that owns the failing check, rebuild. Tests: `tests/smoke.test.sh` (~15 s), `tests/export.test.sh` (~60 s), one `tests/<lane>.test.sh` per stage.
+2. Iterate with `--draft` and one shot; finals without `--draft`.
+3. One module per stage in `scripts/c3d/stages/`; `build.json` carries state, so `render` and `qa` rerun alone; a stand-in stage reports `stub: true`.
+4. Read `qa.json` (`summary.failed`), fix the stage that owns the failing check, rebuild. Tests: `tests/smoke.test.sh` (~15 s), `tests/export.test.sh` (~60 s), one `tests/<lane>.test.sh` per stage.
 
 ## Knobs
 | Where | Knob | Values / default |
@@ -83,22 +80,9 @@ gltf_validator -o DIR/<id>.glb                                # glTF gate: 0 err
 - Weave at scale 400 aliases into moire in a unique 4K bake: weave and pores go in tiling detail normals, never in the unique bake.
 - A tube robe baked a normal map with mean R 0.70 (0.5 expected): gate every bake on a flat-plane test (mean R/G 0.5 +- 0.02).
 - The distro build lacks Draco (`libextern_draco.so`) and the glTF exporter writes no `MSFT_lod`: LODs are separate `<id>_LOD<n>.glb` files from gltfpack (`-si`), validated one by one.
-- glTF export keeps 4 influences per vertex and drops the rest silently: limit + normalise in `rig`, check in QA.
 - `BVHTree.overlap` misses coplanar UV triangles: use `bpy.ops.uv.select_overlap` (works headless). `Image.pixels.foreach_set` needs float32.
 
-**QA**
-- MAD jitter thresholds flag every swing frame next to a plant (53/120): use the Savitzky-Golay residual in mm; 24 fps fast motion leaves 4.3 mm on clean curves, 30 fps 1.8 mm.
-- `BVHTree.overlap(self)` returns each pair twice and already skips neighbours: divide by 2.
-- Garment depth on the masked (open) body: a nearest hit on a crease or mask edge passes a one-face 0.9 straight test from 4.8 cm outside (mantle 47.7 mm, false): judge along the pseudo-normal (sum of the normals of every face touching the hit) -> 0 mm.
-- Layer order needs its own check (`layer_poke`, base surfaces, Solidify off): self_x and garment_depth never saw the inner robe 27 mm through the robe or the robe 35 mm through the mantle.
-- A looping walk shot of 120 frames on a 72-frame clip with a camera-only follow wrapped at 9.84 vs 0.96 median step (10.2x, `video_loop`): render whole cycles and carry the whole set (lights, ground pool) with the root.
-- Clip `impacts`, `blinks`, `staff_plants` are scene frames (start + pose index); one-shot ends and impacts are judged with one-sided SG fits, never exempted.
+**QA** (the fixes live in `qa_metrics.py`: SG jitter, pseudo-normal depth, `layer_poke`, `video_loop`)
 - Bone heat warns but `--python-exit-code 1` does not catch it: gate on unweighted count and min z.
 
-**Export (glTF)**
-- Hair curves export as an empty node: the hair stage makes a `<id>.cards` mesh part; export skips curves.
-- `export_apply` drops every shape key: export never applies; a shape-key-free mesh with modifiers (solidify, subsurf) gets a baked stand-in instead, with armature and simulation modifiers (cloth, surface deform) left off.
-- `ACTIONS` mode exports only the active shape-key action, so 3 of 4 clips lose their face: export pushes one NLA track per clip (named by clip id) on the rig and on each shape-key block (the Action's KEY slot) and uses `NLA_TRACKS`: exactly one animation per clip.
-- A skinned mesh parented to the armature is a `NODE_SKINNED_MESH_NON_ROOT` warning (8 on MPFB): export unparents skinned meshes for the write; bone-parented props stay children of their bone.
-- Morph normals add 11 MB (+73 %) on 91 MPFB targets (26.9 vs 16.5 MB with textures): off by default. Normal-mapped skin without tangents warns `MESH_PRIMITIVE_GENERATED_TANGENT_SPACE`: tangents on.
-- `export_def_bones` keeps 182 of 930 Rigify bones; sampling 4 clips x 182 bones costs ~20-30 s of the export (3.5 s without animation).
+**Export (glTF)**: hair as cards, no `export_apply`, one NLA track per clip, skinned meshes unparented, morph normals off: `stages/export.py` does each; keep it that way.

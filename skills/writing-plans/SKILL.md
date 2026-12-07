@@ -5,52 +5,21 @@ description: Use when you have a spec or requirements for a multi-step task, bef
 
 # Writing Plans
 
-## Overview
+Plan for an engineer with zero context on this codebase and shaky test design: every file to touch, the code, the
+tests, how to run them. DRY, YAGNI, TDD.
 
-Write comprehensive implementation plans assuming the engineer has zero context for our codebase and questionable taste. Document everything they need to know: which files to touch for each task, code, testing, docs they might need to check, how to test it. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD.
+Save to `~/agent-work/research/YYYY-MM-DD/<ticket>/<ticket>-plan.md` unless the brief names a location.
 
-Assume they are a skilled developer, but know almost nothing about our toolset or problem domain. Assume they don't know good test design very well.
+## Before the tasks
 
-**Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
-
-**Save plans to:** `~/agent-work/research/YYYY-MM-DD/<ticket>/<ticket>-plan.md`
-- (The brief's plan location overrides this default)
-
-## Scope Check
-
-If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during brainstorming. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
-
-## File Structure
-
-Before defining tasks, map out which files will be created or modified and what each one is responsible for. This is where decomposition decisions get locked in.
-
-- Design units with clear boundaries and well-defined interfaces. Each file should have one clear responsibility.
-- You reason best about code you can hold in context at once, and your edits are more reliable when files are focused. Prefer smaller, focused files over large ones that do too much.
-- Files that change together should live together. Split by responsibility, not by technical layer.
-- In existing codebases, follow established patterns. If the codebase uses large files, don't unilaterally restructure - but if a file you're modifying has grown unwieldy, including a split in the plan is reasonable.
-
-This structure informs the task decomposition. Each task should produce self-contained changes that make sense independently.
-
-## Task Right-Sizing
-
-A task is the smallest unit that carries its own test cycle and is worth a
-fresh reviewer's gate. When drawing task boundaries: fold setup,
-configuration, scaffolding, and documentation steps into the task whose
-deliverable needs them; split only where a reviewer could meaningfully
-reject one task while approving its neighbor. Each task ends with an
-independently testable deliverable.
-
-## Bite-Sized Task Granularity
-
-**Each step is one action (2-5 minutes):**
-- "Write the failing test" - step
-- "Run it to make sure it fails" - step
-- "Implement the minimal code to make the test pass" - step
-- "Run the tests and make sure they pass" - step
+- Several independent subsystems: one plan each; each yields working, testable software on its own.
+- Map the files first: one clear responsibility each, focused over large, files that change together live together;
+  in an existing codebase follow its patterns (split an unwieldy file only when you touch it).
+- A task is the smallest unit with its own test cycle that a reviewer could reject while approving its neighbour:
+  fold setup, config, scaffolding and docs into the task that needs them. A step is one 2-5 minute action
+  (write the failing test, see it fail, minimal code, see it pass).
 
 ## Plan Document Header
-
-**Every plan MUST start with this header:**
 
 ```markdown
 # [Feature Name] Implementation Plan
@@ -130,32 +99,22 @@ Run: `pytest tests/path/test.py::test_name -v`
 Expected: PASS
 ````
 
-## No Placeholders
+## No placeholders
 
-Every step must contain the actual content an engineer needs. These are **plan failures** — never write them:
-- "TBD", "TODO", "implement later", "fill in details"
-- "Add appropriate error handling" / "add validation" / "handle edge cases"
-- "Write tests for the above" (without actual test code)
-- "Similar to Task N" (repeat the code — the engineer may be reading tasks out of order)
-- Steps that describe what to do without showing how (code blocks required for code steps)
-- References to types, functions, or methods not defined in any task
+`plan-lint <plan>` catches TBD/TODO, "implement later", "fill in details", "similar to Task N". Also never: "add
+error handling" or "handle edge cases" without the code, "write tests" without the test code, a step that says what
+without showing how, a type or function no task defines.
 
-## Self-Review
+## Self-review (yourself, not a subagent)
 
-After writing the complete plan, look at the spec with fresh eyes and check the plan against it. This is a checklist you run yourself — not a subagent dispatch.
+1. Spec coverage: every requirement points at a task; add the missing tasks.
+2. Type consistency: names and signatures in later tasks match earlier ones (`clearLayers()` vs `clearFullLayers()` is a bug).
+3. Review Focus: the five uncovered inputs most likely to bite go in that section, each with its test in the owning
+   task; an empty section means you checked.
 
-**1. Spec coverage:** Skim each section/requirement in the spec. Can you point to a task that implements it? List any gaps.
+Fix inline, no second review.
 
-**2. Placeholder scan:** Search your plan for red flags — any of the patterns from the "No Placeholders" section above. Fix them.
+## Handoff
 
-**3. Type consistency:** Do the types, method signatures, and property names you used in later tasks match what you defined in earlier tasks? A function called `clearLayers()` in Task 3 but `clearFullLayers()` in Task 7 is a bug.
-
-**4. Review Focus:** For each input class or failure mode the spec implies, is there a task whose tests exercise it? The five uncovered ones most likely to bite a person go in the Review Focus section, and each line there gets its test added to the owning task. An empty section means you checked and found none, not that you skipped the check.
-
-If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
-
-## Execution Handoff
-
-After saving and self-reviewing the plan, stop. Report the plan path in at most
-six lines. The plan approves the document, not the build: implementation waits
-for an explicit "implement it", one task per request.
+Stop after the plan; report its path in at most six lines. The plan approves the document, not the build:
+implementation waits for an explicit "implement it", one task per request.

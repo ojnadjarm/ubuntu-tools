@@ -10,8 +10,7 @@ Triggers: work project video, antes/después, replication video, fix video, tick
 ```bash
 V=~/.claude/skills/workproj-ticket-video/scripts/workproj-video
 $V --check shots.json                                   # schema only, no browser
-$V shots.json                                           # -> ~/drop/<ticket>/<ticket>-<phase>.mp4 + stills + guion-<phase>.md + index.html, links
-$V shots.json --out ~/drop/<ticket>/try --name x --work /tmp/w   # scratch output, keep intermediates
+$V shots.json                                           # -> ~/drop/<ticket>/<ticket>-<phase>.mp4 + stills + guion-<phase>.md, links
 ~/.claude/skills/workproj-ticket-video/tests/selftest.test.sh   # offline selftest (no browser, no network)
 ```
 
@@ -36,11 +35,8 @@ Shot list (keep it in `~/agent-work/research/<date>/<T>/`: it names test users, 
   (selector or ms) → `settle` ms (default 1200) → the narration line starts → `highlight`/`overlay` at the `{hl}` word (or at once)
   → `still` screenshot near the end → the step lasts the clip + `hold` s (default 0.6).
 - Selectors: `link:`, `button:`, `tab:` (exact accessible name), `text:`, `css:`. Highlight labels: exact text, `Prefix*`, or `css:`.
-- `ws` runs the function as `user` in the Moodle container at that point in the step order (after the earlier UI steps) and shows only the `pick` fields (dotted paths); token-like
-  fields are redacted. Write `say` in natural Spain Spanish, numbers in words ("menos cinco coma treinta y tres").
-- Config (config.env, keys in `config.example.env`): `WORKPROJ_STUDENT_PASSWORD`, `WORKPROJ_MOODLE_PASSWORD` (default
-  `MOODLE_ADMIN_PASSWORD`), `WORKPROJ_FRONT_URL`/`WORKPROJ_MOODLE_URL` (default `https://<tailnet-fqdn>:8446` / `:8445`), `WORKPROJ_MOODLE_CONTAINER`.
-- Phases: narration (edge, ~10 s) → ws → recording (real time: the sum of the clips plus page loads) → assemble (~15 s) → links.
+- `ws` runs the function as `user` in the Moodle container at that point of the step order and shows only the `pick` fields
+  (dotted paths). Write `say` in natural Spain Spanish, numbers in words ("menos cinco coma treinta y tres").
 - Every report gives the direct https `.mp4` link (the `mp4:` line the CLI prints), not only the folder.
 
 ## Después (owner rule, 2026-10-29)
@@ -56,16 +52,12 @@ reuses the antes steps and screens. Write it without
 ```
 - `say`: one line per antes step; `null` drops that step (its go/click/fill/wait still run, silently, before the next one). Antes overlays are dropped because they show the bug; add new ones in `overrides` (by antes index).
 - `recall` is optional and has no cap; do not use it to explain the old error again.
-- Refused: a `say` list of the wrong length, or a missing `guion-antes.md`. Or give después its own `steps` (a big fix needs more screens).
+- A big fix may give después its own `steps` instead.
 
 ## Pitfalls
-- Seed the data first (dev DB is fine): the skill films, it does not create attempts or fix code. Después: apply the fix, re-run with `"phase": "despues"`.
-- `mws` refuses the work project env: `ws` steps use `docker exec -i <container> php` with the skill's `ws.php` instead.
-- Locally only `en` is installed: Moodle back pages show English strings. Never mention it (or any local-environment detail) in the narration or captions (owner 2026-10-30); prefer filming the front.
-- Never show or say time/effort estimates (días, horas, phase durations) in narration or on-screen text (owner 2026-11-02): they are unreliable; use relative wording.
-- Narrate in first person singular as the owner (one developer): "mi recomendación", "propongo", never "nuestra/proponemos" (owner 2026-11-02): videos go to the tech lead and QA.
+- Seed the data first (dev DB is fine): the skill films, it does not create attempts or fix code.
+- Locally only `en` is installed: back pages show English strings. Never mention it (or any local-environment detail) in narration or captions (owner 2026-10-30); prefer filming the front.
+- Never show or say time/effort estimates (días, horas) in narration or on-screen text (owner 2026-11-02); use relative wording.
+- Narrate in first person singular as the owner: "mi recomendación", "propongo", never "nuestra/proponemos" (owner 2026-11-02).
 - Live classes need `$LIVECLASS_JWT_SECRET` in config.php; Vimeo does not play headless (use a YouTube URL).
-- mv-review fails screen recordings on `frozen` and `levels … brng <0.01`; assemble treats those as expected.
-- Never print tokens: Playwright errors carry cookies and JWTs; the scripts print the first error line, redacted.
-- A slow front can time out a `wait` (1 of 6 live runs on 2026-10-29): the error names the step and saves `fail.png` in the work dir; re-run.
 - Full guide: `guide workproj-ticket-video`.

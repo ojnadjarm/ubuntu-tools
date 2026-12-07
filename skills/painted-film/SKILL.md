@@ -9,8 +9,7 @@ look key, oil-tight, The Well, fourd hall, painted 3D, painted 4D.
 # painted-film: scene -> reference (Blender EEVEE) -> paint (CPU strokes) -> check
 
 Engine `scripts/atelier/` (library), CLI `film` (`~/agents/bin/film`), venv `~/.local/opt/inkwash`, Blender 5.0.1.
-A frame is a pure function of (shot, look, t). Strokes are anchored to points of surfaces (4D: to lines through bodies)
-and drawn flat on the picture; ornament and thin things (joints, cracks, chains, flames, dust) are marks
+A frame is a pure function of (shot, look, t). Ornament and thin things (joints, cracks, chains, flames, dust) are marks
 (`atelier/marks.py`), never sub-1.5 px geometry. The film's scene, kit and looks live with the film
 (`~/projects/personal/fourd/film/`); the engine holds no film content and no picture file. Guide:
 `~/agents/KB/guides/painted-film.md`. Lessons: `memory load games` (page `film.md`).
@@ -52,11 +51,8 @@ The lead writes it at each handback (`~/agents/po-fourd/state/RUNS.md`); every c
   time (`pgrep -xc blender`).
 - Memory a paint worker: hall-wide about 9 GB; 3 workers were killed by systemd-oomd. Hall-wide `-j 1`, at most `-j 2`;
   the turntable and the tests fit `-j 2`.
-- `OPENBLAS_NUM_THREADS=1` and `cv2.setNumThreads(1)` per worker (`film` sets both): BLAS threads tripled CPU-s.
 
 ## Pitfalls (measured)
-- Goldens live in `~/agent-work/motion/golden/<shot>/<engine commit>/`; `pair` refuses an uncommitted engine without
-  `--golden`: commit, then pair.
 - The paint reads `refio.display(lit)` plus the look's grade, not Blender's PNG preview: judge the input there.
 - A stroke coloured from one texel pops in motion: colour from an area (9 taps); read ident as an area (coplanar parts
   z-fight in the ident pass).

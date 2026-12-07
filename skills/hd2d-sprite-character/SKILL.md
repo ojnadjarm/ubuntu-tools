@@ -5,8 +5,7 @@ description: HD-2D battle sprites (Octopath / FFBE look) from a short spec - kni
 
 # hd2d-sprite-character: one spec file per character -> 8-frame lit battle idle
 
-Origin: T1414 (Tiny Epic Narrator, Gamelyn approved by the owner 2026-10-28, then the whole party). Guides:
-`guide hd2d-sprite-character` (this skill), `guide hd2d-sprite-scene` (the Blender diorama and its pitfalls).
+Scene and its pitfalls: `guide hd2d-sprite-scene`.
 
 ## Workflow
 ```bash
@@ -35,9 +34,7 @@ bash $S/tests/selftest.sh                                           # Gamelyn pi
 | `extra(m, p, A)` | one-off parts (imps riding, a fairy); `A` = anchors (pel, chest, neck, head, sh) |
 | `hand_mat`, `hand_bias` | ramp the hands copy (default `steel`), shaded matte so a 6 px fist reads; `hand_d` (seams) is derived |
 
-Material names the parts expect: `steel dsteel gold dgold leather trim cape cape_in skin hair hair_h hair_s blade blade_f blade_e gem`
-(knight); `fur fur_l fur_s mane mane_s kilt kilt_s nose mouth claw` (beasts); `robe robe_in plate sash wood gem_e feather feather_l beak beak_d` (caster);
-`scale scale_s belly belly_s spine horn horn_d frill frill_d rag rag_s leather rust wood bone claw mouth tongue blade blade_f blade_e` (kobold).
+Material names the parts expect: copy them from the closest template in `chars/`.
 
 ## Look rules (owner-approved, T1414)
 - FFBE face: skin only on the lower ~40% of the head, bangs to the eye line, eyes taller than wide with lash cap, coloured iris and glint, V chin, no nose.

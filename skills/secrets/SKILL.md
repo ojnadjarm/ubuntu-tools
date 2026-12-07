@@ -7,10 +7,10 @@ Triggers: secrets vault, fleet-vault, secret list, secret grant, secret scan, se
 
 # secrets
 
-1. Need a credential in a task: put `Secrets: <name>[, <name>]` in the brief (openrouter also needs `AI image grant: "<quote>"`); the launcher leases it; call `http://127.0.0.1:$FLEET_VAULT_PORT/$FLEET_LEASE_<NAME>/<name>/<path>`. Never read, print or copy a value; there is no verb that shows one.
-2. See what exists: `secret list`, `secret log -n 20 [name]`, `secret pending` (critical leases waiting for approval).
-3. Owner adds or replaces one: `owner-secret <name>` (no echo) or the dashboard Vault page; agents never add a card (class critical).
-4. A value may have leaked, or the laptop died: `secret scan` (logs) or `secret scan --all`; then `secret reissue <name>|--all` and file the owner step with `owner-todo add`.
-5. After a vault code change: `sudo -n ~/agents/vault/install --apply`, then `pc units restart fleet-vault --system --apply`, then `secret list`.
-
-Rules: names only in reports, tests, commits and logs; fixtures are `selftest-*` names on a temp broker. Guide: `~/agents/KB/guides/secrets-vault.md`.
+`secret --help` gives every verb. Agents hold a lease, never a value: put `Secrets: <name>[, <name>]` in the brief
+(openrouter also needs `AI image grant: "<quote>"`); the launcher leases it. Only the owner adds or replaces a secret
+(`owner-secret <name>` or the dashboard Vault page). Names only in reports, tests, commits and logs; fixtures use
+`selftest-*` names on a temp broker.
+- Leak or dead laptop: `secret scan [--all]`, then `secret reissue <name>|--all`, then `owner-todo add` the owner step.
+- After a vault code change: `sudo -n ~/agents/vault/install --apply`, `pc units restart fleet-vault --system --apply`,
+  `secret list`.
