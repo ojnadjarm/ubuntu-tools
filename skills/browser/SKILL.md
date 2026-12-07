@@ -12,5 +12,5 @@ Triggers: real desktop, pc CLI.
 - Output in `~/agents/browser/out` is deleted after 7 days: copy what you keep (ticket folder or `drop-link`).
 - Profiles keep logins: `PW_PROFILE=clean` or `<name>` for another. `PW_HEADED=1` shows the window on his screen.
 - `browser_snapshot` before clicking; act on refs, not guessed coordinates.
-- A stranded headed browser: `pc win close` on it.
+- A stranded headed browser: `pc win close` on it, never `killall chrome` (kills every agent's browser and his Chrome).
 - Playwright Firefox under Xvfb still opens on his screen while `WAYLAND_DISPLAY` is set: `env -u WAYLAND_DISPLAY`.
