@@ -9,6 +9,8 @@ pc_usage 'usage: pc kernel [--json]                                   overview: 
        pc kernel dmesg [--level err,warn] [--since -1h] [-n 30] [--digest] [--json]
        pc kernel oom [--since 7d] [--json]                     OOM kills: global|memcg, scope, cmd, anon MB, class
        pc kernel modules [<name>] [--json]
+       pc kernel modules load <name> [--apply] [--persist] [--json]
+       pc kernel modules unload <name> [--apply] [--persist] [--json]
        pc kernel sysctl get <key|prefix> [--json]
        pc kernel sysctl set <key> <value> [--apply] [--persist] [--force --why "<text>"]
        pc kernel cgroups [<unit>] [--user] [--json]
@@ -19,6 +21,9 @@ pc_usage 'usage: pc kernel [--json]                                   overview: 
        pc kernel mglru [status] [--json]
        pc kernel mglru set min_ttl_ms=1000 [--apply] [--persist]
 
+`modules load|unload` run `modprobe [-r] <name>` through pc_apply (`pc undo` runs the mirror); --persist
+also writes or removes the one-line /etc/modules-load.d/<name>.conf and commits etckeeper. A name with a
+path or option, or one modinfo does not know, is refused (exit 2).
 Read-only except `sysctl set`, ledgered through pc_apply and undone with `pc undo`. It is
 runtime only unless --persist, which also writes `<key> = <value>` into /etc/sysctl.d/91-pc.conf
 through `pc conf` in the same ledger entry (one `pc undo` restores the value and the file). Keys under kernel.sysrq/kernel.yama and
@@ -204,6 +209,46 @@ do_modules() {
   [ "$JSON" = 1 ] && { printf '%s\n' "$row"; return 0; }
   printf '%s' "$row" | jq -r '"\(.name)  \(.size) bytes  refs=\(.refcount)  \(.state)\n\(.description)\nusers: \(if (.users|length) == 0 then "-" else (.users|join(", ")) end)\nparameters:"'
   printf '%s' "$row" | jq -r '.parameters | to_entries[] | ["  " + .key, .value] | @tsv' | column -t -s $'\t'
+}
+
+# module_change <load|unload> <name> — modprobe [-r] and, with --persist, /etc/modules-load.d/<name>.conf as one ledger entry.
+module_change() {
+  local verb=$1 name=${2//-/_} conf have want fhave fwant doit=() undo=() rd out id q wr del ci d u s="timeout $PC_ROOT_TIMEOUT sudo -n"
+  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_]*$ ]] || { printf "pc kernel: refused: '%s' is not a module name (no path or option)\n" "$2" >&2; exit 2; }
+  PATH=$PATH:/usr/sbin:/sbin pc_cmd modinfo -n -- "$name" >/dev/null 2>&1 || { echo "pc kernel: refused: modinfo does not know $name" >&2; exit 2; }
+  q=$(printf %q "$name"); conf="/etc/modules-load.d/$name.conf"
+  have=unloaded; grep -q "^$name " "$PC_PROC/modules" && have=loaded
+  want=loaded; [ "$verb" = unload ] && want=unloaded
+  local ld="$s modprobe -- $q" rm="$s modprobe -r -- $q"
+  if [ "$have" != "$want" ]; then
+    if [ "$verb" = load ]; then doit+=("$ld"); undo+=("$rm"); else doit+=("$rm"); undo+=("$ld"); fi
+  fi
+  rd="grep -q '^$name ' $(printf %q "$PC_PROC/modules") && echo loaded || echo unloaded"
+  if [ "$PERSIST" = 1 ]; then
+    fhave=absent; [ -e "$conf" ] && fhave=present
+    [ "$fhave" = absent ] || [ "$(cat "$conf")" = "$name" ] || { echo "pc kernel: refused: $conf holds other lines" >&2; exit 2; }
+    fwant=present; [ "$verb" = unload ] && fwant=absent
+    if [ "$fhave" != "$fwant" ]; then
+      wr="printf '%s\\n' $q | $s tee $(printf %q "$conf") >/dev/null" del="$s rm -f -- $(printf %q "$conf")"
+      ci="{ ! command -v etckeeper >/dev/null || $s etckeeper commit $(printf %q "pc kernel: modules $verb $name") >/dev/null 2>&1 || echo 'pc kernel: etckeeper commit failed (the write stands)' >&2; }"
+      if [ "$fwant" = present ]; then doit+=("$wr" "$ci"); undo=("$del" "$ci" "${undo[@]}")
+      else doit+=("$del" "$ci"); undo=("$wr" "$ci" "${undo[@]}"); fi
+    fi
+    have+=" file=$fhave"; want+=" file=$fwant"
+    rd="echo \"\$($rd) file=\$([ -e $(printf %q "$conf") ] && echo present || echo absent)\""
+  fi
+  if [ ${#doit[@]} = 0 ]; then
+    if [ "$JSON" = 1 ]; then pc_json '{module:$m,before:$a,after:$a,result:"already",rollback:null}' -c --arg m "$name" --arg a "$want"
+    else printf 'already: %s %s\n' "$name" "$want"; fi
+    return 0
+  fi
+  d=$(printf ' && %s' "${doit[@]}"); d=${d# && }; u=$(printf ' && %s' "${undo[@]}"); u=${u# && }
+  out=$(PC_READ_CMD="$rd" PC_REDO="$d" pc_apply "module:$name" "$have" "$want" "$u" bash -c "$d") \
+    || { printf '%s\n' "$out"; exit 1; }
+  [ "$JSON" = 1 ] || { printf '%s\n' "$out"; return 0; }
+  id=$(printf '%s\n' "$out" | tail -1 | sed -n 's/^rollback: //p')
+  pc_json '{module:$m,before:$b,after:$a,result:(if $r == "" then "would" else "applied" end),rollback:(if $r == "" then null else $r end)}' -c \
+    --arg m "$name" --arg b "$have" --arg a "$want" --arg r "$id"
 }
 
 ## --- sysctl -----------------------------------------------------------------
@@ -623,7 +668,12 @@ case "${ARGS[0]:-}" in
   '')       do_overview;;
   dmesg)    do_dmesg;;
   oom)      do_oom;;
-  modules)  do_modules "${ARGS[1]:-}";;
+  modules)
+    case "${ARGS[1]:-}" in
+      load|unload) [ -n "${ARGS[2]:-}" ] || { echo "pc kernel: modules ${ARGS[1]} needs a name" >&2; exit 2; }
+                   module_change "${ARGS[1]}" "${ARGS[2]}";;
+      *)           do_modules "${ARGS[1]:-}";;
+    esac;;
   cgroups)  if [ -n "${ARGS[1]:-}" ]; then do_cgroups_unit "${ARGS[1]}"; else do_cgroups_all; fi;;
   cmdline)  do_cmdline;;
   taint)    do_taint;;

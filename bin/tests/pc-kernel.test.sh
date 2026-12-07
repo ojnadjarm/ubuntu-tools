@@ -368,5 +368,85 @@ if [ "$SANDBOX" = 1 ]; then
     "$(grep -c $'\t' "$FAKE/kernel/printk") $(jq -s -r 'map(select(.verified!=null))|last|.verified' "$WORK/mv2.jsonl")" '1 true'
 fi
 
+# modules load/unload (T2454): bwrap (no_new_privs: the real sudo cannot rise) with stub sudo, modprobe, modinfo,
+# etckeeper, a fake /proc/modules and a fake dir bound over /etc/modules-load.d.
+REAL_MLD=$(ls -la /etc/modules-load.d); REAL_NTSYNC=$(grep -c '^ntsync ' /proc/modules)
+MS="$WORK/mshim"; MLD="$WORK/mld"; MP="$WORK/mproc"; mkdir -p "$MS" "$MLD" "$MP"; : >"$MLD/.t2454-fake"; echo "btime 0" >"$MP/stat"
+printf '#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n' >"$MS/sudo"
+printf '#!/bin/sh\necho "etckeeper $*" >>%s/mlog\n' "$WORK" >"$MS/etckeeper"
+printf '#!/bin/sh\n[ "$1" = -n ] && [ "$2" = -- ] || exit 1\ncase $3 in ntsync|dummy|failmod) echo /lib/modules/x/$3.ko;; *) exit 1;; esac\n' >"$MS/modinfo"
+cat >"$MS/modprobe" <<STUB
+#!/bin/sh
+echo "modprobe \$*" >>$WORK/mlog
+[ "\$1" = -r ] && { shift 2; sed -i "/^\$1 /d" $MP/modules; exit 0; }
+[ "\$2" = failmod ] && exit 1
+echo "\$2 16384 0 - Live 0x0" >>$MP/modules
+STUB
+chmod +x "$MS"/*
+mreset() { echo 'i915 4194304 17 - Live 0x0' >"$MP/modules"; rm -f "$MLD"/*.conf "$WORK/mlog" "$WORK/ml.jsonl"; }
+mb() { bwrap --dev-bind / / --bind "$MLD" /etc/modules-load.d --new-session --die-with-parent \
+         --setenv PATH "$MS:/usr/bin:/bin" --setenv XDG_RUNTIME_DIR "$WORK" --setenv PC_PROC "$MP" \
+         --setenv PC_LEDGER "$WORK/ml.jsonl" "$@"; }
+mk() { mb "$K" modules "$@"; }
+if ! command -v bwrap >/dev/null || ! mb test -e /etc/modules-load.d/.t2454-fake || [ -e /etc/modules-load.d/.t2454-fake ] \
+   || mb /usr/bin/sudo -n true 2>/dev/null; then
+  nok 'sandboxed modules load' 'refused: no sandbox with a fake /etc/modules-load.d and a sudo that cannot rise'
+else
+  ok 'selftest: the sandbox sees the fake modules-load.d and the real sudo cannot rise'
+  mreset
+  is 'load is a dry run without --apply' "$(mk load ntsync)" 'would: module:ntsync unloaded → loaded'
+  is 'the dry run ran nothing'           "$(cat "$WORK/mlog" 2>/dev/null)$( [ -e "$WORK/ml.jsonl" ] && echo L)" ''
+  out=$(mk load ntsync --apply)
+  is 'load --apply runs modprobe'        "$(cat "$WORK/mlog")" 'modprobe -- ntsync'
+  case "$out" in *'rollback: pc undo '*) ok 'load prints its rollback';; *) nok 'load prints its rollback' "$out";; esac
+  is 'load is a verified ledger entry'   "$(jq -r 'select(has("verified")).verified' "$WORK/ml.jsonl")" true
+  is 'an already-loaded module is a no-op that says so' "$(mk load ntsync --apply)" 'already: ntsync loaded'
+  is 'the no-op wrote no ledger row'     "$(wc -l <"$WORK/ml.jsonl")" 2
+  mb "$BIN/pc-undo" --last --apply >/dev/null 2>&1
+  is 'undo runs modprobe -r'             "$(tail -1 "$WORK/mlog")" 'modprobe -r -- ntsync'
+  is 'undo unloads the module'           "$(grep -c '^ntsync ' "$MP/modules")" 0
+  mreset
+  out=$(mk load ntsync --persist)
+  is 'persist dry run shows the file'    "$(head -1 <<<"$out")" 'would: module:ntsync unloaded file=absent → loaded file=present'
+  is 'persist dry run wrote nothing'     "$(ls "$MLD")$(cat "$WORK/mlog" 2>/dev/null)" ''
+  mk load ntsync --persist --apply >/dev/null
+  is 'persist writes the one-line conf'  "$(cat "$MLD/ntsync.conf")" ntsync
+  is 'persist commits /etc'              "$(grep -c '^etckeeper commit' "$WORK/mlog")" 1
+  is 'persist is one verified entry'     "$(jq -r 'select(has("verified")).verified' "$WORK/ml.jsonl")" true
+  mb "$BIN/pc-undo" --last --apply >/dev/null 2>&1
+  is 'undo removes the conf and unloads' "$( [ -e "$MLD/ntsync.conf" ] && echo F)$(grep -c '^ntsync ' "$MP/modules")" 0
+  is 'undo commits /etc again'           "$(grep -c '^etckeeper commit' "$WORK/mlog")" 2
+  mreset; echo 'ntsync 16384 0 - Live 0x0' >>"$MP/modules"
+  out=$(mk load ntsync --persist --apply)
+  is 'loaded but not persisted writes only the file' "$(cat "$MLD/ntsync.conf") $(grep -c '^modprobe' "$WORK/mlog")" 'ntsync 0'
+  is 'unload is a dry run without --apply' "$(mk unload ntsync)" 'would: module:ntsync loaded → unloaded'
+  mk unload ntsync --persist --apply >/dev/null
+  is 'unload --persist unloads and removes the conf' "$(grep -c '^ntsync ' "$MP/modules")$( [ -e "$MLD/ntsync.conf" ] && echo F)" 0
+  is 'unload runs modprobe -r'           "$(grep -c '^modprobe -r -- ntsync$' "$WORK/mlog")" 1
+  mb "$BIN/pc-undo" --last --apply >/dev/null 2>&1
+  is 'undo of unload reloads and restores the conf' "$(grep -c '^ntsync ' "$MP/modules") $(cat "$MLD/ntsync.conf")" '1 ntsync'
+  mreset
+  is 'an unloaded module unload is a no-op' "$(mk unload ntsync --apply)" 'already: ntsync unloaded'
+  is 'dashes are module underscores'      "$(mk load nt-sync 2>&1; mk load dummy)" "$(printf 'pc kernel: refused: modinfo does not know nt_sync\nwould: module:dummy unloaded → loaded')"
+  j=$(mk load ntsync --apply --json)
+  is '--json reports the change'          "$(jq -r '[.module,.before,.after,.result,(.rollback|startswith("pc undo "))]|join(" ")' <<<"$j")" 'ntsync unloaded loaded applied true'
+  is '--json reports a no-op'             "$(mk load ntsync --json | jq -r '.result')" already
+  mreset
+  for n in nosuchmod ../../tmp/x.ko /lib/modules/x/ntsync.ko 'ntsync foo=1' ntsync=1 '-r' '--force'; do
+    mk load "$n" --apply >/dev/null 2>&1; rc=$?
+    is "refuses '$n'" "$rc" 2
+  done
+  mk unload nosuchmod --apply >/dev/null 2>&1; is 'unload refuses an unknown module' "$?" 2
+  printf 'other\n' >"$MLD/ntsync.conf"
+  mk load ntsync --persist --apply >/dev/null 2>&1; is 'persist refuses a conf with other lines' "$?" 2
+  rm -f "$MLD/ntsync.conf"
+  is 'refusals ran nothing'               "$(cat "$WORK/mlog" 2>/dev/null)$( [ -e "$WORK/ml.jsonl" ] && echo L)" ''
+  out=$(mk load failmod --apply 2>&1); rc=$?
+  is 'a failed modprobe exits non-zero'   "$([ "$rc" != 0 ] && echo yes)" yes
+  case "$out" in *'rollback: pc undo'*) nok 'a failed modprobe prints no rollback' "$out";; *) ok 'a failed modprobe prints no rollback';; esac
+fi
+is 'the real modules-load.d is untouched' "$(ls -la /etc/modules-load.d)" "$REAL_MLD"
+is 'the real ntsync state is untouched'   "$(grep -c '^ntsync ' /proc/modules)" "$REAL_NTSYNC"
+
 [ $bad = 0 ] && echo 'PASS pc-kernel' || echo 'FAIL pc-kernel'
 exit $bad

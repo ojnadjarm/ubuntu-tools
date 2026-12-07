@@ -2,7 +2,7 @@
 
 Index: persistent config files and systemd drop-ins with undo: `pc conf put <path> --line|--from [--reload <unit>|--daemon-reload] --apply` backs up, writes via sudo, etckeeper-commits, reloads, ledgers; `pc undo` restores byte-identical; AppArmor local overrides parse-checked then reparsed; deny-list ssh/ufw/sudoers/~/.claude/fleet units (T1040, T1074) · triggers: config file, drop-in, sysctl.d, tmpfiles.d, journald.conf.d, netdata.conf, grub.d, sudo tee, persist, override.conf, daemon-reload, apparmor, apparmor.d/local, DENIED · verified 2026-11-10
 
-Never `sudo tee`. Not for runtime-only values (`pc kernel sysctl set`) or unit start/stop (`pc units`). Allowed roots and refusals: `pc conf --help` and its `refused:` lines.
+Never `sudo tee`. Not for runtime-only values (`pc kernel sysctl set`), kernel modules and /etc/modules-load.d (`pc kernel modules load|unload <name> [--persist] --apply`) or unit start/stop (`pc units`). Allowed roots and refusals: `pc conf --help` and its `refused:` lines.
 
 ## Pitfalls
 - `put` replaces the whole file: for a big file (netdata.conf) pass an edited copy with `--from`.
