@@ -12,10 +12,10 @@ Triggers: openrouter, seedream, gemini image, image model, look to aim at.
   say "assets drawn in code" keeps that rule.
 - Only when the requester's own words ask for an AI, generated or concept image; "draw / design / make" = by code.
 - Never send his files or private data (names, accounts, screenshots of his apps) to an image service.
-- Route 1, paid: `concept-img --help` (lease from the brief's `AI image grant: "<quote>"` line, never asked yourself).
+- Route 1, paid: `concept-img --asked "<quote>" --model <m> --prompt-file p.txt --out <png>`, see `--help` (lease from the brief's `AI image grant: "<quote>"` line, never asked yourself).
   Start with `bytedance-seed/seedream-5-0-flash` (about 0.018 USD at 2K); `google/gemini-3-pro-image` (about 0.135 USD)
   on HTTP 402: fall back to seedream or route 2, never add credits. `--ref img.png` keeps a series on-model.
-- Route 2, free: `genai --help` (about 5 images per quota window; on exit 3 wait for the printed reset, never loop).
+- Route 2, free: `genai ask --ticket T<n> --need "<what it shows>"`, see `genai --help` (about 5 images per quota window; on exit 3 wait for the printed reset, never loop).
 
 ## The prompt
 One paragraph: subject and purpose; what makes it unlike the default take; medium, lighting, framing; palette (3-5
