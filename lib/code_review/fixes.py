@@ -4,13 +4,15 @@ import datetime as dt
 import glob
 import json
 import os
+import hashlib
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
 
-from .backups import manifest, restore, retired_now
+from .backups import displace, manifest, restore, retired_now
 from .claims import drop_rows
 from .common import AGENTS, AREAS, BACKUPS, HOME, SKILLS, STATE, current_run, die, locked, rel, run_dir, test_exists
 from .policy import skill_policy
@@ -77,6 +79,64 @@ def run_tests(cmds, timeout=1200):
     return rc, ''.join(out)
 
 
+def digest(p):
+    """sha256 of a file, a symlink target or a whole dir tree; None when absent."""
+    if not os.path.lexists(p):
+        return None
+    h = hashlib.sha256()
+    if os.path.islink(p):
+        h.update(os.readlink(p).encode())
+    elif os.path.isdir(p):
+        for d, ds, fs in os.walk(p):
+            ds.sort()
+            for f in sorted(fs + [x for x in ds if os.path.islink(os.path.join(d, x))]):
+                h.update(os.path.relpath(os.path.join(d, f), p).encode() + b'\0' + (digest(os.path.join(d, f)) or '').encode())
+    else:
+        h.update(open(p, 'rb').read())
+    return h.hexdigest()
+
+
+def without_fix(base, rows, files, budget=300):
+    """Run each file once on the pre-fix tree, then put the fix back; red files, or None if the fix came back changed."""
+    aside = os.path.join(base, 'without-fix')
+    sums = {r: digest(os.path.join(HOME, r)) for _, r in rows}
+    red, end, swapped = [], time.time() + budget, []
+    try:
+        for kind, r in rows:
+            dst = os.path.join(HOME, r)
+            swapped.append((kind, r))
+            if os.path.lexists(dst):
+                os.makedirs(os.path.dirname(os.path.join(aside, r)), exist_ok=True)
+                shutil.move(dst, os.path.join(aside, r))
+            src = os.path.join(base, 'files', r)
+            if kind == 'dir':
+                shutil.copytree(src, dst, symlinks=True)
+            elif kind == 'file':
+                shutil.copy2(src, dst, follow_symlinks=False)
+        for f in files[:5]:
+            left = int(end - time.time())
+            if left <= 0:
+                break
+            r, o = run_tests([f'bash agents/bin/tests/run.sh --only {shlex.quote(f)}'], left)
+            open(os.path.join(base, 'tests.after.log'), 'a').write('# without the fix\n' + o)
+            if r:
+                red.append(f)
+    finally:
+        for kind, r in swapped:
+            dst, fix = os.path.join(HOME, r), os.path.join(aside, r)
+            if sums[r] is not None and not os.path.lexists(fix):
+                continue  # never moved aside: the live item is still the fix
+            if kind == 'absent' and os.path.lexists(dst):
+                displace(dst, base)
+            elif os.path.isdir(dst) and not os.path.islink(dst):
+                shutil.rmtree(dst)
+            elif os.path.lexists(dst):
+                os.unlink(dst)
+            if os.path.lexists(fix):
+                shutil.move(fix, dst)
+    return red if all(digest(os.path.join(HOME, r)) == s for r, s in sums.items()) else None
+
+
 def cmd_tests(a):
     """Run the area tests for a backed-up finding, serialized across lanes; `after` marks the backup VERIFIED or not."""
     base = os.path.join(BACKUPS, current_run(), a.id)
@@ -105,24 +165,35 @@ def cmd_tests(a):
         b = os.path.basename(f)
         return 'agents/' + f in touched or any((b[5:] if b.startswith('test_') else b).startswith(s) for s in stems)
     outside = sorted({file_of(f) for f in new if file_of(f) and not own(file_of(f))})
-    green, end = [], time.time() + 300
-    for f in outside[:5]:
-        left = int(end - time.time())
-        if left <= 0:
-            break
-        cmd = f'bash agents/bin/tests/run.sh --only {shlex.quote(f)}'
-        r, o = locked(os.path.join(STATE, 'tests'), lambda: run_tests([cmd], left))
-        open(os.path.join(base, 'tests.after.log'), 'a').write(o)
-        if not r:
-            green.append(f)
+
+    def rerun():
+        green, red, end = [], [], time.time() + 300
+        for f in outside[:5]:
+            left = int(end - time.time())
+            if left <= 0:
+                break
+            r, o = run_tests([f'bash agents/bin/tests/run.sh --only {shlex.quote(f)}'], left)
+            open(os.path.join(base, 'tests.after.log'), 'a').write(o)
+            (red if r else green).append(f)
+        return green, without_fix(base, rows, red) if red else []
+    green, red_without = locked(os.path.join(STATE, 'tests'), rerun)
     flaky = [f for f in new if file_of(f) in green]
-    new_real = [f for f in new if f not in flaky]
+    ambient = [f for f in new if file_of(f) in (red_without or []) and f not in flaky]
+    new_real = [f for f in new if f not in flaky and f not in ambient]
     masked = sum(1 for f in fails if '/tmp/#' in f or 'tmp.#' in f or '--user-data-dir #' in f)
-    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds, 'new_real': new_real, 'flaky': flaky, 'masked': masked},
-              open(os.path.join(base, 'tests.after.json'), 'w'))
-    note = ''.join(f'\nflaky (green on one re-run): {f}' for f in flaky[:10])
+    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds, 'new_real': new_real, 'flaky': flaky, 'ambient': ambient,
+               'masked': masked}, open(os.path.join(base, 'tests.after.json'), 'w'))
+    amb_files = sorted({file_of(f) for f in ambient})
+    note = ''.join(f'\nflaky (green on one re-run): {f}' for f in flaky[:10]) + \
+        ''.join(f'\nambient (red without the fix too): {f}' for f in amb_files)
+    if amb_files:
+        os.makedirs(run_dir(), exist_ok=True)
+        listed = os.path.join(run_dir(), 'ambient.txt')
+        have = open(listed).read().split() if os.path.isfile(listed) else []
+        open(listed, 'a').write(''.join(f + '\n' for f in amb_files if f not in have))
     gone = [r for k, r in rows if k in ('file', 'dir') and not os.path.lexists(os.path.join(HOME, r)) and not retired_now(r)]
-    why = [f'new failure: {f}' for f in new_real] + [f'deleted {r}: removal goes through code-review retire' for r in gone]
+    why = [f'new failure: {f}' for f in new_real] + [f'deleted {r}: removal goes through code-review retire' for r in gone] + \
+        (['the without-fix run did not put the fix back byte-identical'] if red_without is None else [])
     mark = os.path.join(base, 'VERIFIED')
     if why:
         if os.path.exists(mark):
@@ -130,7 +201,7 @@ def cmd_tests(a):
         print('NOT verified\n' + '\n'.join(why[:10]) + note)
         sys.exit(5)
     open(mark, 'w').write(f'{dt.datetime.now().isoformat(timespec="seconds")}\n')
-    print(f'verified: no new failures ({len(fails)} failing line(s) after, {len(flaky)} flaky), '
+    print(f'verified: no new failures ({len(fails)} failing line(s) after, {len(flaky)} flaky, {len(amb_files)} ambient), '
           f'nothing deleted outside code-review retire' + note)
 
 

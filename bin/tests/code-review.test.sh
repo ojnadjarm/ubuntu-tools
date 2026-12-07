@@ -604,8 +604,48 @@ r = [case(''),
 print(json.dumps(r + [len(boom)]), file=sys.__stdout__)
 EOF
 )"
-want='[[0, 0, 0, 2, []], [5, 1, 0, 2, []], [0, 0, 1, 2, ["bin/tests/other.test.sh"]], [5, 1, 0, 2, ["bin/tests/other.test.sh"]], 0]'
+want='[[0, 0, 0, 2, []], [5, 1, 0, 2, []], [0, 0, 1, 2, ["bin/tests/other.test.sh"]], [0, 0, 0, 2, ["bin/tests/other.test.sh", "bin/tests/other.test.sh"]], 0]'
 [ "$got" = "$want" ] && ok || no "$got"
+
+# TSP-078: an untouched file still red after the re-run runs once more on the pre-fix tree; red there too → ambient.
+AH="$WORK/amb"; python3 "$CR/selftest/build.py" "$AH" >/dev/null
+rm -f "$AH"/agents/bin/tests/*.test.sh; printf 'good\n' >"$AH/agents/bin/widget"; : >"$AH/agents/bin/tree-ok"
+cat >"$AH/agents/bin/tests/run.sh" <<'EOF'
+#!/usr/bin/env bash
+only='bin/tests/*.test.sh'; [ "${1:-}" = --only ] && only=$2
+cd "$(dirname "$0")/../.." || exit 2; bad=0
+for f in $only; do out="$(bash "$f" 2>&1)" && continue
+  bad=1; echo "FAIL $f 0.1"; echo "--- $f (failure lines, then the last 8)"; sed 's/^/  | /' <<<"$out"; done
+exit $bad
+EOF
+echo '[ -f bin/tree-ok ] || { echo "FAIL tree broken by another agent"; exit 1; }' >"$AH/agents/bin/tests/tree.test.sh"
+echo 'grep -q good bin/widget || { echo "FAIL widget lost good"; exit 1; }' >"$AH/agents/bin/tests/usage.test.sh"
+ar() { CR_HOME="$AH" CR_RUN=2026-09-26-050000 cr "$@"; }
+AB="$AH/agent-work/backups/code-review/2026-09-26-050000"
+outside() { stat -c '%n %Y' "$HOME/agents/bin" "$HOME/agents/bin/tests" "$HOME/agent-work/backups/code-review" "$HOME/agent-work/code-review/runs" 2>&1; }
+m0="$(outside)"
+
+t "tests after: red with and without the fix → ambient, verified"
+ar backup FA "$AH/agents/bin/widget" >/dev/null; ar tests FA before >/dev/null
+rm "$AH/agents/bin/tree-ok"; printf 'good fixed\n' >"$AH/agents/bin/widget"; fixed="$(sha256sum <"$AH/agents/bin/widget")"
+out="$(ar tests FA after)"; rc=$?; : >"$AH/agents/bin/tree-ok"; shaA="$(sha256sum <"$AH/agents/bin/widget")"
+{ [ "$rc" = 0 ] && [ -f "$AB/FA/VERIFIED" ] && [ "$(jq -c '[(.new_real | length), (.ambient | length)]' "$AB/FA/tests.after.json")" = '[0,2]' ] &&
+  grep -q 'ambient.*bin/tests/tree.test.sh' <<<"$out" &&
+  [ "$(cat "$AH/agent-work/code-review/runs/2026-09-26-050000/ambient.txt" 2>/dev/null)" = bin/tests/tree.test.sh ]; } && ok || no "rc=$rc $out"
+
+t "tests after: red only with the fix → new_real, rc 5"
+ar backup FB "$AH/agents/bin/widget" >/dev/null; ar tests FB before >/dev/null
+printf 'bad\n' >"$AH/agents/bin/widget"; broken="$(sha256sum <"$AH/agents/bin/widget")"
+out="$(ar tests FB after)"; rc=$?
+{ [ "$rc" = 5 ] && [ ! -f "$AB/FB/VERIFIED" ] && [ "$(jq -c '[(.new_real | length), (.ambient | length)]' "$AB/FB/tests.after.json")" = '[2,0]' ]; } &&
+  ok || no "rc=$rc $out"
+
+t "tests after: the without-fix swap leaves the fix byte-identical"
+{ [ "$(sha256sum <"$AH/agents/bin/widget")" = "$broken" ] && [ "$shaA" = "$fixed" ] &&
+  [ -z "$(find "$AH/agents/bin" -name '*.cr-*')" ] && [ "$(ls "$AH/agents/bin" | grep -c widget)" = 1 ]; } && ok || no "$(ls -a "$AH/agents/bin")"
+
+t "tests after (selftest): no path outside the fixture root changed"
+[ "$(outside)" = "$m0" ] && ok || no "$(diff <(echo "$m0") <(outside))"
 
 join netproxy_checks
 

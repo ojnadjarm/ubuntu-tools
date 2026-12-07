@@ -38,6 +38,7 @@ claim → backup → `code-review tests <id> before` → failing test or reprodu
 matching guide in `KB/guides/` corrected (T72 rule) → `code-review tests <id> after` prints `verified` → unclaim.
 Not verified (rc 5): `code-review restore <run> <id>` and report `reverted`. A fix lane never deletes, moves or empties a
 file; only `code-review retire` removes items. `fixed` without a verified test record is restored by `finish`.
+An untouched test file red after its re-run runs once on the pre-fix tree: red there too is `ambient` (red in the tree, `runs/<run>/ambient.txt`), not a revert.
 Comments: one short line per docblock at most.
 
 ## Toolsmith lane
