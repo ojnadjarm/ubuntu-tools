@@ -432,6 +432,17 @@ has "tmp inodes 75% is WARN with top dirs" "$(st "$(ti 250 --json)" resources tm
 has "tmp inodes 85% is FAIL"              "$(st "$(ti 150 --json)" resources tmp_inodes)" "FAIL 85% of 1000 inodes; most files: big 4, small 2"
 has "brief lists tmp_inodes at 85%"       "$(ti 150 --brief)" "tmp_inodes"
 
+# --- T2429: a multi-line value (a stream from `claude agents --json`) never breaks --json
+seed claude_sessions "$(printf '7\n7\n12')"
+js=$(run_fixture --json 2>&1); rc=$?
+{ [ "$rc" = 0 ] && jq -e '.sections.agents.claude_sessions.value == "7 7 12"' <<<"$js" >/dev/null; } \
+  && ok "--json survives a multi-line cached value" || nok "--json survives a multi-line value" "rc=$rc ${js:0:200}"
+rm -f "$WORK/pc-status/claude_sessions"; mkdir -p "$WORK/cbin"
+printf '#!/bin/sh\necho %s\necho %s\n' "'{\"pid\":1}'" "'{\"pid\":2}'" >"$WORK/cbin/claude"; chmod +x "$WORK/cbin/claude"
+n=$(PATH="$WORK/cbin:$PATH" run_fixture --json | jq -r '.sections.agents.claude_sessions.value')
+[ "$n" = 2 ] && ok "claude_sessions counts a stream of session objects" || nok "claude_sessions counts a stream" "got '$n'"
+seed_info "$WORK/pc-status"
+
 # --- 6. the fixture wrote only into its own cache dir ------------------------
 # The real timer may refresh the real entry mid-run; a leak would be the fixture's exact entry.
 { [ "$(sed -n 2p "$WORK/pc-status/internet")" = unreachable ] \

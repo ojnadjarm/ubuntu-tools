@@ -23,7 +23,8 @@ fails=0
 # add <section> <key> <value> [OK|FAIL|-]; counts failures.
 add() {
   [ "${4:--}" = FAIL ] && fails=$((fails+1))
-  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "${3:-n/a}" "${4:--}" >>"$REC"
+  local v=${3:-n/a}; v=${v//[$'\t\n']/ }
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$v" "${4:--}" >>"$REC"
 }
 # first <file...> — first line of the first readable file (no fork).
 first() {
@@ -742,7 +743,7 @@ read -r b_ts b_snap _ _ _ _ b_repo <<<"$(first "$HARNESS_HOME/state/fleet-backup
 if [ -n "${b_ts:-}" ]; then b_h=$(( (EPOCHSECONDS - b_ts) / 3600 )); st=-; [ "$b_h" -le 48 ] && st=OK; [ "$b_h" -gt 168 ] && st=FAIL
   add agents backup_age "$b_h h (snapshot $b_snap, repo $b_repo MB)" "$st"
 else add agents backup_age "no snapshot yet (fleet-backup run)"; fi
-_sessions() { claude agents --json 2>/dev/null | jq 'length' 2>/dev/null || echo n/a; }
+_sessions() { claude agents --json 2>/dev/null | jq -n '[inputs|if type=="array" then .[] else . end]|length' 2>/dev/null || echo n/a; }
 # `claude agents` is a ~0.4 s Node start-up; 1 h outlives the 15-min sentinel tick (T943).
 add agents claude_sessions "$(slow claude_sessions 3600 _sessions)"
 
