@@ -1,0 +1,8 @@
+I'm handing T2060 back with the check still red: `memory check` fails (rc=1) on the real memory, and the cause is not my change.
+
+1. **Why it's red:** `~/memory` has two uncommitted deletes: `domains/orchestrator/agents.md` and `archive/notes/20261207-001613-3573471-7rb786cy.md`. The check reports 18 lost ids, 18 concepts rows pointing at them and 7 quiz rows naming the deleted page. It also flags `INDEX.md` as 3533 B, over its 3072 B budget. The brief keeps the real memory read-only and restoring the files needs a git restore, so I left them; the store's owner should decide whether to restore. My tests ran only on temp copies behind a selftest guard, and the check fails only on the real memory.
+2. **Cause of the race:** `memory stage` and `memory apply` worked on the store with no lock. Two applies at once either lost one concepts row while reporting green, or one crashed on git's `index.lock` and left the store uncommitted.
+3. **Fix:** stage and apply now hold an exclusive `flock` on the store folder, in `~/agents/lib/memory_txn.py`. The second apply now waits and then stops red with its staging copy kept, instead of losing a line. I found no T2054 workaround to remove: commit 8140e33 does not exist.
+4. **New test:** `~/agents/bin/tests/memory-apply-race.test.sh` fails on the old code and passes 6/6 with the fix.
+5. **Other tests:** 7 files run. Keeper 33, owner-edit 12, net 32 and concepts 24 all pass. memory-learn (5) and memory-check (3) fail the same way without my change.
+6. **Commit:** 28cde12 in `~/agents`. It is not pushed because `~/agents` has no remote.
