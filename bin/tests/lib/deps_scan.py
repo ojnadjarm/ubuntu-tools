@@ -31,6 +31,7 @@ PYCALL = [
 DATA_LIST = re.compile(r'\b(?:modes|methods)["\']?\s*[:=]\s*$')  # vault registry modes ("proxy") and methods ("GET"), not commands
 PYIMPORT = re.compile(r'^\s*(?:import|from)\s+(\w+)', re.M)
 SHIMPORT = re.compile(r'python3 -c\s*["\'][^"\']*?\bimport\s+(\w+)|python3 -m\s+(\w+)')
+PYWORDS = {'import'}  # the first word of a kept `python3 -c 'import …'` script, not ImageMagick's import (TSP-079)
 HEREDOC = re.compile(r'<<-?\s*([\'"]?)(\w+)\1')
 
 
@@ -180,7 +181,7 @@ def scan(paths):
             ws = shell_words(blank(code)) | py_words(body)
             mods = set(PYIMPORT.findall(body)) | {a or b for a, b in SHIMPORT.findall(text)}
         funcs = set(re.findall(r'^\s*(?:function\s+)?([\w.-]+)\s*\(\)', text, re.M))
-        tools = {w for w in ws - funcs - local if shutil.which(w, path=SEARCH)}
+        tools = {w for w in ws - funcs - local - PYWORDS if shutil.which(w, path=SEARCH)}
         tools |= {'python3:' + m for m in mods - local_mods
                   if m not in sys.stdlib_module_names and find_spec(m) is not None}
         for t in tools:

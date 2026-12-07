@@ -51,6 +51,9 @@ printf '#!/usr/bin/env python3\nimport subprocess\nREG = """modes = ["zzfx-n11"]
 chmod +x "$WORK/stubs/zzfx-n11" "$WORK/stubs/zzfx-n12"
 is "scanner reads a vault 'modes' list (TOML or dict) as data, not a command (T1634-V5)" \
   "$(fx | grep -c 'zzfx-n1[12]') $(fx | grep -c '^zzfx-e')" "0 1"
+printf '#!/bin/sh\n' >"$WORK/stubs/import"; chmod +x "$WORK/stubs/import"
+printf '#!/usr/bin/env bash\nx=$(python3 -c '\''import sys;print(1)'\'' "$1")\n' >"$WORK/agents/bin/fx-pyc"
+is "a python3 -c 'import x' is Python, not ImageMagick's import command (TSP-079)" "$(fx | cut -f1 | grep -cx import)" 0
 
 # The real manifest.
 D="$BIN/DEPS.tsv"

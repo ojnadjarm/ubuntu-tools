@@ -113,3 +113,5 @@ Runner and machine:
 7. Moodle work ends with `/moodle-ci`.
 8. Never quote a pcbench pass rate or delta that is not in `bench/runs/<ts>/rows.jsonl`; `BASELINE-PCBENCH.md` before
    claiming the agents got better.
+9. Several images to compare: one sheet, one Read: `montage a.png b.png -tile 2x -geometry +2+2 sheet.jpg`
+   (ImageMagick 7: `magick`, `convert` too; TSP-079).

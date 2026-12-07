@@ -71,6 +71,7 @@ manim	-	motion-video	optional:media
 melt	melt	mv-otio.test.sh	optional:media
 mkfs.vfat	dosfstools	fleet-backup.test.sh	test
 modinfo	kmod	pc-kernel	advisory
+montage	imagemagick	agents	advisory
 needrestart	needrestart	maintenance-run	advisory
 nethogs	nethogs	pc-net	advisory
 nft	nftables	pc-net	advisory
