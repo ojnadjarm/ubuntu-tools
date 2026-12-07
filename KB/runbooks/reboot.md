@@ -11,11 +11,10 @@
 
 ## Unattended reboot policy (T23)
 
-**Owner decision 2026-09-13: no automatic reboots.** `MAINT_AUTO_REBOOT=0` in
-`~/.config/pc-harness/config.env` makes `maintenance-run` refuse every reboot with reason
-`auto-reboot-disabled-by-owner` before any other gate, push once ("reboot required … do it
-yourself when convenient") and exit 3. The owner reboots by hand (steps above). Setting the
-switch back to 1 restores the gated behaviour below. Unset also means 0 (T116).
+**Owner decision 2026-10-16: automatic reboots on** (`MAINT_AUTO_REBOOT=1` in
+`~/.config/pc-harness/config.env`, gated below). `MAINT_AUTO_REBOOT=0` or unset (T116) makes
+`maintenance-run` refuse every reboot with reason `auto-reboot-disabled-by-owner`, push once
+and exit 3; the owner then reboots by hand (steps above).
 
 T116 (2026-09-27, rebooted at 04:06 despite the switch): `env.sh` sourced config.env without
 exporting it, and a child `maintenance-run` skips `env.sh` once `HARNESS_ENV_LOADED` is set, so

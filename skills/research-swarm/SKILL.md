@@ -16,7 +16,7 @@ Start from `~/.claude/skills/research-swarm/template.js` (T70's shape) or from a
    then "Read <brief> first; it is binding", with one output root. Workflow agents get no guides from the SubagentStart hook (T391).
 2. Each lane is a fresh `worker` with a `schema` returning `{file, headline, test_link?}`. The file is `findings.md`,
    because subagents cannot write `report.md`. Pass results onward as `JSON.stringify(...)`, and `.filter(Boolean)` + `log` the count.
-3. Lanes that measure share one laptop GPU: tell them to wait for a quiet machine (`wait-for --until`) and to measure A/B in one run.
+3. Lanes that measure share one laptop GPU: tell them to measure A/B in one run.
 4. The judge plays every test link itself over https (`/drop-link`), never `http://…:8070`. The critic or verifier
    re-measures with its **own** scripts and tries to refute the claims.
 5. The judge ranks, and the owner decides: hand him the playable links.

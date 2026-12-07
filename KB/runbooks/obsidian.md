@@ -21,8 +21,7 @@ until one has an amd64.deb asset). `apt-get install -y ./obsidian_<ver>_amd64.de
 in place.
 
 ## Vault
-Default vault folder: `~/notes` — created empty, left for the owner to populate (copy from his
-other PC, or open Obsidian and point "Open folder as vault" at it).
+`~/obsidian-vault`: the owner's, read only.
 
 ## Launch
 `obsidian` (or the desktop entry) opens a normal GUI window — same as any Electron app on this

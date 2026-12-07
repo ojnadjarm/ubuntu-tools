@@ -14,7 +14,7 @@ Daily 08:00 digest of the last 24 h on this machine. Read only, then report.
    `runaway ` lines in the sentinel log (processes killed, and any observed but not on the kill
    list — these never push, they are only reported here), agent runs and exits,
    disk/battery trend including SMART wear and battery health, anything the owner should decide.
-4. Send exactly one push, 300 characters or fewer:
+4. Send exactly one push, 200 characters or fewer:
    `notify-owner -t "daily digest" "<summary>"`. If nothing happened, one line saying all green.
 Be terse. No other pushes, no changes to the machine.
 

@@ -12,7 +12,7 @@ and friends' bots alike.
 - CLI: `discord-bot status|setup|post|read|invite|selftest|test`.
 - Config: `DISCORD_*` keys in config.env (`config.example.env`; the installer copies ids and limits to `/etc/discord-bot/bot.env`).
   Token: the vault secret `discord-bot-token`; REST from the runner, the CLI and discord-liaison goes through the broker
-  with a lease (`discordbot/vault.py`), the old file `~/agents/secrets/discord-bot-token` is used only while it exists.
+  with a lease (`discordbot/vault.py`).
 - Code: `discordbot/` (core, gateway, rest, runner, jobs, store, sanitize, netproxy, cli); tests in `tests/`.
 - State: `state/` (bot-writable: status, threads, rate ledger, job spool), `runner-state/` and `work/` (runner only).
 - Forum replies: with `DISCORD_FORUM_REPLIES=liaison` the bot only tags and nudges; discord-liaison answers (T1409) and

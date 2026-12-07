@@ -302,8 +302,7 @@ More `pc` verbs (every one read-only without `--apply`; full list `KB/pc-cli.md`
    lights the TV without the owner's go-ahead (`--allow-sound` exists for exactly this).
 6. **Kill by PID, never `killall`/`pkill -f` on a shared binary** (electron, node) — production units
    share it; `killall electron` also kills the production `dark-eye.service`.
-7. **Never `git commit` or `git push` in a user repo.** Exceptions: `etckeeper` on `/etc`, `moodle-keep`'s
-   weekly ff-only pull. Full forbidden list: `~/agents/FLEET.md` §5.
+7. **Commit and push only as AGENTS.md §5.1 allows.**
 8. **Moodle work ends with `/moodle-ci`.** Envs are `~/moodle-envs/<ver>` (5.2 on :8052, admin / `$MOODLE_ADMIN_PASSWORD` from config.env).
 9. **Leave no residue.** Before reporting: hand-run processes killed by PID, temporary null sinks unloaded
    (`pactl unload-module`), test sockets under `$XDG_RUNTIME_DIR/dark-eye/` removed, downloads/profiler

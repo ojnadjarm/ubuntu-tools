@@ -110,12 +110,11 @@ Runner detail behind `AGENTS.md` §6–§8; full mechanics in `RUNNER.md`.
   metadata.
 - `AGENTS.md` is the whole contract. `make preamble` generates `AGENT-PREAMBLE.md` (persistent agents' system prompt)
   and `bench/TRIAL-PREAMBLE.md` from it; edit `AGENTS.md`, never a copy.
-- Known gaps (§7): the agent CLI's own in-browser integration is pending the user's sign-in; T11 (RDP screen sharing)
-  and T22 (restic backups) are skipped by owner decision, so do not assume off-machine backups exist.
+- Known gaps: AGENTS.md §7; T11 (RDP screen sharing) is skipped by owner decision.
 
-## Updating the repo (the owner runs these)
+## Updating the repo
 
-Agents never run `git add`, `commit` or `push` here. Before a commit:
+An agent commits only its claimed files (AGENTS.md §5.1). Before a full commit by hand:
 
 ```bash
 cd ~/agents

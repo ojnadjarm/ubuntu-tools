@@ -71,7 +71,6 @@
 - `~/moodle-harness` is the git source of the **Moodle coding** harness, whose live copy is the
   agent CLI's context dir (`$HARNESS_CONTEXT_DIR`). Edit live, then run `~/moodle-harness/sync.sh`.
   **Never push.** `hooks/machine-status.sh` is machine-specific and stays out of that repo. (verified 2026-10-20: sync.sh present; machine-status.sh untracked)
-- Never commit or push in any user repo. Only `/etc` is auto-committed, by etckeeper. (verified 2026-10-20: /etc/.git last etckeeper commit 2026-10-19)
 - **`bin/guards/` is on the headless PATH, not the owner's.** `fleet_path` (fleetlib.sh) puts
   `~/agents/bin/guards` first, so anything under `agent-exec`/`agent-run` gets a `git`,
   `reboot`/`shutdown`/`poweroff`/`halt`, `systemctl` and `tailscale` that refuse the FLEET.md §5 orders —
