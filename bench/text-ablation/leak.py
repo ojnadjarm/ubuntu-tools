@@ -173,7 +173,9 @@ def opened_by(name, inp, out, present):
         verbs = {os.path.basename(w) for w in words}
         if verbs & READERS:
             for p in paths_in(cmd):
-                got |= {p} | {q for q in present if q.startswith(p.rstrip("/") + "/")} if p in present or os.path.isdir(p) else {p}
+                d = p.rstrip("/") + "/"
+                # A directory counts only the files its output names (absolute or relative to it), not all below it.
+                got |= {p} | {q for q in present if q.startswith(d) and (q in out or q[len(d):] in out)}
         if verbs & {"grep", "rg", "egrep", "guide"}:
             got |= {p for p in paths_in(out) if p in present}
     return {p for p in got if p in present and "No such file" not in out.split(p, 1)[-1][:40]}
