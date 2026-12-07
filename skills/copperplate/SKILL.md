@@ -3,8 +3,6 @@ name: copperplate
 description: Copperplate engraving and Escher-like line hatching made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - burin lines as iso-lines of world coordinates with level-of-detail line insertion (even spacing all the way to a vanishing point, correct motion, no shower-door), width swelling with tone, oblique cross-hatching, lozenge dots, flicks in the lights, tapered contours, intaglio print (plate mark, plate tone, laid paper, ink spread), engraved lettering in IM FELL. Use for "engraving", "copperplate", "etching look", "line hatching", "Escher", "Doré", "Piranesi", "banknote / intaglio", "woodcut-like lines", or a narrated film in that style (T1465).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: engraving, copperplate, copper plate, intaglio, burin, etching look, line engraving, cross-hatching, hatching, Escher,
 Doré, Piranesi, Dürer, banknote engraving, steel engraving, old print, plate mark, engraved vignette, engraved lettering.
 
@@ -15,17 +13,8 @@ in `fonts/`: IM FELL English Roman and Italic, IM FELL English SC (digitised Fel
 `FONTCONFIG_FILE` to `fonts/fonts.conf` on import. Not for riso (`/riso-print`), ink wash (`/ink-wash`), clean-line comics
 (`/ligne-claire`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1465/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/copperplate; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 7 PASS lines, about 2 s
-mkdir -p $P/vo $P/audio && cp ~/agent-work/motion/T1465/film/{film.py,look.py,render.py,sheet.py,make_timeline.py,render_all.sh,encode.sh,deliver.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py -> timeline.json
-# 2. film.py: each scene(t, cut, pw, ph) returns (T, a, b, contour_ink, ref); frame() engraves, rules the border, sets the caption
-$PY look.py 16x9 2,9,26,38 look/a && $PY sheet.py look/a.jpg 2 960 look/a_*.png      # look-dev stills (~1 s each), Read the sheet
-heavy run --ticket T<n> -- ./render_all.sh                    # both cuts natively (16:9 and 4:5)
-python3 audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1465/film/`)
+`film-scaffold copperplate <name> --plan` prints the 7 steps. Not in it: `film.py`: each scene(t, cut, pw, ph) returns (T, a, b, contour_ink, ref); frame() engraves, rules the border, sets the caption. `render_all.sh` renders both cuts natively (16:9, 4:5).
 
 ## API (`copperplate.py`)
 | Call | Gives |

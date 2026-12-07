@@ -3,8 +3,6 @@ name: code-hero-render
 description: AAA hero shots and character loops made 100% with code (Blender EEVEE by script + numpy audio, no AI image model, no stock) - the T1415 self-portrait look as a library. Use for "made with code", "no AI image", "hero shot", "character loop", "Blender by script", "logo loop", Discord art, a "shocking and breathtaking" render.
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: hecho con código, sin IA, handcrafted render, self-portrait, mascot loop, logo island, hero loop, product hero, bokeh,
 volumetric shaft, coat + SSS ceramic, procedural textures, loop seam, Discord mp4 ≤ 25 MB, square or 16:9 loop. Origin: T1415
 (the droid), T1417 (packaged + Mooblox island proof). The bar, in the owner's words: "AAA, shocking and breathtaking".

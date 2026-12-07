@@ -3,8 +3,6 @@ name: oil-paint
 description: Impressionist oil paint made 100% with code (numpy + OpenCV + pycairo + a small C compositor, CPU, headless) - bristle brushstrokes with paint load, touch-down heap, edge ridges, bristle grooves and dry-brush tails; strokes seeded on a cairo source in each plane's own pixels (Meier anchoring, no swimming), coarse to fine where the picture needs detail (Hertzmann), oriented by the structure tensor and stopped at edges (Litwinowicz); broken colour with coloured shadows; grey (lead white + ivory black) or colour per stroke; raking gallery light over the impasto on primed linen; boil on twos. Use for "oil painting", "Impressionist", "Monet", "brush strokes", "impasto", "painterly", "Loving Vincent", "Hammershøi", "colour reveal", or a narrated film in that style (T1468).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: oil paint, oil painting, Impressionist, Monet, Renoir, Pissarro, Sisley, Hammershøi, Van Gogh strokes, painterly,
 brushstrokes, impasto, alla prima, broken colour, plein air, Loving Vincent, painted animation, grisaille to colour, colour
 reveal, black-and-white to colour.
@@ -17,18 +15,8 @@ Venv `~/.local/opt/inkwash` (numpy, opencv, pycairo; recipe in `/ink-wash`). Fon
 (`/ink-wash`), charcoal (`/charcoal`), engraving (`/copperplate`), stained glass (`/stained-glass`) or real 3D
 (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1468/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/oil-paint; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 8 PASS lines, about 2 s
-mkdir -p $P/vo $P/audio $P/look && cp ~/agent-work/motion/T1468/film/{film.py,render.py,sheet.py,look.py,gapcheck.py,make_timeline.py,encode.sh,deliver.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py -> timeline.json
-# 2. film.py: <plane>_src() draws each source with cairo (plane px, often at half res); init() builds Layers once
-#    (Layer(srcs, scale, origin, rng, bank, radii=[(r, detail_thr, aspect, spacing), ...])); gate(t) paints planes back to front
-$PY look.py 3,22.5,28,36,67 look/a && $PY sheet.py look/a.jpg 3 640 look/a_*.png      # look-dev stills, Read the sheet
-heavy run --ticket T<n> -- $PY render.py frames all 12        # both cuts from one 1920x1350 gate
-python3 audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1468/film/`)
+`film-scaffold oil-paint <name> --plan` prints the 7 steps. Not in it: `film.py`: <plane>_src() draws each source with cairo (plane px, often at half res); init() builds Layers once (Layer(srcs, scale, origin, rng, bank, radii=[(r, detail_thr, aspect, spacing), ...])); gate(t) paints planes back to front. Both cuts come from one 1920x1350 gate.
 
 ## API (`oilpaint.py`)
 | Call | Gives |

@@ -3,8 +3,6 @@ name: riso-print
 description: Risograph print look made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - spot-ink plates drawn as density maps, AM halftone screens per plate angle, grain, paper tooth, ink starvation, drum banding, misregistration with per-print jitter, Neugebauer overprints (blue over fluorescent pink = purple), official Riso ink colours. Use for "risograph", "riso print", "riso zine", "two-colour print", "spot colour", "halftone", "misregistration", "screen print look", "overprint", or a narrated film in that style (T1463).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: risograph, riso, riso zine, spot colour, spot ink, two-colour print, duotone print, halftone, halftone dots, grain touch,
 misregistration, off register, overprint, fluorescent pink, Riso Blue, screen print look, zine, print texture, printed animation.
 
@@ -14,17 +12,8 @@ Engine: `scripts/riso.py` (one module). Venv `~/.local/opt/inkwash` (numpy, open
 `fonts/`: Archivo Black (titles, captions), Space Mono Bold (lab labels), Anton, Space Grotesk; `riso.py` sets `FONTCONFIG_FILE` to
 `fonts/fonts.conf` on import. Not for ink wash (`/ink-wash`), clean-line comics (`/ligne-claire`) or 3D (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1463/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/riso-print; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 7 PASS lines, about 2 s
-mkdir -p $P/vo $P/audio && cp ~/agent-work/motion/T1463/film/{film.py,render.py,sheet.py,make_timeline.py,render_all.sh,encode.sh,deliver.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py (silence before each line) -> timeline.json
-# 2. film.py: S (scene starts), one scene_<name>(t, cut, blue, pink) per beat drawing into the two Plates; captions drawn in the frame
-$PY render.py look/s1 16x9 "t=2,9,25,46,66" 11 && $PY sheet.py look/s1 look/s1.jpg 4 480   # look-dev stills, Read the sheet
-heavy run --ticket T<n> -- ./render_all.sh                     # both cuts natively (16:9 and 4:5)
-$PY audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1463/film/`)
+`film-scaffold riso-print <name> --plan` prints the 7 steps. Not in it: `make_timeline.py` puts silence before each line. `film.py`: S (scene starts), one scene_<name>(t, cut, blue, pink) per beat drawing into the two Plates; captions drawn in the frame. `render_all.sh`: both cuts native (16:9, 4:5).
 
 ## API (`riso.py`)
 | Call | Gives |

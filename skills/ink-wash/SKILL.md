@@ -3,8 +3,6 @@ name: ink-wash
 description: Sumi-e ink and watercolour on rice paper made 100% with code (numpy + OpenCV + scikit-image + cairo, CPU, headless) - fibre paper, wet-in-wet blooms with tide lines and feathered halos, water backruns, granulating washes, bristle brushes with flying white, Beer-Lambert pigments. Use for "sumi-e", "ink wash", "watercolour", "rice paper", "ensō", "brush stroke", "ink bloom", "hand-painted look", or a narrated film in that style (T1461).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: sumi-e, ink wash, ink painting, watercolor, watercolour, rice paper, xuan paper, ensō, enso, brush stroke, dry brush,
 flying white, ink bloom, ink drop, bleeding pigment, backrun, wet-in-wet, granulation, hand-painted, ink-wash animation.
 
@@ -14,18 +12,8 @@ Engine: `scripts/ink.py` (one module, no state). Venv: `~/.local/opt/inkwash` (n
 pycairo). Recreate: `uv venv ~/.local/opt/inkwash && VIRTUAL_ENV=~/.local/opt/inkwash uv pip install numpy scipy scikit-image opencv-python-headless pycairo pillow`.
 Not for 3D (`/code-hero-render`), cutaway blueprints (`/cutaway-style`) or pixel art (`/pixel-avatar`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1461/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/ink-wash; P=~/agent-work/motion/<T>/film
-mkdir -p $P/vo $P/audio && cp $S/scripts/ink.py $S/scripts/sheet.py $P/ && cp ~/agent-work/motion/T1461/film/{render.py,film.py} $P/
-cp ~/.claude/skills/code-hero-render/templates/film/{make_timeline.py,make_subs.py} $P/     # Kokoro marks -> timeline.json; captions
-# 1. vo/unit.json, marks are {name}word (the mark goes BEFORE the word) -> /kokoro-narration -> vo/render/cues.json -> make_timeline.py
-# 2. film.py: Assets() precomputes paper + arrival maps once (parent, before fork); frame(t) -> RGB float
-$PY render.py look/s1 "t=0.5,12,30,44" 12 && $PY sheet.py look/s1 look/s1.jpg 4 480   # look-dev stills, Read the sheet
-$PY render.py look/d1 0:2040:24 12 && $PY sheet.py look/d1 look/d1.jpg 9 213          # 1 fps draft of the whole film
-heavy run --ticket T<n> -- $PY render.py frames/final all 12                          # final: 1920x1350 open gate, f_%04d.png
-python3 audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>           # T1461 versions: crop-only open gate
-```
+## Film (worked example `~/agent-work/motion/T1461/film/`)
+`film-scaffold ink-wash <name> --plan` prints the 7 steps. Not in it: Kokoro marks are {name}word (the mark goes BEFORE the word). `film.py`: Assets() precomputes paper + arrival maps once (parent, before fork); frame(t) -> RGB float. Before the heavy run, a 1 fps draft: `$PY render.py look/d1 0:2040:24 12 && $PY sheet.py look/d1 look/d1.jpg 9 213`. Final: 1920x1350 open gate, f_%04d.png, versions crop-only.
 
 ## API (`ink.py`)
 | Call | Gives |

@@ -3,8 +3,6 @@ name: charcoal
 description: Charcoal and chalk on black paper made 100% with code (numpy + OpenCV + pycairo, CPU, headless) - equalised paper tooth with pressure-vs-tooth deposit (broken pastel edges), LOD chalk hatching along world coordinates, stump smudge and glow, trois-crayons pigments (white chalk, charcoal haze, sanguine), eraser discs, Kentridge erasure ghosts, hand-chalked lettering (Caveat), plus a numpy Schwarzschild ray tracer (Luminet thin disk, redshift, shadow). Use for "charcoal", "chalk", "pastel on black paper", "Kentridge", "chalkboard drawing", "black hole image", or a narrated film in that style (T1466).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: charcoal, chalk, pastel, conte, sanguine, red chalk, trois crayons, black paper, chalkboard, blackboard drawing,
 smudged drawing, stump, Kentridge, erasure animation, palimpsest, black hole, accretion disk, event horizon, Luminet, lensing.
 
@@ -15,18 +13,8 @@ opencv, pycairo; recipe in `/ink-wash`). Font (OFL) in `fonts/`: Caveat (variabl
 `FONTCONFIG_FILE` to `fonts/fonts.conf` on import. Not for engraving (`/copperplate`), ink wash (`/ink-wash`), riso
 (`/riso-print`), clean-line comics (`/ligne-claire`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1466/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/charcoal; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 7 PASS lines, about 6 s
-mkdir -p $P/vo $P/audio && cp ~/agent-work/motion/T1466/film/{film.py,ticks.py,render.py,look.py,sheet.py,make_timeline.py,encode.sh,deliver.sh} $P/ && cp ~/agent-work/motion/T1466/film/audio/score.py $P/audio/
-# 1. vo/unit.json ({name}word marks, '|' = 0.65 s pause) -> /kokoro-narration -> make_timeline.py -> timeline.json
-# 2. film.py: elements draw into cairo Sheets (lines, fill, ghost, red), the hole into coverage maps; frame(t) -> {cut: RGB}
-$PY render.py look/a "t=1,12.5,24,44" 4 && $PY sheet.py look/a.jpg 2 960 look/a/16x9/*.png   # look-dev stills, Read the sheet
-$PY render.py draft 0:<n>:12 12                               # 2 fps draft of the whole film, then a contact sheet
-heavy run --ticket T<n> -- $PY render.py frames all 12        # open gate 1920x1350 -> frames/16x9 + frames/4x5 (crop-only)
-$PY audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1466/film/`)
+`film-scaffold charcoal <name> --plan` prints the 7 steps. Not in it: `film.py`: elements draw into cairo Sheets (lines, fill, ghost, red), the hole into coverage maps; frame(t) -> {cut: RGB}. Before the heavy run, a 2 fps draft of the whole film: `$PY render.py draft 0:<n>:12 12`, then a contact sheet. Frames: 1920x1350 open gate -> frames/16x9 + frames/4x5 (crop-only).
 
 ## API
 | Call | Gives |

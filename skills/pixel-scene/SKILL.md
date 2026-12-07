@@ -3,8 +3,6 @@ name: pixel-scene
 description: Build lit, living pixel-art map scenes in Godot the T703/T709 way - one scene.json (paths, flagstone plazas, plateau cliff with stairs and waterfall, ponds/rivers, trees, props, lights, walker goals) -> terrain + prop generators (palette-locked sprites with normal, emissive and sway maps; foliage from /pixel-foliage) -> a Godot 4 project with Light2D + moon rim, particles, wind/water/waterfall/fog/god-ray shaders and collision polygons -> walker reachability check, still and seamless loop MP4 rendered under headless weston. Use for "map scene", "pixel map", "RPG map", "game level", "living scene", "night map", "shrine", "river", "waterfall", "T703 method", "walkable map", "collision map", "scene loop video". Not for single plants (pixel-foliage), characters (pixel-avatar) or title/key art (T704).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 # pixel-scene: scene.json -> lit, animated, walkable Godot map
 
 Origin: T703 slice (Whispering Hollow), T707 foliage pass, T704 lighting techniques; generalised in T709. Guide: `guide pixel-scene`. Spec: `reference/scene-spec.md`.

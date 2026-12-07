@@ -3,8 +3,6 @@ name: ligne-claire
 description: Ligne claire comic art (Hergé, E. P. Jacobs, clean Moebius) made 100% with code (pycairo + numpy, CPU, headless) - even ink contours, brush-pen detail strokes, flat colour, Hergé clouds, flat-band skies, panels and gutters, pale-yellow narration boxes, speech and thought balloons, onomatopoeia, page-space paper grain, panels that ink then colour themselves. Use for "ligne claire", "Hergé / Tintin style", "clean line comic", "comic page", "motion comic", "comic panels", "speech balloon", or a narrated film in that style (T1462).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: ligne claire, clear line, Hergé, Tintin look, Moebius, Jacobs, bande dessinée, BD, comic strip, comic page, motion comic,
 panel, gutter, caption box, narration box, speech balloon, thought balloon, onomatopoeia, SFX lettering, flat colour, ink then colour.
 
@@ -16,18 +14,8 @@ opencv, pycairo; recipe in `/ink-wash`). Fonts (OFL) in `fonts/`: Comic Neue (le
 `FONTCONFIG_FILE=<skill>/fonts/fonts.conf` before the first cairo text call. Not for 3D (`/code-hero-render`), ink wash (`/ink-wash`)
 or blueprint cutaways (`/cutaway-style`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1462/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/ligne-claire; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                         # 5 PASS lines, about 2 s
-mkdir -p $P/vo $P/audio && cp -r $S/scripts/*.py $S/fonts $P/ && cp ~/agent-work/motion/T1462/film/{film.py,render.py,make_timeline.py,encode.sh,deliver.sh,render_all.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py (AT per clip) -> timeline.json
-# 2. film.py: SCENES (one function per panel, panel-local 1000x860), MOVES (camera: panel index or "page"), CUTS (16x9 4 cols, 4x5 3 cols)
-$PY render.py look/s1 16x9 "t=2,9,25,46,66" 12 && $PY sheet.py look/s1 look/s1.jpg 3 640   # look-dev stills, Read the sheet
-$PY render.py look/d1 16x9 0:2076:12 12 && $PY sheet.py look/d1 look/d1.jpg 12 213           # 2 fps draft of the whole film
-heavy run --ticket T<n> -- ./render_all.sh                                                    # both cuts, native, captions drawn in
-python3 audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1462/film/`)
+`film-scaffold ligne-claire <name> --plan` prints the 7 steps. Not in it: `make_timeline.py` sets AT per clip. `film.py`: SCENES (one function per panel, panel-local 1000x860), MOVES (camera: panel index or "page"), CUTS (16x9 4 cols, 4x5 3 cols). Before the heavy run, a 2 fps draft: `$PY render.py look/d1 16x9 0:2076:12 12 && $PY sheet.py look/d1 look/d1.jpg 12 213`. `render_all.sh`: both cuts native, captions drawn in.
 
 ## API (`lc.py`)
 | Call | Gives |

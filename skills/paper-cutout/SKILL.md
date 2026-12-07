@@ -3,8 +3,6 @@ name: paper-cutout
 description: Paper cut-out stop-motion diorama made 100% with code (numpy + pycairo + OpenCV, CPU, headless) - hand-cut card pieces on parallel planes in a shallow box, real cast shadows that soften with the gap, contact shadows, lit cut edges, curl, paper fibre and tooth (cartridge, card, watercolour, kraft, vellum), a warm lamp pool, depth of field, light through holes and vellum, puppets on twos with a hand boil. Use for "paper cut-out", "papercraft", "paper diorama", "layered card", "shadow box", "multiplane", "stop-motion look", "Reiniger", "Tearaway", or a narrated film in that style (T1464).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: paper cut-out, cut paper, papercraft, paper craft, paper diorama, diorama, layered card, layered paper, shadow box,
 multiplane, stop-motion, stop motion look, cardboard set, kraft paper, craft knife, Reiniger, Norstein, Tearaway, paper theatre.
 
@@ -14,17 +12,8 @@ Engine: `scripts/papercut.py` (one module). Venv `~/.local/opt/inkwash` (numpy, 
 in `fonts/`: Archivo Black; captions use the system Nimbus Mono PS Bold. `papercut.py` sets `FONTCONFIG_FILE` on import.
 Not for riso print (`/riso-print`), ink wash (`/ink-wash`), clean-line comics (`/ligne-claire`) or real 3D (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1464/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/paper-cutout; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 4 PASS lines, about 10 s
-mkdir -p $P/vo $P/audio && cp ~/agent-work/motion/T1464/film/{film.py,render.py,sheet.py,make_timeline.py,render_all.sh,encode.sh,deliver.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py (silence before each line) -> timeline.json
-# 2. film.py: S (scene starts), scene_<name>(t, cut) -> (pieces, cam, light, bg); caption_piece(t, cut) is a screen piece
-$PY render.py look/s1 16x9 "t=2,9,25,46,66" 12 && $PY sheet.py look/s1 look/s1.jpg 4 480   # look-dev stills, Read the sheet
-heavy run --ticket T<n> -- ./render_all.sh                    # both cuts natively (16:9 and 4:5); frame_key dedupe
-$PY audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1464/film/`)
+`film-scaffold paper-cutout <name> --plan` prints the 7 steps. Not in it: `make_timeline.py` puts silence before each line. `film.py`: S (scene starts), scene_<name>(t, cut) -> (pieces, cam, light, bg); caption_piece(t, cut) is a screen piece. `render_all.sh`: both cuts native (16:9, 4:5), frame_key dedupe.
 
 ## API (`papercut.py`)
 | Call | Gives |

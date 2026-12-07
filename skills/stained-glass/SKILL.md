@@ -3,8 +3,6 @@ name: stained-glass
 description: Stained glass with light passing through, made 100% with code (numpy + OpenCV + pycairo, CPU, headless) - leaded pieces rasterised to a label map (leads re-form round moving pieces every frame), pot-metal glass per piece (own density, tint, streaks, seeds, texture direction; Beer-Lambert), grisaille trace / matte / stickwork, iron saddle bars, halation over the leads, coloured spill on stone, Chartres lancet builders (border + pearls, diamond mosaic, medallion frames, quarries), and a church view that ray-marches coloured shafts and floor pools from the rendered window. Use for "stained glass", "cathedral window", "leaded glass", "Chartres", "rose window", "light through glass", or a narrated film in that style (T1467).
 ---
 
-> Opt-in image model (T1632): create / draw / design / represent = make it yourself by code; an image model only when the requester asks for an AI image; a generated image is a concept, never the delivered asset.
-
 Triggers: stained glass, cathedral window, church window, leaded glass, lead came, Chartres, Sainte-Chapelle, rose window,
 lancet, medallion window, grisaille, light through coloured glass, god rays through a window, Tiffany-like glass.
 
@@ -15,18 +13,8 @@ Engine: `scripts/stainedglass.py` (one module) + `scripts/lancet.py` (Chartres b
 `stainedglass.py` sets `FONTCONFIG_FILE` on import. Not for engraving (`/copperplate`), ink wash (`/ink-wash`), charcoal
 (`/charcoal`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
 
-## Steps (a narrated film; worked example `~/agent-work/motion/T1467/film/`)
-```bash
-PY=~/.local/opt/inkwash/bin/python; S=~/.claude/skills/stained-glass; P=~/agent-work/motion/<T>/film
-bash $S/tests/smoke.test.sh                                   # 8 PASS lines, about 4 s
-mkdir -p $P/vo $P/audio && cp ~/agent-work/motion/T1467/film/{film.py,church.py,render.py,sheet.py,look.py,lookset.py,make_timeline.py,encode.sh,deliver.sh} $P/
-# 1. vo/unit.json ({name}word marks) -> /kokoro-narration -> make_timeline.py -> timeline.json
-# 2. film.py: build_static() once, scene_<x>(t) returns moving Pieces + Paint per medallion; frame(t) renders the 1920x1350
-#    open gate and crops 16x9 = (0,135,1920,1080) and 4x5 = (420,0,1080,1350), captions drawn per cut (.copy() the slice)
-$PY lookset.py 4,24,40,57,74 look/a 16x9 && $PY sheet.py look/a.jpg 2 960 look/a_*.png   # look-dev stills, Read the sheet
-heavy run --ticket T<n> -- $PY render.py frames all 12          # both cuts from one render
-$PY audio/score.py && ./encode.sh ~/drop/<T> && ./deliver.sh ~/drop/<T>
-```
+## Film (worked example `~/agent-work/motion/T1467/film/`)
+`film-scaffold stained-glass <name> --plan` prints the 7 steps. Not in it: `film.py`: build_static() once, scene_<x>(t) returns moving Pieces + Paint per medallion; frame(t) renders the 1920x1350 open gate and crops 16x9 = (0,135,1920,1080) and 4x5 = (420,0,1080,1350), captions drawn per cut (.copy() the slice).
 
 ## API (`stainedglass.py`, `lancet.py`)
 | Call | Gives |
