@@ -54,6 +54,10 @@ node tools/office-measure.mjs --gate                     # CPU rest < 2 %, 3 wor
   44-74 ms, over the 30 ms budget: the hall carries its own lamps only.
 - The camera aimed at the hall's box centre landed 51-116 px off centre by perspective; `gl/stage.js` `centre()` balances margins.
 - Three.js r186 `ColorManagement` is shared with the eye: never set `enabled`. A signed `>>` in rack rows gave NaN colours: use `>>>`.
+- The ResizeObserver's first call re-fitted the camera after the first frame (1 run in 3): measure the canvas at construction.
+- At 400 px board capitals are 3.4-5.1 px: boards are tapped through a 44 px pick area, not read.
+- Headless shots of Library › Terminal log a `frame-ancestors` error over http :19998; through the https :8498 front it is clean.
+- Unread mark over a creature: left out (T1658); it needs a per-creature lamp in `model.js` + `gl/` (Room.key, diff).
 
 ## Links
 - Code: `~/agents/lib/staff.py`, `dashboard/dash/services/office.py`, `dashboard/static/next/js/office/`, `screens/org.js`

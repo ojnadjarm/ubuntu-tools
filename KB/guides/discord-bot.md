@@ -38,6 +38,7 @@ journalctl --user -u discord-bot -n 50; journalctl -u discord-bot-gateway -n 50
 - The app was `bot_public: true`: the bot leaves any guild but `DISCORD_GUILD_ID`; turn off Public Bot in the Developer Portal.
 - discord.py's reconnect backs off up to 1024 s and does not retry a failed login (DNS at boot exited the unit).
   `gateway.stay_connected` reconnects on a fresh client, 1 … 60 s (T448). A drop re-IDENTIFIES: gap events are not replayed.
+- 0 guilds or the Message Content intent off: `setup` exits 3, the unit retries every 60 s. Only channel type 15 is a forum.
 
 ## Links
 - Code: `~/agents/discord-bot/`, CLI `~/agents/bin/discord-bot`; tests `discord-bot test`, `bin/tests/discord-bot.test.sh`

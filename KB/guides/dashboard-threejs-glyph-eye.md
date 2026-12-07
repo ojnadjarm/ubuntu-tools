@@ -31,6 +31,7 @@ node ~/agent-work/research/2026-09-23/T53/build/next-shot.js         # shots at 
 - CPU is summed over the browser process tree from `/proc/<pid>/stat`, not the page's JS profile.
 - Reduced motion froze the eye staring at the pointer: the still frame must reset gaze and ignore input.
 - "1 needs you" vs "Nothing needs you": the digest line was counted as an ask (T54); one negation-aware `system.verdict` feeds all.
+- Brand truncated at 400 px: a stacked lockup by container query, never ellipsis.
 
 ## Links
 - Code: `~/agents/dashboard/static/next/` (`js/stage.js`, `js/gl/`); tests `dashboard/tests/{test_next.py,test_next.js,test_needs.py}`

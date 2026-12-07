@@ -48,6 +48,13 @@ node ~/agents/kits/explainer/tools/compare.mjs out/before.json out/after.json   
   its click (0/6). `transitions.mjs` presses for real; 149/149 after the `turn.js` fix.
 - **Test loops that run to their cap**: `while pgrep -f "<name>"` matches its own shell (T105, T110: 10 min each).
 - **A headed browser plays the lesson aloud** on the owner's desktop (T107): `--mute-audio`, headless or Xvfb.
+- **Orphan CSS** (T92): a selector removed from a multi-line rule in `player.css` failed lightningcss ("Invalid token in pseudo element").
+- **Canvas painters**: `textAlign` leaked between repaints ("STEP" drew as "P").
+- **Side column**: `--side-w` set before the player went live made the landing measure a stage 380 px narrower.
+- **Detent walks at `?fast=10`** end before the last click lands: poll for the worked case (≤ 5 s).
+- **Stills differ run to run** on flowing dashes (104-270 px): compare state, not pixels.
+- **Paused mid-tween numbers** read in-between values (2.22 / 0.78) until `Beat.goals()`.
+- **`perf.mjs` on an engine unit** clicks a Begin card never shown under `?mute`: use `cold.mjs`.
 
 ## Links
 - Code: `~/agents/kits/explainer/{src,adapters/cutaway,tools,starter}`; tests `test/*.test.ts`

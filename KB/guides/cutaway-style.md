@@ -46,6 +46,9 @@ node tools/perf.mjs http://127.0.0.1:18975/
 - **Readouts (T97)**: 1 unit ≈ 0.62 px at 1920, so 14-unit labels read 8.7 px (use 18). Dotted leaders of 1.4-unit segments
   aliased (use dashed material). Keep the tally box 40 units from the plaque.
 - **A sign on hatching is unreadable** (T109): the owner could not tell + from −; a paper ground behind the text fixed it.
+- **Buttons**: ink/paper 13.5:1, blue hover 5.4:1, hatch 3.4:1; a chip inside a box is the anti-pattern.
+- Headless stills without GPU flags fall back to software rendering.
+- Stills after the script ended showed the wrong shot until the script was seeked to its end.
 
 ## Links
 - Code: `~/agents/kits/cutaway/` (+ `starter/`); readouts `units/01-neuron/plate/parts/readout.ts`, sheet change `src/site/sheet/` (site repo)

@@ -31,6 +31,8 @@ heavy run --ticket T<n> -- ./render_all.sh
 - A queue along the line of sight merged into one blob: stroke a paper-white gap (hpx/50, 1.2-3.5 px) round each figure, far to near.
 - Lines that boil on twos make every frame new: CRF 24 gave 107 MB for 89 s (SSIM 0.983); CRF 28 smeared the fine lines.
 - 12 fork workers gave only 1.8 frames/s (memory-bound numpy): 2135 frames took 1200 s at 16:9.
+- Wide figures read as clip art; slim ones, head at 1/9.5 of the height, read as staffage.
+- Figures faded out near the camera left ghosts: let them leave the frame, enter from the fog.
 
 ## Links
 - Code: `~/.claude/skills/copperplate/scripts/copperplate.py`; film `~/agent-work/motion/T1465/film/film.py`
