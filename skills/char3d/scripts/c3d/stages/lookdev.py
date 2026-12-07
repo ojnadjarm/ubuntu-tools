@@ -48,7 +48,7 @@ LOOKS = {
                    ('bounce', (0.0, -1.0, 0.08), 'chest', 40, 3.0, (1.0, 0.6, 0.35)),
                    ('face_key', (-0.4, -0.7, 0.92), 'head', 40, 0.8, (1.0, 0.82, 0.62))]},
     'cinematic': {
-        'hdri': 'studio_small_09', 'hdri_strength': 0.2, 'contrast': 'Medium High Contrast', 'practical': 3.0,
+        'hdri': 'studio_small_09', 'hdri_strength': 0.2, 'contrast': 'Medium High Contrast', 'practical': 2.0,
         'close_gain': 0.6, 'backdrop': '#3d3646', 'ground': '#221f26',
         'shade': {'cloth': (1.1, 0.75, 0.6), 'metal': (0.9, 0.85, 1.0), 'skin': (1.0, 0.95, 1.0), 'hair': (1.0, 0.95, 1.0),
                   'leather': (1.0, 0.9, 1.0), 'wood': (1.0, 0.9, 1.0)},
