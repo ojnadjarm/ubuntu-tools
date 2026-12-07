@@ -66,7 +66,7 @@
   <div class="tier"><span class="k">timers &rarr; agents</span><div class="nodes">
     <div class="node"><b>every minute</b><s>moodle cron</s></div>
     <div class="node"><b>every 15 min</b><s>sentinel-check (bash)</s></div>
-    <div class="node"><b>04:30</b><s>moodle-keeper: backups</s></div>
+    <div class="node"><b>04:30</b><s>moodle-keeper: envs up</s></div>
     <div class="node"><b>08:00</b><s>sentinel-digest: one push</s></div>
     <div class="node"><b>Mon, Thu 03:00</b><s>toolsmith: plans</s></div>
     <div class="node"><b>Sun 02:00 / 04:00 / 05:00</b><s>pcbench &middot; maintenance &middot; moodle-keep-weekly</s></div>
@@ -124,13 +124,13 @@
 <span class="k">if it stops</span><span>quiet breakage: queued tasks never run, mails never leave, notifications never appear</span>
 <span class="k">stop / start</span><span><code>systemctl --user stop moodle52-cron.timer</code> &middot; <code>&hellip; start &hellip;</code></span></div></div>
 
-<div class="thing"><h3><span class="n"><em>06</em>moodle-keeper, the 04:30 backup</span><code>agent@moodle-keeper.timer</code><span class="v">keep</span></h3>
+<div class="thing"><h3><span class="n"><em>06</em>moodle-keeper, the 04:30 keep</span><code>agent@moodle-keeper.timer</code><span class="v">keep</span></h3>
 <div class="body">
-<p>Every night it brings both envs up, waits for HTTP, dumps each database to <code>~/agent-work/backups/moodle/&lt;env&gt;/YYYY-MM-DD.sql.gz</code>, restores the dump into a scratch database to prove it is real, prunes dangling docker images and rotates the logs. Last run this morning: 5.2 dumped at 1.8 MB and demo at 4.4 MB, both restored, 37 seconds. It is a bash script; Claude only wakes if the script fails.</p>
-<p><b>These dumps are the only backup of your databases.</b> There is no off-machine backup (the restic ticket was skipped by your decision). If the disk dies, the dumps die with it.</p>
+<p>Every night it brings both envs up, waits for HTTP, prunes dangling docker images and rotates the logs. It is a bash script; Claude only wakes if the script fails.</p>
+<p>No database dumps: the envs are throwaway test sites, created and destroyed all the time (your call, 2026-12-07).</p>
 </div>
 <div class="facts"><span class="k">needs</span><span>docker, both envs, the agent runner</span>
-<span class="k">if it stops</span><span>backups silently stop aging forward; you find out the day you need one</span>
+<span class="k">if it stops</span><span>a stack that went down stays down until someone starts it</span>
 <span class="k">stop / start</span><span><code>agent-disable moodle-keeper</code> &middot; <code>agent-enable moodle-keeper</code> &middot; run now: <code>agent-now moodle-keeper</code></span></div></div>
 
 <div class="thing"><h3><span class="n"><em>07</em>moodle-keep-weekly, Sunday 05:00</span><code>moodle-keep-weekly.timer</code><span class="v stop">stoppable</span></h3>
@@ -355,7 +355,7 @@
 
 <div class="thing"><h3><span class="n"><em>37</em>Backups on disk</span><code>~/agent-work/backups</code><span class="v">keep</span></h3>
 <div class="body">
-<p>The nightly Moodle dumps (07), plus config tarballs from the early days of the harness. 16 MB in total. This folder is on the "never delete" list for agents. There is no copy of it anywhere else.</p>
+<p>Old Moodle dumps (no longer taken since 2026-12-07), plus config tarballs from the early days of the harness. 16 MB in total. This folder is on the "never delete" list for agents. There is no copy of it anywhere else.</p>
 </div></div>
 
 <div class="thing"><h3><span class="n"><em>38</em>The orchestrator session</span><code>a terminal window</code><span class="v">keep</span></h3>

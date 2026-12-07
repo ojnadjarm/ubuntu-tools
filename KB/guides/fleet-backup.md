@@ -1,6 +1,6 @@
 # Back up the laptop to the USB stick, restore it, turn it off (fleet-backup)
 
-Index: nightly restic backup of laptop-only data (finance, invoices, memories, papers, state, newest Moodle dumps, then newest transcripts/research) to the USB stick, its key beside it (stick alone opens it); never keys, tokens or passwords (one list, --check red on a hit, purge for old snapshots); check, list, restore one file or a whole new machine, turn it off; protected projects never touched (T1580, T1623) · triggers: backup, usb backup, restic, restore, stick, snapshot, fleet-backup, disaster recovery, new machine, lost laptop, secrets in backup, purge · verified 2026-11-11
+Index: nightly restic backup of laptop-only data (finance, invoices, memories, papers, state, then newest transcripts/research) to the USB stick, its key beside it (stick alone opens it); never keys, tokens or passwords (one list, --check red on a hit, purge for old snapshots); check, list, restore one file or a whole new machine, turn it off; protected projects never touched (T1580, T1623) · triggers: backup, usb backup, restic, restore, stick, snapshot, fleet-backup, disaster recovery, new machine, lost laptop, secrets in backup, purge · verified 2026-11-11
 
 Ticket: T1580, T1597, T1603, T1623, T1634-V9 · Last verified: 2026-11-11 by bin/tests/fleet-backup.test.sh (36/36) and a stick-only restore
 
@@ -14,16 +14,15 @@ chmod never matter. borg and rsync+age were the alternatives (no gain on vfat; r
 `bin/fleet-backup run` (timer `fleet-backup.timer`, 02:30 +20 min, fleet-heavy slice, idle CPU/IO):
 locate the stick by `FLEET_BACKUP_LABEL` (config.env) -> repo `<stick>/fleet-backup/restic` -> tier 1 (finance,
 invoices, ~/.config/pc-harness, ~/.claude minus projects/ plus every memory/, agent-work history.md, briefs,
-decisions, owner, agents/state, `$CLAIMS_SNAP`, newest Moodle dump per env from `$FLEET_BACKUPS_DIR/moodle`
-and, as a one-time fallback, the old `~/agents/backups/moodle`; drop that fallback line in `newest_dumps` once the
-old folder is gone (T1597)) -> tier 2 (rest of agent-work minus tmp/scratch, and
+decisions, owner, agents/state, `$CLAIMS_SNAP`; no Moodle dumps: throwaway test sites, owner 2026-12-07, T2440)
+-> tier 2 (rest of agent-work minus tmp/scratch, and
 transcripts), newest first while the raw size stays under 60 % of `FLEET_BACKUP_BUDGET_MB` minus tier 1 ->
 `restic backup --tag nightly` -> `forget --keep-daily 7 --keep-weekly 4 --prune` -> `state/fleet-backup/last-ok`
 (read by `pc status`: `backup_age`, red after 7 days). Skipped tier-2 paths: `state/fleet-backup/last-skipped.txt`.
 Protected projects (`protected entries path|text|container`) are filtered by name before any stat (strace: 0 touches).
 
 ## What is on the stick, and who can read it (owner 2026-11-11, T1623)
-- On it: finance, invoices, the memory store (private pages too), papers, state, Moodle dumps, transcripts, and
+- On it: finance, invoices, the memory store (private pages too), papers, state, transcripts, and
   `fleet-backup/restic-key.txt` (the password) + `README.txt` (the restore command). **Whoever holds the stick reads
   all of it, finance and invoices included**: the owner chose an always-openable stick over encryption he could lose.
 - Never on it: keys, tokens, passwords. One list, `never()` in `bin/fleet-backup` (restic patterns: `~/agents/secrets`,

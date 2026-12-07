@@ -40,7 +40,7 @@ keep() { rm -f "$R"; : >"$TMP/calls"
 
 out=$(keep); is 'healthy env: exit 0' "$?" 0
 ev 'healthy env: no retry' '! grep -q "^sleep 7$" "$TMP/calls"'
-is 'exit 0 report: done, dumps, disk' "$(cut -d' ' -f1,2 "$R" 2>/dev/null | paste -sd'|')" '== done|dumps: v1|disk '"$(df -h / | awk 'NR==2{print $5}')"
+is 'exit 0 report: done, disk (T2440: no dumps line)' "$(cut -d' ' -f1,2 "$R" 2>/dev/null | paste -sd'|')" '== done|disk '"$(df -h / | awk 'NR==2{print $5}')"
 grep -q '^== done rc=0 (' "$R" 2>/dev/null && ok 'exit 0 report: the done line' || nok 'exit 0 report: the done line' "$(cat "$R" 2>&1)"
 
 echo 32 >"$TMP/curl-down"   # 30 polls fail, then the retry's poll answers
@@ -56,5 +56,5 @@ grep -q '^FAIL v1: compose up$' <<<"$out" && ok 'the compose stage is named' || 
 is 'compose up tried twice' "$(grep -c '^docker compose up' "$TMP/calls")" 2
 ev 'a failed run writes no report' '[ ! -e "$R" ]'
 rm -f "$TMP/compose-fails"
-ev 'dumps stay in the sandbox' '[ -s "$FH/agent-work/backups/moodle/v1/$(date +%F).sql.gz" ] && [ ! -e "$HOME/agent-work/backups/moodle/v1" ]'
+ev 'no dump, in the sandbox or the real folder (T2440)' '[ ! -e "$FH/agent-work/backups/moodle" ] && [ ! -e "$HOME/agent-work/backups/moodle/v1" ]'
 exit $bad

@@ -91,9 +91,8 @@ for real in "$HOME/agents/backups" "$HOME/agent-work/backups"; do
   [ -e "$real/moodle/v1" ] && { echo "FAIL: fixture backup leaked into real $real"; pass=0; }
 done
 [ "$rc" = 0 ] || { echo "FAIL: rc=$rc"; pass=0; }
-for v in v1 v2; do
-  [ -s "$FAKE_HOME/agent-work/backups/moodle/$v/$(date +%F).sql.gz" ] || { echo "FAIL: no dump for $v"; pass=0; }
-done
+# T2440: no dumps any more (owner 2026-12-07: throwaway test sites).
+[ -e "$FAKE_HOME/agent-work/backups/moodle" ] && { echo "FAIL: a dump was written"; pass=0; }
 echo "$out" | grep -A1 '^== svc$' | grep -q 'skipped: not a Moodle env' || { echo "FAIL: svc not skipped"; pass=0; }
 [ -e "$FAKE_HOME/agent-work/backups/moodle/svc" ] && { echo "FAIL: svc was dumped"; pass=0; }
 

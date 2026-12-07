@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# moodle-keep — daily care of the Moodle dev envs: stacks up, verified DB dumps, disk clean.
+# moodle-keep — daily care of the Moodle dev envs: stacks up, disk clean; no DB dumps (throwaway test sites, owner 2026-12-07).
 # --weekly also fast-forwards clean core checkouts and runs upgrade + purge_caches.
 set -uo pipefail
 export LC_ALL=C
@@ -9,9 +9,6 @@ case ":$PATH:" in *:/usr/sbin:*) ;; *) PATH="$PATH:/usr/sbin:/sbin" ;; esac
 # shellcheck source=/dev/null
 . "$(dirname "$(readlink -f "$0")")/moodlelib.sh"
 ROOT="$(moodle_envs_root)"
-. "$(dirname "$(readlink -f "$0")")/env.sh"
-BACKUPS="$FLEET_BACKUPS_DIR/moodle"
-KEEP=14
 WEEKLY=0
 DRY=0
 REPORT=""
@@ -26,7 +23,6 @@ while [ $# -gt 0 ]; do a=$1; shift; case "$a" in
 esac; done
 
 rc=0
-dumps=""
 say() { printf '%s\n' "$*"; }
 fail() { rc=1; printf 'FAIL %s\n' "$*"; }
 
@@ -43,7 +39,7 @@ for d in "$ROOT"/*/; do
 
   proj="$(moodle_project "$d")"
   if [ "$DRY" = 1 ]; then
-    for stage in "compose up" "http check" "pg_dump to $BACKUPS/$ver" "restore check" "retention (keep $KEEP)" "cron (if KEEP_CRON=1)" \
+    for stage in "compose up" "http check" "cron (if KEEP_CRON=1)" \
                  $([ "$WEEKLY" = 1 ] && echo "pull+upgrade+purge_caches"); do
       say "would: $ver $stage"
     done
@@ -67,32 +63,6 @@ for d in "$ROOT"/*/; do
 
   db="$(cid "$proj" db)"; app="$(cid "$proj" app)"
   [ -n "$db" ] || { fail "$ver: no db container"; continue; }
-  user="$(sed -n "s/.*\$CFG->dbuser[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$cfg" | head -1)"
-  name="$(sed -n "s/.*\$CFG->dbname[[:space:]]*=[[:space:]]*'\([^']*\)'.*/\1/p" "$cfg" | head -1)"
-
-  out="$BACKUPS/$ver/$(date +%F).sql.gz"
-  mkdir -p "$BACKUPS/$ver"
-  if docker exec "$db" pg_dump -U "$user" -d "$name" 2>/dev/null | gzip -c > "$out.tmp" && gzip -t "$out.tmp"; then
-    mv "$out.tmp" "$out"
-    say "  dump $(du -h "$out" | cut -f1) $out"; dumps+="${dumps:+, }$ver $(du -h "$out" | cut -f1)"
-  else
-    rm -f "$out.tmp"; fail "$ver: pg_dump"; continue
-  fi
-
-  # Prove the dump restores: load it into a scratch database, count tables, drop it.
-  scratch="keepcheck_$(date +%s)"
-  if docker exec "$db" createdb -U "$user" "$scratch" 2>/dev/null &&
-     gzip -dc "$out" | docker exec -i "$db" psql -q -U "$user" -d "$scratch" -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
-    n="$(docker exec "$db" psql -tAU "$user" -d "$scratch" -c \
-      "select count(*) from information_schema.tables where table_schema='public'" 2>/dev/null)"
-    [ "${n:-0}" -gt 100 ] && say "  restore ok ($n tables)" || fail "$ver: restore only ${n:-0} tables"
-  else
-    fail "$ver: restore"
-  fi
-  docker exec "$db" dropdb -U "$user" --if-exists "$scratch" >/dev/null 2>&1
-
-  # Retention: last $KEEP dailies, monthly dumps (day 01) kept forever.
-  find "$BACKUPS/$ver" -maxdepth 1 -name '*.sql.gz' 2>/dev/null | grep -v -- '-01\.sql\.gz$' | sort -r | tail -n +$((KEEP+1)) | xargs -r rm -f
 
   clidir=/var/www/html/admin/cli
   docker exec "$app" test -f "$clidir/cron.php" 2>/dev/null || clidir=/var/www/html/public/admin/cli
@@ -136,6 +106,6 @@ say "  disk    $(df -h / | awk 'NR==2{print $5" used, "$4" free"}')"
 
 say "== done rc=$rc"
 [ -z "$REPORT" ] || [ "$rc" != 0 ] ||
-  printf '== done rc=0 (%s)\ndumps: %s; all restores ok\ndisk %s\n' "$(date +%F)" "${dumps:-none}" \
+  printf '== done rc=0 (%s)\ndisk %s\n' "$(date +%F)" \
     "$(df -h / | awk 'NR==2{print $5" used, "$4" free"}')" >"$REPORT"
 exit "$rc"

@@ -17,13 +17,12 @@ Steps marked **owner** touch sudoers, sshd, ufw or a second access path: agents 
 ```bash
 machine-inventory > ~/agent-work/backups/inventory-$(date +%F).txt            # the list this runbook replays
 machine-inventory --etc-list | grep -vE '^/etc/(passwd|group|shadow|gshadow)$' | sudo tar -czf ~/etc-fleet.tgz -T -
-moodle-keep                                                                  # fresh pg_dump into ~/agent-work/backups/moodle/{4.5,5.2}/<date>.sql.gz, restore-tested
 tailscale serve status > ~/agent-work/backups/tailscale-serve-$(date +%F).txt
 gsettings list-recursively > ~/agent-work/backups/gsettings-$(date +%F).txt
 ```
 - `etc-fleet.tgz` holds S files (`/etc/agents/ntfy.env`, a Wi-Fi PSK in `/etc/netplan/90-NM-*.yaml`): keep it mode 600, move it with the home copy, delete it after step 5.
 - Restic is skipped (T22 owner decision), so there is no off-machine backup: the copy in step 7 **is** the backup. Keep the old box intact until step 12 passes.
-- **Verify:** `tar -tzf ~/etc-fleet.tgz | wc -l` equals `machine-inventory --etc-list | grep -cvE '/(passwd|group|shadow|gshadow)$'`; the newest dump in `~/agent-work/backups/moodle/5.2/` has today's date.
+- **Verify:** `tar -tzf ~/etc-fleet.tgz | wc -l` equals `machine-inventory --etc-list | grep -cvE '/(passwd|group|shadow|gshadow)$'`. The Moodle envs are throwaway test sites: no dump is taken (T2440).
 
 ## 1. Base install (owner)
 
@@ -185,7 +184,7 @@ What that brings (D unless marked), and why it matters:
 - `~/.claude` (2.7 GB: skills, settings, hooks, `projects/` memory and transcripts), `~/CLAUDE.md`.
 - `~/.config/systemd/user/` (all user units, step 8), `~/.config/drop/Caddyfile`, `~/.config/sites/Caddyfile` (both bind the tailnet + LAN IPs: H), `~/.config/pc-harness/config.env`, `~/.config/monitors.xml`, `~/.config/dark-eye/`.
 - `~/.local/share/tts` (1.8 GB xtts model), `~/.local/opt` (the `/kokoro-narration` venv `kokoro/`), `~/.local/share/dev-cert` (vite HTTPS cert), `~/nltk_data`, `~/.local/share/pipx`, `~/.nvm` (or reinstall in step 6).
-- **Verify:** `du -sh --exclude=.cache ~` within 1 GB of the old box; `ls ~/agent-work/backups/moodle/5.2 | tail -1` is the step-0 dump.
+- **Verify:** `du -sh --exclude=.cache ~` within 1 GB of the old box.
 
 ## 8. Fleet install
 
@@ -243,9 +242,8 @@ the Eye's own config under `~/.config/dark-eye/`.
 ```bash
 docker compose -f ~/moodle-envs/shared/docker-compose.yml up -d
 docker compose -f ~/moodle-envs/5.2/docker-compose.yml up -d
-gzip -dc "$(ls ~/agent-work/backups/moodle/5.2/*.sql.gz | tail -1)" | docker exec -i moodle52-db-1 psql -q -U moodle -d moodle
 ```
-(The DB lives in the docker volume `moodle52_dbdata`; user and db are both `moodle` (`POSTGRES_USER`, `POSTGRES_DB` in the compose file). Images pull again: `moodlehq/moodle-php-apache:8.4`, `postgres:16`, `nginx:alpine`, `moodlehq/selenium-standalone-chrome:96.0-moodlehq`, `mailhog/mailhog`.)
+(No dump to restore: a test site starts on a fresh database, `/moodle-install` (T2440). The DB lives in the docker volume `moodle52_dbdata`; user and db are both `moodle` (`POSTGRES_USER`, `POSTGRES_DB` in the compose file). Images pull again: `moodlehq/moodle-php-apache:8.4`, `postgres:16`, `nginx:alpine`, `moodlehq/selenium-standalone-chrome:96.0-moodlehq`, `mailhog/mailhog`.)
 4.5 (the work project): `docker compose -f ~/moodle-envs/4.5/docker-compose.yml up -d` (code is the owner's `~/moodle-envs/<project>` checkout, copied with `~/moodle-envs`; DB in volume `moodle45_dbdata`, fixture-only, no dump); enable `moodle45-cron.timer`. Then `docker compose -f ~/moodle-envs/<project>-services/docker-compose.yml up -d` (redis + mongo, `unless-stopped`) and `systemctl --user enable --now <project>-middleware.service <project>-frontend.service <project>-frontend-proxy.service`; verify with `pc status | sed -n '/^KEEPALIVE/,/^$/p'` (all OK, guide `workproj-keepalive`). A fresh reinstall needs `php local/h5phandler/cli/install_h5p_libraries.php` run once after `/moodle-install` (H5P library order).
 - **Verify:** `moodle-envs` shows 5.2 up; `moodle-login-check` OK; `curl -sI http://localhost:8052 | head -1` is 200/303.
 

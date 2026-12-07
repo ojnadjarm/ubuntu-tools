@@ -45,7 +45,7 @@ echo esc >"$H/agent-work/discord-liaison/escalations/e.md"
 mkdir -p "$H/memory/core" "$H/memory/domains/fin"; echo card >"$H/memory/core/CORE.md"; echo priv >"$H/memory/domains/fin/DOMAIN.md"
 echo mem >"$H/.claude/projects/-p1/memory/m.md"; echo '{}' >"$H/.claude/projects/-p1/s1.jsonl"; echo '{}' >"$H/.claude/settings.json"
 echo SECRET >"$H/moodle-envs/secretproj/x"; echo SECRET >"$H/.claude/projects/${H//[\/.]/-}-moodle-envs-secretproj/s.jsonl"
-# T1597: dumps in $FLEET_BACKUPS_DIR, older ones still in the old folder (fallback read until the owner clears it).
+# T2440: Moodle dumps left in $FLEET_BACKUPS_DIR and the old folder are never backed up (throwaway test sites).
 echo old >"$H/agents/backups/moodle/5.2/2026-11-01.sql.gz"; echo new >"$H/agent-work/backups/moodle/5.2/2026-11-02.sql.gz"
 echo only-old >"$H/agents/backups/moodle/4.1/2026-10-30.sql.gz"
 echo SECRET >"$H/agent-work/backups/moodle/sp45/2026-11-02.sql.gz"
@@ -96,8 +96,8 @@ ok "protected: 0 syscalls name a protected path, dir or word" '[ "$(grep -v "exe
 ok "protected: strace saw the run (restic opened the repo)" 'grep -q "fleet-backup/restic" "$WORK/trace"'
 export RESTIC_PASSWORD_FILE="$H/agents/secrets/fleet-backup.pass" RESTIC_REPOSITORY="$M/fleet-backup/restic"
 restic ls latest >"$WORK/ls" 2>/dev/null
-ok "tier1: finance, memory, newest dump, settings" 'grep -q "/finance/a.bin$" "$WORK/ls" && grep -q "/memory/m.md$" "$WORK/ls" && grep -q "5.2/2026-11-02.sql.gz$" "$WORK/ls" && ! grep -q "2026-11-01.sql.gz$" "$WORK/ls" && grep -q "/.claude/settings.json$" "$WORK/ls"'
-ok "tier1: an env only in the old backups folder still gets its newest dump (fallback)" 'grep -q "/agents/backups/moodle/4.1/2026-10-30.sql.gz$" "$WORK/ls"'
+ok "tier1: finance, memory, settings" 'grep -q "/finance/a.bin$" "$WORK/ls" && grep -q "/memory/m.md$" "$WORK/ls" && grep -q "/.claude/settings.json$" "$WORK/ls"'
+ok "T2440: no Moodle dump, new or old folder" '! grep -q "\.sql\.gz$" "$WORK/ls"'
 ok "tier1: the memory store \$MEMORY_HOME, private pages included" 'grep -q "^$H/memory/core/CORE.md$" "$WORK/ls" && grep -q "^$H/memory/domains/fin/DOMAIN.md$" "$WORK/ls"'
 ok "tier1: claims snapshots from \$CLAIMS_SNAP" 'grep -q "/agent-work/claims-snap/T9/manifest.tsv$" "$WORK/ls"'
 ok "tier2: research ticket and transcript in" 'grep -q "/T1/n.md$" "$WORK/ls" && grep -q "/-p1/s1.jsonl$" "$WORK/ls"'
