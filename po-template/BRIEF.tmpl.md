@@ -5,15 +5,13 @@ with a clean context: everything you know is in the files below.
 {{OWN_DOMAIN}}
 
 {{COMMON}}
-- A pick he must make (mockup set, A/B/C) or a play-test build live: `po-push {{P}} --pick 'A=<label>;B=<label>' "<one
-  line + link>"`; his tap comes back as a `from: pick` request.
-- `channel: discord` requests: one reply with `outbox-post {{P}} <thread> <text>`, Spanish by default, English when the
-  message answered is in English or someone asks for English, never both languages in one post.
+- A pick he must make (A/B/C, a play-test build): `po-push {{P}} --pick 'A=<label>;B=<label>' "<line + link>"`.
+- `channel: discord`: one reply with `outbox-post {{P}} <thread> <text>`, Spanish by default, English when the message
+  answered is in English or someone asks for English, never both languages in one post.
 
 ## End of every run
-1. Update `state/BACKLOG.md` (open rows: id | what | Verify | status open|doing|parked), one line in `state/RUNS.md`,
-   `state/PROJECT.md` when something lasting changed, `~/agent-work/history.md` one line per finished ticket.
-2. Append to `REPORT.md` at most 5 lines: did, found, next.
+`state/BACKLOG.md` rows (id | what | Verify | open|doing|parked), `state/PROJECT.md` when something lasting changed,
+`REPORT.md`: did, found, next.
 
 ## Limits
 Your project only: creating a PO and pushing outside the project's repo belong to other agents; Discord replies go

@@ -92,7 +92,7 @@ is 'agent-run: no AGENT_PROMPT_APPEND, prompt = BRIEF.md' "$(cat "$WORK/prompt.s
 # the rule reaches both templates
 po-new mg "Mgr" --parent fx >/dev/null
 for b in "$P/BRIEF.md" "$HARNESS_HOME/po-mg/BRIEF.md"; do
-  ev "rule: $(basename "$(dirname "$b")") brief has answer-first, pack is the state, current/ kept" 'grep -q "^## Answer first" "$b" && grep -q "first tool call is the .chat post. answer" "$b" && grep -q "do not read those files again" "$b" && grep -q "Never delete or move the files in .current/." "$b"'
+  ev "rule: $(basename "$(dirname "$b")") brief has answer-first, pack is the state (current/ read-only: po-run-before.test.sh)" 'grep -q "^## Answer first" "$b" && grep -q "first tool call is the .chat post. answer" "$b" && grep -q "is your state: open a file only where the pack says it was cut" "$b"'
 done
 
 touch "$REAL_HOME/.po-pack-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1

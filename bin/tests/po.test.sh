@@ -201,7 +201,7 @@ is 'manager (T1557-C1): PROJECT.md has the 6 sections' "$(grep -c '^## ' "$M/sta
 ev 'manager (T1557-C1): People and Where requests come from' 'grep -q "^## People" "$M/state/PROJECT.md" && grep -q "^## Where requests come from" "$M/state/PROJECT.md"'
 ev 'manager (T1557-C1): HISTORY.md copied, filled, with an Archive section' 'grep -q "^# mgr: history" "$M/state/HISTORY.md" && grep -q "^## Archive" "$M/state/HISTORY.md" && ! grep -q "{{" "$M/state/HISTORY.md"'
 is 'manager (T1557-C1): 8 standing rules for Discord work' "$(sed -n '/^## Standing rules for Discord work/,/^## /p' "$M/BRIEF.md" | grep -c '^[1-8]\. ')" 8
-ev 'manager (T1557-C1): reads REPO.md and the ledger tail, HISTORY on demand' 'grep -q "state/REPO.md" "$M/BRIEF.md" && grep -q "last 40 lines of your ledger" "$M/BRIEF.md" && grep -q "only when a request needs them" "$M/BRIEF.md"'
+ev 'manager (T1557-C1, T2419): the context pack is its state (REPO.md, ledger tail: po-pack.test.sh), HISTORY on demand' 'grep -q "# Context pack" "$M/BRIEF.md" && grep -q "state/HISTORY.md" "$M/BRIEF.md"'
 for i in $(seq 12); do po-ask mgr --from router "routed $i" >/dev/null || nok "manager: routed $i"; done
 po-ask mgr --from router "routed 13" >/dev/null 2>&1; is 'manager: no daily limit (P38): the 13th router wake today exits 0' "$?" 0
 is 'manager: all 13 filed' "$(ls "$M/inbox" | wc -l)" 13
