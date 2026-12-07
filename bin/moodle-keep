@@ -14,15 +14,19 @@ BACKUPS="$FLEET_BACKUPS_DIR/moodle"
 KEEP=14
 WEEKLY=0
 DRY=0
-usage() { echo "usage: moodle-keep [--weekly] [--dry-run]"; }
-for a in "$@"; do case "$a" in
+REPORT=""
+RETRY_WAIT=${MOODLE_KEEP_RETRY_WAIT:-60}
+usage() { echo "usage: moodle-keep [--weekly] [--dry-run] [--report FILE]  (--report: on exit 0, the REPORT.md lines)"; }
+while [ $# -gt 0 ]; do a=$1; shift; case "$a" in
   --weekly) WEEKLY=1 ;;
+  --report) REPORT=${1:?moodle-keep: --report needs a file}; shift ;;
   --dry-run) DRY=1 ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac; done
 
 rc=0
+dumps=""
 say() { printf '%s\n' "$*"; }
 fail() { rc=1; printf 'FAIL %s\n' "$*"; }
 
@@ -45,15 +49,20 @@ for d in "$ROOT"/*/; do
     done
     continue
   fi
-  ( cd "$d" && docker compose up -d ) >/dev/null 2>&1 || fail "$ver: compose up"
-
   url="$(moodle_wwwroot "$cfg")"
-  code=000
-  for _ in $(seq 1 30); do
-    code="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "$url/login/index.php" 2>/dev/null)"
-    case "$code" in 200|303) break;; esac
-    sleep 3
+  # Stack up, then HTTP; one retry after $RETRY_WAIT s (compose up again) before the stage fails.
+  for try in 1 2; do
+    up=1; ( cd "$d" && docker compose up -d ) >/dev/null 2>&1 || up=0
+    code=000
+    for _ in $(seq 1 30); do
+      code="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "$url/login/index.php" 2>/dev/null)"
+      case "$code" in 200|303) break;; esac
+      sleep 3
+    done
+    case "$up$code" in 1200|1303) break;; esac
+    [ "$try" = 2 ] || { say "  retry in ${RETRY_WAIT}s (compose up $([ "$up" = 1 ] && echo ok || echo failed), http $code)"; sleep "$RETRY_WAIT"; }
   done
+  [ "$up" = 1 ] || fail "$ver: compose up"
   case "$code" in 200|303) say "  http $code $url";; *) fail "$ver: unreachable ($code $url)"; continue;; esac
 
   db="$(cid "$proj" db)"; app="$(cid "$proj" app)"
@@ -65,7 +74,7 @@ for d in "$ROOT"/*/; do
   mkdir -p "$BACKUPS/$ver"
   if docker exec "$db" pg_dump -U "$user" -d "$name" 2>/dev/null | gzip -c > "$out.tmp" && gzip -t "$out.tmp"; then
     mv "$out.tmp" "$out"
-    say "  dump $(du -h "$out" | cut -f1) $out"
+    say "  dump $(du -h "$out" | cut -f1) $out"; dumps+="${dumps:+, }$ver $(du -h "$out" | cut -f1)"
   else
     rm -f "$out.tmp"; fail "$ver: pg_dump"; continue
   fi
@@ -126,4 +135,7 @@ if lr="$(logrotate -s "$HOME/agents/log/.logrotate.state" "$HOME/agents/log/logr
 say "  disk    $(df -h / | awk 'NR==2{print $5" used, "$4" free"}')"
 
 say "== done rc=$rc"
+[ -z "$REPORT" ] || [ "$rc" != 0 ] ||
+  printf '== done rc=0 (%s)\ndumps: %s; all restores ok\ndisk %s\n' "$(date +%F)" "${dumps:-none}" \
+    "$(df -h / | awk 'NR==2{print $5" used, "$4" free"}')" >"$REPORT"
 exit "$rc"

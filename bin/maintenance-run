@@ -14,13 +14,14 @@ DOCKER_PKGS="docker.io docker-buildx docker-compose-v2 containerd"
 SETTLE_MAX=${MAINT_GATE_SETTLE:-120}           # seconds a mid-restart service may take to settle before the gate refuses (T1144)
 VERDICT_UNITS=${MAINT_GATE_VERDICT_UNITS-fleet-ci-daily.service ailearning-ci-daily.service}  # CI verdicts, not machine faults (T1039)
 
-dry=0; with_docker=0; assume_reboot=0; ignore_window=0
-for a in "$@"; do case "$a" in
+dry=0; with_docker=0; assume_reboot=0; ignore_window=0; report=""
+while [ $# -gt 0 ]; do a=$1; shift; case "$a" in
+  --report) report=${1:?maintenance-run: --report needs a file}; shift ;;  # REPORT.md lines on exit 0/3/4 (agent@maintenance, T2399)
   --dry-run) dry=1 ;;
   --with-docker) with_docker=1 ;;
   --assume-reboot) assume_reboot=1; dry=1 ;;   # test only: pretend a reboot is required; implies --dry-run
   --dry-run-ignore-window) ignore_window=1 ;;  # test only: skip the hour gate, refused outside a dry run
-  -h|--help) echo "usage: maintenance-run [--dry-run] [--with-docker] [--assume-reboot] [--dry-run-ignore-window]"; exit 0 ;;
+  -h|--help) echo "usage: maintenance-run [--report FILE] [--dry-run] [--with-docker] [--assume-reboot] [--dry-run-ignore-window]"; exit 0 ;;
   *) echo "maintenance-run: unknown option $a" >&2; exit 2 ;;
 esac; done
 if [ "$ignore_window" = 1 ] && [ "$dry" = 0 ]; then
@@ -36,7 +37,22 @@ else
   : >"$SUMMARY"; : >"$STATE/last-apt.log"
 fi
 
-out() { printf '%s\n' "$*" | tee -a "$SUMMARY"; }
+out() { printf '%s\n' "$*" | tee -a "$SUMMARY"; sum+="$*"$'\n'; }
+sum=""
+# end <rc>: on 0/3/4 with --report, the five REPORT.md lines from this run's summary, then exit.
+end() {
+  if [ -n "$report" ]; then
+    pick() { grep -m1 "$1" <<<"$sum" | cut -c1-240; }
+    case "$1" in 0) r="Reboot: no." ;; 3) r="Reboot required, refused: $(pick '^REBOOT REFUSED: ' | sed 's/^REBOOT REFUSED: //')" ;; *) r="Reboot scheduled in ${REBOOT_DELAY} min (all gates passed)." ;; esac
+    { echo "$(date +%F) maintenance-run exit $1: $(pick '^upgraded: \|^pending upgrades: '); $(pick '^docker packages held back: ')"
+      pick '^services needing restart: '
+      echo "Cleanup: $({ pick '^seats '; pick '^build cache '; pick '^uv cache'; } | paste -sd';' - | sed 's/;/; /g')"
+      echo "$r"
+      [ "$1" = 3 ] && echo "Needs the owner: the reboot (already pushed)." || echo "Needs the owner: nothing."
+    } >"$report"
+  fi
+  exit "$1"
+}
 run() { if [ "$dry" = 1 ]; then out "would run: $*"; else "$@" >>"$STATE/last-apt.log" 2>&1; fi; }
 
 out "maintenance-run $(date -Is)$([ "$dry" = 1 ] && echo " (dry-run)")"
@@ -127,7 +143,7 @@ reboot_required=0
 [ -e /var/run/reboot-required ] && reboot_required=1
 [ "$assume_reboot" = 1 ] && reboot_required=1
 out "reboot required: $([ "$reboot_required" = 1 ] && echo yes || echo no)"
-[ "$reboot_required" = 0 ] && exit 0
+[ "$reboot_required" = 0 ] && end 0
 out "reason: $(cat /var/run/reboot-required.pkgs 2>/dev/null | tr '\n' ' ' || echo 'simulated')"
 
 # Owner switch first: with MAINT_AUTO_REBOOT=0 no other gate is consulted.
@@ -136,7 +152,7 @@ if [ "$AUTO_REBOOT" != 1 ]; then
   msg="reboot required on ${HARNESS_HOST:-this machine} (auto-reboot off): do it yourself when convenient"
   if [ "$dry" = 1 ]; then out "would run: notify-owner -t maintenance \"$msg\""
   else notify-owner -t maintenance "$msg" || out "maintenance-run: notify-owner failed rc $?"; fi
-  exit 3
+  end 3
 fi
 
 # Gates: all must pass or the reboot waits for the next window.
@@ -182,16 +198,16 @@ if [ -n "$refuse" ]; then
   [ "${#msg}" -le 200 ] || msg="${msg:0:197}..."
   if [ "$dry" = 1 ]; then out "would run: notify-owner -t maintenance \"$msg\""
   else notify-owner -t maintenance "$msg" || out "maintenance-run: notify-owner failed rc $?"; fi
-  exit 3
+  end 3
 fi
 
 out "REBOOT ALLOWED: all gates passed"
 if [ "$dry" = 1 ]; then
   out "would run: notify-owner -p high -t reboot \"rebooting ${HARNESS_HOST:-this machine} in ${REBOOT_DELAY} min (kernel update)\""
   out "would run: sudo shutdown -r +${REBOOT_DELAY}"
-  exit 4
+  end 4
 fi
 notify-owner -p high -t reboot "rebooting ${HARNESS_HOST:-this machine} in ${REBOOT_DELAY} min (kernel update)" || out "maintenance-run: notify-owner failed rc $?"
 sudo shutdown -r "+${REBOOT_DELAY}"
 out "reboot scheduled: $(date -Is)"
-exit 4
+end 4

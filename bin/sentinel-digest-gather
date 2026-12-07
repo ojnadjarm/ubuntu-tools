@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# The daily digest with no model (agent@sentinel-digest's STEP, T2399): gather the last 24 h, append history.tsv, write the 5-line REPORT, push once.
+# Exit 0 done · 1 a source failed (agent-run hands the run to the model) · 2 usage.
+set -uo pipefail
+usage() { echo "usage: sentinel-digest-gather [--dry-run] [--report FILE]  (--dry-run: print the report and the push; no history line, no push)"; }
+dry=0; report=/dev/stdout
+while [ $# -gt 0 ]; do a=$1; shift; case "$a" in
+  --dry-run) dry=1 ;;
+  --report) report=${1:?sentinel-digest-gather: --report needs a file}; shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac; done
+H=${HARNESS_HOME:-$HOME/agents}
+HIST="$H/sentinel-digest/state/history.tsv"; SLOG="$H/sentinel/state/sentinel.log"
+die() { echo "sentinel-digest-gather: $*" >&2; exit 1; }
+since=$(date -d '24 hours ago' +%Y-%m-%dT%H:%M:%S); today=$(date +%F)
+
+st=$(pc status --brief 2>/dev/null) && [ -n "$st" ] || die "pc status --brief failed"
+field() { grep -oE "(^| )$1=[^ ]*" <<<"$st" | head -1 | cut -d= -f2 | tr -d '%'; }
+disk=$(field disk); smart=$(field smart); wear=$(field wear); bh=$(field bhealth)
+power=$(awk '{print $1}' <<<"$st"); batt=$(awk '{print $2}' <<<"$st" | tr -d '%')
+[ -n "$disk" ] && [ -n "$batt" ] || die "pc status --brief has no disk= or battery: $st"
+
+doc=$(pc doctor --quick --json 2>/dev/null)
+fails=$(jq -r '.[] | select(.status == "FAIL") | "\(.name) = \(.detail)"' <<<"$doc" 2>/dev/null) || die "pc doctor --quick --json gave no JSON"
+
+tok=$(agents-log --tokens --since 24h --by kind 2>/dev/null) || die "agents-log --tokens failed"
+total=$(awk '$1 == "TOTAL" {printf "%s turns, mean ctx %s, cacheR %s M, out %s k", $2, $3, $4, $5; exit}' <<<"$tok")
+[ -n "$total" ] || die "agents-log --tokens has no TOTAL line"
+top3=$(awk '$1 == "TOTAL" {exit} $1 ~ /^[0-9a-f]{8}$/ {print $6, $1}' <<<"$tok" | sort -rn | head -3 | awk '{printf "%s%s %s M", (NR > 1 ? ", " : ""), $2, $1}')
+
+# Sentinel log, last 24 h: incidents (FAIL, reset transients) and how they ended; runaway actions by verb.
+win() { [ -r "$SLOG" ] && awk -v s="$since" 'substr($1, 1, 19) >= s' "$SLOG"; }
+inc=$(win | grep -cE '^[^ ]+ (FAIL: |reset failed )'); cleared=$(win | grep -cE '^[^ ]+ (cleared|fixed)')
+escal=$(win | grep -c 'unresolved, escalating')
+run=$(win | awk '$2 == "runaway" {n[$3]++} END {for (k in n) printf "%s%s %d", (c++ ? ", " : ""), k, n[k]}')
+
+# Agent runs: index.tsv rows that started in the window, and the ones that did not exit 0.
+runs=0; bad=""
+for f in "$H"/*/logs/index.tsv; do
+  [ -r "$f" ] || continue; a=$(basename "$(dirname "$(dirname "$f")")")
+  read -r n e < <(awk -F'\t' -v s="$since" 'NR > 1 && substr($1, 1, 19) >= s {n++; if ($3 != 0) e++} END {print n + 0, e + 0}' "$f")
+  runs=$((runs + n)); [ "$e" = 0 ] || bad+="${bad:+, }$a $e"
+done
+
+prev=$(awk -F'\t' -v t="$today" '$1 != t' "$HIST" 2>/dev/null | tail -1)
+trend() { # <now> <yesterday column> <name>
+  local y; y=$(cut -f"$2" <<<"$prev"); [ -n "$y" ] && [ -n "$1" ] || { printf '%s %s%%' "$3" "$1"; return; }
+  [ "$1" = "$y" ] && printf '%s %s%% (flat)' "$3" "$1" || printf '%s %s%% (was %s%%)' "$3" "$1" "$y"
+}
+
+owner="nothing to decide"
+[ -z "$fails$bad" ] && [ "$escal" = 0 ] || owner="look at: $(printf '%s' "${fails:+doctor FAIL rows; }${bad:+failed runs; }$([ "$escal" = 0 ] || echo 'sentinel escalations; ')" | sed 's/; $//')"
+{ echo "- Incidents: $inc in 24 h ($cleared cleared or fixed, $escal escalated). Doctor FAIL: $( [ -n "$fails" ] && paste -sd';' <<<"$fails" | cut -c1-300 || echo none)."
+  echo "- Runaway: ${run:-none}."
+  echo "- Agent runs: $runs, $( [ -n "$bad" ] && echo "not exit 0: $bad" || echo "all exit 0"). Tokens: $total. Top 3 token sinks: ${top3:-none}."
+  echo "- $(trend "$disk" 2 Disk), battery $batt% on $power, SMART $smart, $(trend "$wear" 7 wear), $(trend "$bh" 8 bhealth)."
+  echo "- Owner: $owner."
+} >"$report"
+
+if [ -z "$fails$bad" ] && [ "$inc" = 0 ]; then msg="all green: $runs agent runs, disk $disk%, battery $batt%, SMART $smart"
+else msg="$inc incidents ($escal escalated); ${bad:+failed: $bad; }${fails:+doctor FAIL: $(cut -d' ' -f1 <<<"$fails" | paste -sd, -); }disk $disk%"
+fi
+msg=${msg:0:200}
+if [ "$dry" = 1 ]; then echo "would push: notify-owner -t \"daily digest\" \"$msg\""; exit 0; fi
+[ "$(tail -1 "$HIST" 2>/dev/null | cut -f1)" = "$today" ] ||
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$today" "$disk" "$batt" "$inc" "$runs" "$smart" "$wear" "$bh" >>"$HIST"
+notify-owner -t "daily digest" "$msg" >/dev/null || die "notify-owner failed"

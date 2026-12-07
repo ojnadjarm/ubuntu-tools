@@ -16,7 +16,7 @@ preamble() { cat "$HARNESS_HOME/AGENT-PREAMBLE.head.md" "$HARNESS_HOME/AGENTS.md
   { echo "agent-run: $name did not run: cannot build the preamble from $HARNESS_HOME/AGENT-PREAMBLE.head.md + AGENTS.md" >&2; exit 1; }; }
 [ -z "$DRY" ] || { preamble; exit 0; }
 
-MODEL=opus; TIMEOUT=3600; PRECHECK=""
+MODEL=opus; TIMEOUT=3600; PRECHECK=""; STEP=""; STEP_OK=0
 # shellcheck source=/dev/null
 [ -r "$dir/agent.env" ] && . "$dir/agent.env"
 # PO_RUN (po-run): no Agent tool, and bin/guards/agent-exec refuses inside the run (P016); agent-run's own call is direct.
@@ -98,6 +98,20 @@ finish() {
   [ "$rc" = 0 ] || [ -n "${AGENT_RUN_NO_PUSH:-}" ] || notify-owner -p high -t agent-run "agent $name failed (exit $rc)" >/dev/null 2>&1
   exit "$rc"
 }
+
+# STEP (agent.env): a script run in $dir before the model; an exit listed in STEP_OK ends the run with no model
+# call and keeps the REPORT.md lines the script wrote; any other exit goes to the model with the step's output.
+if [ -n "$STEP" ]; then
+  (cd "$dir" && timeout "$TIMEOUT" bash -c "$STEP") >"$dir/state/step.out" 2>&1 </dev/null 8>&-; src=$?
+  cat "$dir/state/step.out" >>"$log"
+  case " $STEP_OK " in *" $src "*) finish 0 ;; esac
+  { cat "$prompt"
+    printf '\nagent-run already ran this agent'"'"'s step `%s`: exit %s. Start from what your brief says for that exit;' "$STEP" "$src"
+    printf ' run it again only where the brief says to re-run after a fix. Its output, last 40 lines:\n```\n%s\n```\n' \
+      "$(tail -40 "$dir/state/step.out")"
+  } >"$dir/state/prompt.step.md"
+  prompt="$dir/state/prompt.step.md"
+fi
 
 # HARNESS_AGENT set (config.env) -> the adapter layer; unset -> the pre-GH07 direct call.
 if [ -n "${HARNESS_AGENT:-}" ]; then
