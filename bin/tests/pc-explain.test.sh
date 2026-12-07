@@ -11,11 +11,11 @@ in_top3() { # in_top3 <query> <needle-in-path>
 
 # 1. speed budget.
 T0=$EPOCHREALTIME
-"$BIN/pc-explain" render.sock >/dev/null
+"$BIN/pc-explain" rows.jsonl >/dev/null
 T1=$EPOCHREALTIME
 ms=$(awk -v a="$T0" -v b="$T1" 'BEGIN{printf "%d", (b-a)*1000}')
 b=$(budget 0.3); bms=$(awk -v b="$b" 'BEGIN{printf "%d", b*1000}')
-[ "$ms" -le "$bms" ] && ok "render.sock answers in <= $b s budget ($ms ms)" || nok "render.sock answers in <= $b s budget" "${ms}ms"
+[ "$ms" -le "$bms" ] && ok "rows.jsonl answers in <= $b s budget ($ms ms)" || nok "rows.jsonl answers in <= $b s budget" "${ms}ms"
 T0=$EPOCHREALTIME
 "$BIN/pc-explain" pc >/dev/null
 T1=$EPOCHREALTIME
@@ -24,14 +24,14 @@ b=$(budget 0.5); bms=$(awk -v b="$b" 'BEGIN{printf "%d", b*1000}')
 [ "$ms" -le "$bms" ] && ok "broad query pc (600+ lines) answers in <= $b s budget ($ms ms)" || nok "broad query pc answers in <= $b s budget" "${ms}ms"
 
 # 2. the agents' actual questions each resolve to a relevant file in the top 3.
-in_top3 render.sock toolbox.md          && ok 'render.sock -> toolbox.md in top 3' || nok 'render.sock -> toolbox.md in top 3' "$( "$BIN/pc-explain" render.sock --files)"
-in_top3 x-offset toolbox.md             && ok 'x-offset -> toolbox.md in top 3'    || nok 'x-offset -> toolbox.md in top 3'    "$( "$BIN/pc-explain" x-offset --files)"
+in_top3 rows.jsonl toolbox.md          && ok 'rows.jsonl -> toolbox.md in top 3' || nok 'rows.jsonl -> toolbox.md in top 3' "$( "$BIN/pc-explain" rows.jsonl --files)"
+in_top3 sentinel-check toolbox.md             && ok 'sentinel-check -> toolbox.md in top 3'    || nok 'sentinel-check -> toolbox.md in top 3'    "$( "$BIN/pc-explain" sentinel-check --files)"
 in_top3 keyring README-pc-control.md    && ok 'keyring -> README-pc-control.md in top 3' || nok 'keyring -> README-pc-control.md in top 3' "$( "$BIN/pc-explain" keyring --files)"
 in_top3 "tv off" 'RUNBOOK.md\|quirks.md\|toolbox.md' && ok '"tv off" -> the TV-off topic in top 3' || nok '"tv off" -> the TV-off topic in top 3' "$( "$BIN/pc-explain" "tv off" --files)"
 in_top3 window-calls README-pc-control.md && ok 'window-calls -> README-pc-control.md in top 3' || nok 'window-calls -> README-pc-control.md in top 3' "$( "$BIN/pc-explain" window-calls --files)"
 in_top3 "pc status cache" 'toolbox.md\|README-pc-control.md' && ok '"pc status cache" -> toolbox/README in top 3' || nok '"pc status cache" -> toolbox/README in top 3' "$( "$BIN/pc-explain" "pc status cache" --files)"
 in_top3 8642 'RUNBOOK.md\|toolbox.md\|PLAN-LOWRES.md' && ok '8642 -> the bridge port docs in top 3' || nok '8642 -> the bridge port docs in top 3' "$( "$BIN/pc-explain" 8642 --files)"
-in_top3 DARK_EYE_RENDER_SOCK toolbox.md  && ok 'DARK_EYE_RENDER_SOCK -> toolbox.md in top 3' || nok 'DARK_EYE_RENDER_SOCK -> toolbox.md in top 3' "$( "$BIN/pc-explain" DARK_EYE_RENDER_SOCK --files)"
+in_top3 boot-check.sh toolbox.md  && ok 'boot-check.sh -> toolbox.md in top 3' || nok 'boot-check.sh -> toolbox.md in top 3' "$( "$BIN/pc-explain" boot-check.sh --files)"
 in_top3 body-sandbox 'toolbox.md\|RUNBOOK.md\|quirks.md' && ok 'body-sandbox -> its own doc in top 3' || nok 'body-sandbox -> its own doc in top 3' "$( "$BIN/pc-explain" body-sandbox --files)"
 
 # 3. --json shape.
