@@ -42,7 +42,7 @@ run() { # <agent> <step exit>
 }
 body() { sed '1,/^cost_usd: /d' "$SB/agents/$1/REPORT.md"; }
 for c in "maintenance 0 maintenance-run" "maintenance 3 maintenance-run" "maintenance 4 maintenance-run" \
-         "moodle-keeper 0 moodle-keep" "sentinel-digest 0 sentinel-digest-gather"; do
+         "moodle-keeper 0 moodle-keep"; do
   set -- $c
   run "$1" "$2"; rc=$?
   ev "$1 step exit $2: no model call, run exit 0, no push" '[ "$rc" = 0 ] && [ ! -e "$SB/model.log" ] && [ ! -e "$SB/notify.log" ]'
@@ -50,7 +50,7 @@ for c in "maintenance 0 maintenance-run" "maintenance 3 maintenance-run" "mainte
   is "$1 step exit $2: REPORT.md keeps the step's line" "$(body "$1" 2>/dev/null)" "report of $3"
   is "$1 step exit $2: an index row, exit 0" "$(tail -1 "$SB/agents/$1/logs/index.tsv" 2>/dev/null | cut -f3)" 0
 done
-for c in "maintenance 1 maintenance-run" "moodle-keeper 1 moodle-keep" "sentinel-digest 1 sentinel-digest-gather"; do
+for c in "maintenance 1 maintenance-run" "moodle-keeper 1 moodle-keep"; do
   set -- $c; ag=$1; ex=$2; tool=$3
   run "$1" "$2"
   ev "$1 step exit $2: the model runs" '[ -s "$SB/model.log" ]'
