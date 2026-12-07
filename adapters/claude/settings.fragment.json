@@ -57,6 +57,24 @@
         "hooks": [
           { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/send-message-guard", "timeout": 2 }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "@HARNESS_HOME@/hooks/bash-rules.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "@HARNESS_HOME@/hooks/claims-guard.py", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          { "type": "command", "command": "@HARNESS_HOME@/hooks/handback-lines.py", "timeout": 5 }
+        ]
       }
     ],
     "PostCompact": [
