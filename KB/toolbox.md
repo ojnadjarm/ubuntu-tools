@@ -127,6 +127,7 @@ Briefs and tickets:
 - `ticket-id {next,check,dups,release} ...` — free ticket ids, double uses.
 - `brief-lint [--tests [DIR]] [--summary] [--backlog FILE] [--min MIN] [--top TOP] [briefs ...]` — a brief needs a CHECK; warns on a time limit, a missing `Memory:`, a refused `Secrets:` name; shape: `KB/brief.template.md`.
 - `plan-lint plans [plans ...]` — a plan: no placeholder words, a Verify cell on every ticket row, a common-rules file named.
+- `film-scaffold <style> <name>` — the 7 film steps of the code-art skills (copy, narrate, timeline, render in heavy, score, encode, deliver); `--plan` prints them.
 - `agent-verify [--ticket TICKET] [--timeout TIMEOUT] [--recheck] [--since SINCE] [brief]` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
 - `claims {add,done,release,diff,list,check,expire} ...` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
 - `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs (guide `change-tiers`).
