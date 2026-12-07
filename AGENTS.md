@@ -70,4 +70,4 @@ Agent CLI browser integration awaits sign-in: use Playwright MCP. Backups: night
 
 ## 8. Persistent agents
 Timer-run by `agent-run` in `~/agents/<name>/`: brief `BRIEF.md`, scratch `state/`; end by overwriting `REPORT.md`
-(≤ 5 terse lines: did, found, needs the owner). Edit `AGENTS.md` only; `make preamble` makes the preambles.
+(≤ 5 terse lines: did, found, needs the owner).

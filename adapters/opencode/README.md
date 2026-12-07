@@ -47,7 +47,7 @@ config entry is what makes it work from any directory. Skills are read from
 
 | Claude | opencode | Effect |
 |---|---|---|
-| `--append-system-prompt` | none | the system file (`AGENT-PREAMBLE.md`) is prepended to the message with a separator |
+| `--append-system-prompt` | none | the system file (`--system-file`) is prepended to the message with a separator |
 | `--model opus` | `provider/model` | a bare model name in `agent.env` is ignored and opencode's default is used; set `OPENCODE_MODEL=provider/model` to pin one |
 | `claude agents --json` | none | background runs are found through `<agent>/state/pid`, which `agent-exec` writes |
 | PostToolUse hook | JSON event stream | auditing is a pipe in `run`, not a hook, so it only covers `agent-run` sessions — not an interactive `opencode` TUI |

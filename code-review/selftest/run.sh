@@ -33,9 +33,10 @@ EOF
 snap "$S/before.json"
 
 start=$SECONDS
+cat "$HOME/agents/AGENT-PREAMBLE.head.md" "$HOME/agents/AGENTS.md" >"$S/preamble.md"
 CR_HOME="$FX" CR_FIX_CAP=20 HARNESS_AGENT=claude AGENT_TOOLS=Bash,Read,Write,Edit,Workflow \
 AGENT_WRAP="code-review-sandbox --fixture $FX --post --" \
-  agent-exec --prompt-file "$ME/BRIEF.md" --system-file "$HOME/agents/AGENT-PREAMBLE.md" --model opus \
+  agent-exec --prompt-file "$ME/BRIEF.md" --system-file "$S/preamble.md" --model opus \
     --cwd "$FX/agents/code-review" --name code-review-selftest --timeout 14000 \
     --raw-out "$S/raw.json" --meta-out "$S/meta.json" >"$S/session.log" 2>&1
 rc=$?

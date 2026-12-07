@@ -18,7 +18,7 @@ trap 'touch "$WORK/release"; pkill -f "$WORK/stubs" 2>/dev/null; sleep 0.2; rm -
 export HARNESS_ENV_LOADED=1 HARNESS_HOME="$WORK/agents" AGENT_WORK="$WORK/agent-work" HARNESS_CONFIG=/dev/null PO_PAPERS="$WORK/agent-work/po"
 mkdir -p "$HARNESS_HOME" "$AGENT_WORK/decisions" "$AGENT_WORK/briefs" "$WORK/stubs"
 cp -r "$BIN/../po-template" "$HARNESS_HOME/po-template"
-: >"$HARNESS_HOME/AGENT-PREAMBLE.md"
+: >"$HARNESS_HOME/AGENT-PREAMBLE.head.md"; : >"$HARNESS_HOME/AGENTS.md"
 
 # Fake systemd-run: run the command detached (own session), then its ExecStopPost 0.5 s later (systemd kills the
 # whole unit cgroup first; the pause lets stray children such as the stub's `sleep` end), like a transient unit.

@@ -13,7 +13,7 @@ user timer. `~/agents/hello/` is the working template.
 | `<name>/logs/YYYY-MM-DD-HHMMSS-xxxx.log` / `.json` | stderr + result text, and the raw `--output-format json` |
 | `<name>/logs/index.tsv` | one row per run: start, end, exit, seconds, cost_usd, log |
 | `<name>/REPORT.md` | last run: metadata written by the runner + up to 5 lines written by the agent |
-| `~/agents/AGENT-PREAMBLE.md` | system prompt appended to every agent run |
+| `<name>/state/preamble.md` | system prompt of the run, built by `agent-run` from `AGENT-PREAMBLE.head.md` + `AGENTS.md` |
 
 ## Commands (`~/agents/bin`, on PATH via `~/.local/bin`)
 

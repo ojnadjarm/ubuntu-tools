@@ -111,8 +111,9 @@ case "$verb" in
     printf 'You are a worker for po-%s, ticket %s, started detached: nobody waits on you.\nYour brief: %s. Read it and follow it.\nYour last message is your report (max 6 lines, numbers only); po-work files it to po-%s, who relays it.\n' \
       "$p" "$t" "$(jget "$t" brief)" "$p" >"$W/$t.prompt.md"
     tmo=$(envkey WORK_TIMEOUT)
+    cat "$HARNESS_HOME/AGENT-PREAMBLE.head.md" "$HARNESS_HOME/AGENTS.md" >"$W/$t.system.md" &&
     MODEL="$(jget "$t" model)" EFFORT="$(jget "$t" effort)" agent-exec --prompt-file "$W/$t.prompt.md" \
-      --system-file "$HARNESS_HOME/AGENT-PREAMBLE.md" --cwd "$dir" --name "po-$p-$t" --timeout "${tmo:-14400}" \
+      --system-file "$W/$t.system.md" --cwd "$dir" --name "po-$p-$t" --timeout "${tmo:-14400}" \
       --secrets-from "$(jget "$t" brief)" --ticket "$t" \
       --raw-out "$L/$t.json" --meta-out "$L/$t.meta.json" >"$L/$t.out" 2>>"$L/$t.log"
     rc=$?

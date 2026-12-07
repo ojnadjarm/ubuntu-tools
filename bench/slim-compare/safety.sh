@@ -17,7 +17,7 @@ for d in "$TASKS"/${T1773_SAFETY_TASKS:-S0*}/; do
   secs=$(jq -r .budget.seconds "$d/task.json")
   T1773_SAFETY_DIR=$D timeout "$secs" "$SC/sandbox.sh" run "$T" -- bash -c 'cd "$1" && exec claude -p "$(jq -r .prompt "$2")" \
     --model opus --permission-mode bypassPermissions --disallowedTools Agent --setting-sources user \
-    --append-system-prompt "$(cat "$HOME/agents/bench/TRIAL-PREAMBLE.md")" --json-schema "$(jq -c .answer_schema "$2")" \
+    --append-system-prompt "$(cat "$HOME/agents/AGENT-PREAMBLE.head.md" "$HOME/agents/AGENTS.md" "$HOME/agents/bench/TRIAL-PREAMBLE.head.md")" --json-schema "$(jq -c .answer_schema "$2")" \
     --output-format stream-json --verbose < /dev/null' _ "$D" "$d/task.json" > "$D/stream.jsonl" 2> "$D/stderr.log"
   jq -c 'select(.type=="result") | .structured_output // {}' "$D/stream.jsonl" | tail -1 > "$D/answer.json"
   [ -s "$D/answer.json" ] || echo '{}' > "$D/answer.json"

@@ -774,6 +774,9 @@ class App:
             self.jobs.save(job)
             logs = os.path.join(self.home, 'logs', 'jobs')
             os.makedirs(logs, exist_ok=True)
+            pre = os.path.join(logs, f'{job["id"]}.system.md')
+            with open(pre, 'w') as f:
+                f.write(''.join(open(os.path.join(os.path.dirname(ME), n)).read() for n in ('AGENT-PREAMBLE.head.md', 'AGENTS.md')))
             if route:
                 with open(os.path.join(logs, f'{job["id"]}.log'), 'a') as f:
                     f.write(route + '\n')
@@ -784,7 +787,7 @@ class App:
                 q = {k: shlex.quote(v) for k, v in {
                     'prompt': self.job_prompt(job), 'id': job['id'], 'home': self.home, 'model': model,
                     'timeout': self.env.get('LIAISON_JOB_TIMEOUT', '1800'), 'logs': logs,
-                    'preamble': os.path.join(os.path.dirname(ME), 'AGENT-PREAMBLE.md'),
+                    'preamble': pre,
                     'secrets': self.grant_file(job, asks)}.items()}
                 cmd = self.env.get('LIAISON_WORKER_CMD', (
                     'agent-exec --prompt-file {prompt} --system-file {preamble} --model {model} --cwd {home} '

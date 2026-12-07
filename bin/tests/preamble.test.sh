@@ -4,8 +4,7 @@
 # PREAMBLE_TEST_ROOT: the harness tree under test (default this repo); PREAMBLE_ALLOW: the tracked-copy allowlist.
 set -uo pipefail
 ROOT="${PREAMBLE_TEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-# 2026-12-07 T2378: both copies stay tracked until D16 untracks them; this list never grows.
-ALLOW="${PREAMBLE_ALLOW-AGENT-PREAMBLE.md bench/TRIAL-PREAMBLE.md}"
+ALLOW="${PREAMBLE_ALLOW-}"
 fail=0
 t() { printf '%-64s' "preamble: $1"; }
 ok() { echo OK; }

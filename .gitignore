@@ -14,6 +14,10 @@
 # Generated machine facts: `pc status --facts > KB/machine.md`.
 /KB/machine.md
 
+# Old generated preamble copies: agent-run and pcbench build the preamble at run time (T2378, T2416).
+/AGENT-PREAMBLE.md
+/bench/TRIAL-PREAMBLE.md
+
 # Per-agent runtime (BRIEF.md and agent.env are tracked, the rest is not; ci-fix's BRIEF.md is generated per run).
 */logs/
 */state/

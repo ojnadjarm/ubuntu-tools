@@ -98,9 +98,9 @@ class FleetWorker:
     async def run(self, job):
         d = os.path.join(self.root, job['id'])
         os.makedirs(d, exist_ok=True)
-        pre = os.path.expanduser('~/agents/AGENT-PREAMBLE.md')
+        pre = [os.path.expanduser(f'~/agents/{n}') for n in ('AGENT-PREAMBLE.head.md', 'AGENTS.md')]
         with open(os.path.join(d, 'system.md'), 'w') as f:
-            f.write((open(pre).read() if os.path.exists(pre) else '') + WORK_ADDENDUM)
+            f.write(''.join(open(p).read() for p in pre if os.path.exists(p)) + WORK_ADDENDUM)
         with open(os.path.join(d, 'prompt.md'), 'w') as f:
             f.write(f'Approved request. Triage summary: {job.get("work_summary") or "none"}\n\n{render(job)}\n')
         argv = ['agent-exec', '--prompt-file', f'{d}/prompt.md', '--system-file', f'{d}/system.md', '--model',

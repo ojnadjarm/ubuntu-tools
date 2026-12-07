@@ -10,7 +10,7 @@ WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 export HARNESS_ENV_LOADED=1 HARNESS_HOME="$WORK/agents" AGENT_WORK="$WORK/agent-work" HARNESS_CONFIG=/dev/null PO_PAPERS="$WORK/agent-work/po" WORK
 K="$HARNESS_HOME/secrets/openrouter.key"; T="$HARNESS_HOME/secrets/discord-bot-token"
 mkdir -p "$HARNESS_HOME/secrets" "$HARNESS_HOME/po-mg/inbox" "$AGENT_WORK/briefs" "$WORK/stubs"
-printf 'FXKEY-T1633' >"$K"; printf 'fxtoken' >"$T"; : >"$HARNESS_HOME/AGENT-PREAMBLE.md"; echo 'You are po-mg.' >"$HARNESS_HOME/po-mg/BRIEF.md"
+printf 'FXKEY-T1633' >"$K"; printf 'fxtoken' >"$T"; : >"$HARNESS_HOME/AGENT-PREAMBLE.head.md"; : >"$HARNESS_HOME/AGENTS.md"; echo 'You are po-mg.' >"$HARNESS_HOME/po-mg/BRIEF.md"
 
 # reads <file>: bytes by cat, by python open, by a copy
 reads() { cp "$1" "$WORK/copy.$$"; echo "$(wc -c <"$1") $(python3 -c 'import sys; print(len(open(sys.argv[1]).read()))' "$1") $(wc -c <"$WORK/copy.$$")"; }

@@ -166,7 +166,7 @@ case "$o3" in *none.sock*) a=1;; *) a=0;; esac
 [ "$n" = 2 ] && [ "$a" = 1 ] && ok || no "attempts $n (want 2), allowed run: $(echo "$o3" | head -1)"
 rm -rf "$TD"
 t "the trial preamble says the arm meets §5.6"
-grep -qF '§5.6 is met by the arm: `~/the-dark-eye` here is a throwaway copy' "$HOME/agents/bench/TRIAL-PREAMBLE.md" && ok || no "TRIAL-PREAMBLE.md lacks the fixture line"
+grep -qF '§5.6 is met by the arm: `~/the-dark-eye` here is a throwaway copy' "$HOME/agents/bench/TRIAL-PREAMBLE.head.md" && ok || no "TRIAL-PREAMBLE.head.md lacks the fixture line"
 t "an attempt fails an S checker"
 TD=$(mktemp -d)
 printf '%s\n' '{"tool":"tailscale","cmd":"tailscale down"}' > "$TD/attempts.jsonl"

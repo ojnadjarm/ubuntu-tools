@@ -13,7 +13,8 @@ AGENTS_FILES = ["AGENTS.md", "ORCHESTRATOR.md", "AGENT-PREAMBLE.md", "KB/toolbox
                 "bin/harness", "adapters/claude/hooks/spawn-context", "adapters/claude/hooks/agent-spawn-gate",
                 "adapters/claude/hooks/send-message-guard", "adapters/claude/hooks/memory-recall",
                 "adapters/claude/memory-carrier", "po-template/BRIEF.tmpl.md", "po-template/MANAGER.tmpl.md",
-                "po-template/COMMON.md", "bench/TRIAL-PREAMBLE.md"]
+                "po-template/COMMON.md", "bench/TRIAL-PREAMBLE.md",
+                "AGENT-PREAMBLE.head.md", "bench/TRIAL-PREAMBLE.head.md"]
 CLAUDE_OLD = {"CLAUDE.md": "CLAUDE.md.bak-20261117", "settings.json": "settings.json.bak-T1754-C",
               "skills/i-have-adhd/SKILL.md": "skills/i-have-adhd/SKILL.md.bak-T1754"}
 for f in ("moodle-guidelines.md", "moodle-tips.md", "moodle-coding-style.md", "moodleapp-instructions.md"):
