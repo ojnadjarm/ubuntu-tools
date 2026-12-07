@@ -45,17 +45,64 @@ power_check() {
   fi
 }
 
-# git_check <commit|push> [args…] — commit/push only in personal repos, collab pushes only to a feature branch, never force.
+# tmp_path <path> — true under /tmp, /var/tmp or the runtime dir and outside $HOME ($TMPDIR is not trusted).
+tmp_path() {
+  local p r; p=$(readlink -m "$1"); case "$p/" in "$h"/*) return 1 ;; esac
+  for r in /tmp /var/tmp "/run/user/$(id -u)"; do
+    r=$(readlink -f "$r") && case "$p/" in "$r"/?*) return 0 ;; esac
+  done; return 1
+}
+
+# tmp_url <url> — true when a remote URL is a local path under a tmp root (relative to the work tree, like git).
+tmp_url() {
+  local u=$1
+  case "$u" in
+    file:///*) u=${u#file://} ;;
+    *://*|*::*|'~'*|'') return 1 ;;
+    /*) ;;
+    *) case "${u%%/*}" in *:*) return 1 ;; esac; u=$wt/$u ;;
+  esac
+  tmp_path "$u"
+}
+
+# fixture — the repo and its work tree live under a tmp root, have no submodules, and every remote URL is a tmp path.
+fixture() {
+  local r u
+  tmp_path "$top" && tmp_path "$wt" || return 1
+  [ -e "$wt/.gitmodules" ] || [ -e "$common/modules" ] && return 1
+  while IFS= read -r r; do
+    while IFS= read -r u; do tmp_url "$u" || return 1; done \
+      < <("$g" "${git_pre[@]}" remote get-url --all "$r" 2>/dev/null; "$g" "${git_pre[@]}" remote get-url --push --all "$r" 2>/dev/null)
+  done < <("$g" "${git_pre[@]}" remote 2>/dev/null)
+}
+
+# git_check <commit|push> [args…] — commit/push only in personal repos and tmp fixtures, collab pushes only to a
+# feature branch, never force. A linked worktree is classed by its main repo (TSP-053).
 git_check() {
-  local verb=$1 h m top kind a d skip=0 all= g; local -a pos=() refs; shift
+  local verb=$1 h m top wt common gd kind a d skip=0 all= g; local -a pos=() refs; shift
   g=$(real git); h=$(readlink -f "$HOME"); m=$(readlink -m "${MEMORY_HOME:-$h/memory}")
-  top=$("$g" "${git_pre[@]}" rev-parse --show-toplevel 2>/dev/null)
-  case "$top" in
+  wt=$("$g" "${git_pre[@]}" rev-parse --show-toplevel 2>/dev/null) && wt=$(readlink -f "$wt")
+  common=$("$g" "${git_pre[@]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && common=$(readlink -f "$common")
+  gd=$("$g" "${git_pre[@]}" rev-parse --path-format=absolute --git-dir 2>/dev/null) && gd=$(readlink -f "$gd")
+  # The root is the dir holding the common .git; a work tree other than the repo's own or its registered worktree: no root.
+  top=
+  case "$common" in */.git)
+    if [ "$gd" = "$common" ]; then
+      [ -n "$wt" ] && [ "$wt" = "${common%/.git}" ] && top=$wt
+    else
+      case "$gd" in "$common"/worktrees/?*)
+        d=$(cat "$gd/gitdir" 2>/dev/null)
+        [ -n "$wt" ] && [ -n "$d" ] && [ "$(readlink -f "$(dirname "$d")")" = "$wt" ] && top=${common%/.git} ;;
+      esac
+    fi ;;
+  esac
+  case "${top:-/}" in
     "$h/agents"|"$h/the-dark-eye"|"$h/moodle-harness"|"$h/projects/personal/"?*|"$m") kind=personal ;;
     "$h/projects/collab/"?*) kind=collab ;;
-    *) refuse "FLEET.md §5.1 — no \`git $verb\` in a user repo" \
-              "left the work in the tree; \`git status\`/\`git diff\` show it" \
-              "the owner, by hand" ;;
+    *) [ -n "$top" ] && fixture && kind=fixture ||
+         refuse "FLEET.md §5.1 — no \`git $verb\` in a user repo: repo ${top:-${wt:-${common:-?}}} is neither personal, collab nor a tmp fixture" \
+                "left the work in the tree; \`git status\`/\`git diff\` show it" \
+                "the owner, by hand" ;;
   esac
   [ "$verb" = push ] || return 0
   for a in "$@"; do
@@ -70,6 +117,20 @@ git_check() {
       *) pos+=("$a") ;;
     esac
   done
+  if [ "$kind" = fixture ]; then
+    # The destination must be a configured remote (all checked above) or a tmp path; --repo is not followed.
+    d=${pos[0]:-}
+    if [ -z "$d" ]; then
+      a=$("$g" "${git_pre[@]}" symbolic-ref --short HEAD 2>/dev/null)
+      d=$("$g" "${git_pre[@]}" config "branch.$a.pushRemote" || "$g" "${git_pre[@]}" config remote.pushDefault \
+          || "$g" "${git_pre[@]}" config "branch.$a.remote") || d=origin
+    fi
+    for a in "$@"; do case "$a" in --repo*) d=; esac; done
+    [ -n "$d" ] && { "$g" "${git_pre[@]}" remote get-url "$d" >/dev/null 2>&1 || tmp_url "$d"; } ||
+      refuse "FLEET.md §5.1 — a tmp fixture pushes only to its own tmp remotes (\`git push ${d:-?}\`)" \
+             "left the commits in the fixture" "the owner, by hand"
+    return 0
+  fi
   [ "$kind" = collab ] || return 0
   refs=("${pos[@]:1}"); [ -n "$all" ] && refs+=(main)
   if [ "${#refs[@]}" = 0 ]; then

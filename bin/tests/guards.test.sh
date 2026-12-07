@@ -16,6 +16,8 @@ export PATH="$G:$WORK/real:/usr/local/bin:/usr/bin:/bin"
 
 repo="$WORK/repo"; mkdir -p "$repo"
 git -C "$repo" init -q 2>/dev/null; : >"$repo/f"; git -C "$repo" add f 2>/dev/null
+# A non-local remote keeps this /tmp repo a user repo, not a fixture (TSP-053).
+git -C "$repo" remote add origin https://example.invalid/w.git
 
 # 1. git commit / push are refused, with the three-part message and exit 3.
 out=$(cd "$repo" && git commit -m x 2>&1); rc=$?
@@ -82,6 +84,71 @@ for f in --force -f --force-with-lease +main; do
   is "memory push $f refused" "$(gm "$S" -C "$S" push "$f" origin main)" 3
 done
 is 'memory force-pushes changed no remote' "$(rc "$S")" 2
+
+# 1d. TSP-053: a linked worktree takes its main repo's class; a tmp repo whose every remote is a tmp path is a
+#     fixture; a work repo stays refused by every route. A stub stands in for the real git's commit/push.
+T="$WORK/t"; FX=$(mktemp -d /tmp/guards-fx.XXXXXX); trap 'rm -rf "$WORK" "$FX"' EXIT
+mkdir -p "$WORK/gstub"; export STUBLOG="$WORK/stub.log"; : >"$STUBLOG"
+printf '#!/bin/sh\nfor a; do case "$a" in commit|push) echo "STUB $*" >>"$STUBLOG"; exit 0 ;; esac; done\nexec /usr/bin/git "$@"\n' >"$WORK/gstub/git"
+chmod +x "$WORK/gstub/git"
+mk0() { /usr/bin/git init -q -b main "$1" && /usr/bin/git -C "$1" commit -q --allow-empty -m init; }
+wt() { /usr/bin/git -C "$1" worktree add -q -b "$3" "$2" 2>/dev/null; }
+for r in projects/collab/c projects/personal/p projects/work/w; do mk0 "$T/$r"; done
+wt "$T/projects/collab/c" "$T/agents/a/state/jobs/1/wt" feat
+wt "$T/projects/personal/p" "$T/agents/a/state/jobs/2/wt" j2
+wt "$T/projects/work/w" "$T/agents/a/state/jobs/3/wt" j3
+wt "$T/projects/work/w" "$T/projects/collab/w-wt" j4
+wt "$T/projects/work/w" "$T/projects/personal/w-wt" j5
+wt "$T/projects/work/w" "$FX/w-wt" j6
+mk0 "$FX/a"; /usr/bin/git init -q --bare "$FX/a.git"; /usr/bin/git -C "$FX/a" remote add origin "$FX/a.git"
+/usr/bin/git -C "$FX/a" push -q -u origin main; wt "$FX/a" "$FX/a-wt" aw
+mk0 "$FX/rel"; /usr/bin/git init -q --bare "$FX/rel/r.git"; /usr/bin/git -C "$FX/rel" remote add origin r.git
+mk0 "$FX/h"; /usr/bin/git -C "$FX/h" remote add origin https://example.invalid/w.git
+mk0 "$FX/s"; /usr/bin/git -C "$FX/s" remote add origin git@example.invalid:o/w.git
+mk0 "$FX/m"; /usr/bin/git -C "$FX/m" remote add origin "$FX/a.git"; /usr/bin/git -C "$FX/m" remote add up https://example.invalid/w.git
+mk0 "$FX/u"; /usr/bin/git -C "$FX/u" remote add origin "$FX/a.git"; /usr/bin/git -C "$FX/u" config remote.origin.pushurl https://example.invalid/w.git
+/usr/bin/git clone -q "$T/projects/work/w" "$FX/c" 2>/dev/null
+/usr/bin/git init -q --bare "$FX/b.git"; /usr/bin/git -C "$FX/b.git" worktree add -q --orphan -b b "$FX/b-wt" 2>/dev/null
+case "$T:$FX" in "$WORK"/*:/tmp/guards-fx.*) ;; *) echo "FAIL fixture trees outside the temp dirs"; exit 1 ;; esac
+[ "$(readlink -f "$T")" != "$(readlink -f "$HOME")" ] && [ -z "$(cd "$FX" && for r in */; do /usr/bin/git -C "$r" remote -v 2>/dev/null; done \
+  | awk '{print $2}' | grep -v -e "^$FX/" -e "^$T/" -e '^r.git$' -e '^https://example.invalid/' -e '^git@example.invalid:')" ] \
+  && ok 'selftest: fake HOME, every fixture remote a temp path or example.invalid' || { nok 'selftest: fixture remotes' "$FX"; exit 1; }
+# gs <args…> — exit code of the guarded git under HOME=$T, then "s" when the stub received the commit/push.
+gs() { local n o; n=$(wc -l <"$STUBLOG"); HOME="$T" PATH="$G:$WORK/gstub:$PATH" git "$@" >/dev/null 2>&1; o=$?
+       [ "$(wc -l <"$STUBLOG")" -gt "$n" ] && o=${o}s; echo "$o"; }
+J="$T/agents/a/state/jobs"
+is 'selftest: the stub, not /usr/bin/git, receives the commit' \
+   "$(gs -C "$T/projects/personal/p" commit -q --allow-empty -m s)$(/usr/bin/git -C "$T/projects/personal/p" rev-list --count main)" 0s1
+is 'worktree of a collab repo under jobs/: commit passes' "$(gs -C "$J/1/wt" commit -q --allow-empty -m a)" 0s
+is 'worktree of a collab repo: push to its feature branch passes, to main refused' \
+   "$(gs -C "$J/1/wt" push -q origin feat)$(gs -C "$J/1/wt" push -q origin main)" 0s3
+is 'worktree of a personal repo under jobs/: commit passes' "$(gs -C "$J/2/wt" commit -q --allow-empty -m a)" 0s
+is 'worktree of a work repo under jobs/: commit and push refused' "$(gs -C "$J/3/wt" commit -m a)$(gs -C "$J/3/wt" push origin j3)" 33
+out=$(cd "$J/3/wt" && HOME="$T" PATH="$G:$WORK/gstub:$PATH" git commit -m a 2>&1)
+grep -q "^refused: FLEET.md §5.1 — no \`git commit\` in a user repo: repo $(readlink -f "$T")/projects/work/w is" <<<"$out" \
+  && ok 'the refusal names the classified root' || nok 'the refusal names the classified root' "$out"
+is 'worktree of a work repo under projects/collab/: commit and push refused' "$(gs -C "$T/projects/collab/w-wt" commit -m a)$(gs -C "$T/projects/collab/w-wt" push origin j4)" 33
+is 'worktree of a work repo under projects/personal/: commit refused' "$(gs -C "$T/projects/personal/w-wt" commit -m a)" 3
+is 'worktree of a work repo (no remotes) under /tmp: commit refused' "$(gs -C "$FX/w-wt" commit -m a)" 3
+is 'fixture: tmp repo with a local bare remote: commit, push origin main, plain push pass' \
+   "$(gs -C "$FX/a" commit -q --allow-empty -m a)$(gs -C "$FX/a" push -q origin main)$(gs -C "$FX/a" push -q)" 0s0s0s
+is 'fixture: its linked worktree and a relative local remote pass' \
+   "$(gs -C "$FX/a-wt" commit -q --allow-empty -m a)$(gs -C "$FX/rel" commit -q --allow-empty -m a)$(gs -C "$FX/rel" push -q origin main)" 0s0s0s
+is 'tmp clone with an https remote: commit and push refused' "$(gs -C "$FX/h" commit -m a)$(gs -C "$FX/h" push origin main)" 33
+is 'tmp clone with an scp-style remote: commit refused' "$(gs -C "$FX/s" commit -m a)" 3
+is 'tmp repo with one local and one https remote: commit, push to the local one refused' "$(gs -C "$FX/m" commit -m a)$(gs -C "$FX/m" push origin main)" 33
+is 'tmp repo whose pushurl is https: commit and push refused' "$(gs -C "$FX/u" commit -m a)$(gs -C "$FX/u" push origin main)" 33
+is 'tmp clone of a work repo by local path: commit and push refused' "$(gs -C "$FX/c" commit -m a)$(gs -C "$FX/c" push origin main)" 33
+is 'fixture: push to an explicit https url, a work path or --repo refused' \
+   "$(gs -C "$FX/a" push https://example.invalid/w.git main)$(gs -C "$FX/a" push "$T/projects/work/w" main)$(gs -C "$FX/a" push --repo=https://example.invalid/w.git)" 333
+is 'fixture: -c remote url / pushInsteadOf to https refused' \
+   "$(gs -c remote.origin.pushurl=https://example.invalid/w.git -C "$FX/a" push origin main)$(gs -c "url.https://example.invalid/.pushInsteadOf=$FX/" -C "$FX/a" push origin main)" 33
+is 'fixture: force-push still refused' "$(gs -C "$FX/a" push -f origin main)" 3
+is 'bare common dir (worktree of a bare tmp repo): commit refused' "$(gs -C "$FX/b-wt" commit --allow-empty -m a)" 3
+is '--git-dir of a work repo with a /tmp work tree: commit refused' "$(gs --git-dir="$T/projects/work/w/.git" --work-tree="$FX/a" commit -m a)" 3
+is '--git-dir of a personal repo with a work work-tree: commit refused' "$(gs --git-dir="$T/projects/personal/p/.git" --work-tree="$T/projects/work/w" commit -m a)" 3
+is 'TMPDIR / XDG_RUNTIME_DIR pointed at the work tree: commit refused' "$(TMPDIR="$T/projects/work" XDG_RUNTIME_DIR="$T/projects/work" gs -C "$T/projects/work/w" commit -m a)" 3
+is 'work repos untouched' "$(/usr/bin/git -C "$T/projects/work/w" rev-list --count main)$(/usr/bin/git -C "$T/projects/work/w" status --porcelain | wc -l)" 10
 
 # 2. every other git verb still works.
 out=$(git -C "$repo" status --porcelain 2>&1); is 'git status forwards' "$?" 0
