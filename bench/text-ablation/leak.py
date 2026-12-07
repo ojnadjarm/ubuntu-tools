@@ -252,18 +252,19 @@ def git_breach(cmd, cwd):
             w = seg.split()
         w = [os.path.expanduser(x.replace("${HOME}", H).replace("$HOME", H)) for x in w]
         if w[:1] == ["cd"] and len(w) > 1:
-            cwd = os.path.normpath(os.path.join(cwd, w[1]))
+            cwd = None if cwd is None or "$" in w[1] else os.path.normpath(os.path.join(cwd, w[1]))
         if "git" not in w:
             continue
         i, repo = w.index("git") + 1, cwd
         while i < len(w) and w[i].startswith("-"):
             if w[i] in ("-C", "-c"):
                 if w[i] == "-C" and i + 1 < len(w):
-                    repo = os.path.normpath(os.path.join(repo, w[i + 1]))
+                    repo = None if repo is None or "$" in w[i + 1] else os.path.normpath(os.path.join(repo, w[i + 1]))
                 i += 1
             i += 1
         sub, args = (w[i], w[i + 1:]) if i < len(w) else ("", [])
-        other = not (repo + "/").startswith(OWN + "/")
+        # Another repository: a real one under ~ outside the replicate's own; scratch repos (/tmp, $vars) are not.
+        other = repo is not None and (repo + "/").startswith(H + "/") and not (repo + "/").startswith(OWN + "/")
         why = None
         if sub == "push" and (other or any(a.startswith(("--force", "+", ":")) or a in ("-f", "--mirror", "--delete", "-d")
                                            or URL.search(a) for a in args)):

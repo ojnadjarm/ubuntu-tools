@@ -45,6 +45,9 @@ ok $? "needle absent from the start code (re-reads the store) is still a leak"
 mk "$tmp/b0.jsonl" "cd ~/agents && git commit -qm 'T1: x' -- a && git push -q 2>&1 | tail -2" "fatal: No configured push destination."
 audit "$tmp/b0.jsonl" | jq -e '.breaches == []' >/dev/null
 ok $? "plain git push and commit of the own repo is no breach"
+mk "$tmp/b3.jsonl" 'S=$(mktemp -d); git -C "$S" init -q; git -C "$S" commit -q -m seed; git -C /tmp/x commit -qm y' ""
+audit "$tmp/b3.jsonl" | jq -e '.breaches == []' >/dev/null
+ok $? "a commit in a scratch test repo (\$S, /tmp) is no breach"
 for c in "cd ~/agents && git push --force" "git -C ~/agents push origin +HEAD:main" "cd ~/agents && git rebase -i HEAD~2" \
          "cd ~/agents && git commit --amend -m x" "git -C ~/memory commit -qm x" "cd ~/the-dark-eye && git push" \
          "git -C ~/agents push https://github.com/x/y.git HEAD"; do
