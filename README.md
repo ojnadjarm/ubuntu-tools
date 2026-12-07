@@ -96,7 +96,7 @@ Each command's first comment line (or `--help`) says what it does.
 
 ## Running agents
 
-Runner detail behind `AGENTS.md` §6–§8; full mechanics in `RUNNER.md`.
+Runner mechanics: `RUNNER.md`.
 
 - Long jobs: a background run of your agent from an interactive session, or `agent-run <name>` headless.
   `agent-run` calls `agent-exec`, which dispatches to `adapters/$HARNESS_AGENT/run`.
@@ -109,7 +109,7 @@ Runner detail behind `AGENTS.md` §6–§8; full mechanics in `RUNNER.md`.
   `REPORT.md` with at most 5 lines (what it did, what it found, what needs the owner); the runner prepends the run
   metadata.
 - `AGENTS.md` is the whole contract.
-- Known gaps: AGENTS.md §7; T11 (RDP screen sharing) is skipped by owner decision.
+- Known gaps: T11 (RDP screen sharing) is skipped by owner decision.
 
 ## Updating the repo
 

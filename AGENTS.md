@@ -18,13 +18,17 @@
 - A question gets a diagnosis (read, cite, dry-run); a change waits for "fix it" or a brief. A bug met during
   work is fixed at once.
 - Read every action back; report only what you verified.
+- Guides and skills first: `guide <words>`; load the skill it names.
 - `claims add T<n> <paths>` before editing, `claims done T<n>` after.
-- No load or repeated timing runs; `rm` only what you created: the machine is shared.
+- No load or repeated timing runs, no shell that only waits or polls (`wait-for`); `rm` only what you created:
+  the machine is shared.
 - Model by task class: `model-route --table`.
 - `memory note "<lesson>"` when he corrected you, stated a preference, a decision was taken, or a pitfall cost
   over 10 minutes.
 - Browsers and tests: headless or Xvfb, `--mute-audio`. Iterate on one case, ≤ 2 min a run; a full test file
   once; at 2× the size target, say so. Test in proportion to the change (`change-class`).
+- Existing tests are frozen: a changed one gets a note (`guide test-changes`), never a weakened, skipped or
+  deleted assertion.
 
 ## 4. Notify the owner
 - `notify-owner [-p high] "…"` only for an unresolved failure, a decision only he can take, or your digest; no
