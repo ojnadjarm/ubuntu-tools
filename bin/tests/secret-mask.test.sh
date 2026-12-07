@@ -41,8 +41,10 @@ secret-mask "$K" >/dev/null 2>&1; is 'mask: no command exits 2' "$?" 2
 is 'mask: the key file itself is unchanged' "$(cat "$K")" 'FXKEY-T1633'
 
 # po-work: grant or not, the worker runs unmasked (a fixture file reads as is; no key file exists on the machine)
-echo 'draw him' >"$AGENT_WORK/briefs/T501-mg-masked.md"
-printf 'AI image grant: "hazme una imagen con IA"\n' >"$AGENT_WORK/briefs/T502-mg-granted.md"
+# a brief brief-lint passes (po-work start runs it, T2388)
+ok_brief='1. Goal (*intent*): draw him.\n2. Where: the fixture.\n3. Steps: none.\n4. Out of scope: all else.\n5. Claim: none.\n6. Memory: mg. Guides: none.\n7. Check below.\nCHECK: true\n8. Report: max 6 lines.\n'
+printf "$ok_brief" >"$AGENT_WORK/briefs/T501-mg-masked.md"
+printf "${ok_brief}AI image grant: \"hazme una imagen con IA\"\n" >"$AGENT_WORK/briefs/T502-mg-granted.md"
 for t in T501 T502; do
   po-work mg start $t --brief "$(ls "$AGENT_WORK"/briefs/$t-*.md)" >/dev/null 2>&1
   timeout 15 wait-for --every 0.1 --until "[ \"\$(jq -r .status '$HARNESS_HOME/po-mg/state/work/$t.json')\" = done ]" >/dev/null 2>&1
