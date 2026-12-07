@@ -211,9 +211,13 @@ reload() {
     nm) pc_root nmcli general reload conf || { echo "pc conf: reload failed: nmcli general reload conf" >&2; return 1; }; return 0;;
     apparmor) pc_root apparmor_parser -r -- "$(fs "/etc/apparmor.d/$unit")" || { echo "pc conf: reparse failed: /etc/apparmor.d/$unit" >&2; return 1; }; return 0;;
     *) return 0;; esac
+  local s=() st=''
   is_home "$p" && user=1
-  if [ "$user" = 1 ]; then systemctl --user "${a[@]}"; else pc_root systemctl "${a[@]}"; fi \
-    || { echo "pc conf: reload failed: systemctl ${a[*]}" >&2; return 1; }
+  [ "$user" = 1 ] && s=(--user)
+  # 240 s covers netdata's 150 s TimeoutStopSec plus its start; the unit's state after the restart is the verdict.
+  if [ "$user" = 1 ]; then systemctl --user "${a[@]}"; else PC_ROOT_TIMEOUT=${PC_CONF_RELOAD_TIMEOUT:-240} pc_root systemctl "${a[@]}"; fi && return 0
+  [ "$mode" = reload ] && { st=$(systemctl "${s[@]}" is-active "$unit") && return 0; }
+  echo "pc conf: reload failed: systemctl ${a[*]}${st:+ ($unit $st)}" >&2; return 1
 }
 
 # internal <verb> <path> <src> — exit 2 unless path passes check, the call runs nested under pc_apply and src sits under $PC_CONF_BACKUP.

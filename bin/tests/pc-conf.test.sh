@@ -69,6 +69,17 @@ is 'same content again is a no-op' "$(pc put $J --from <(cat "$R$J") --apply | c
 calls >/dev/null; o=$(pc put $J --from <(cat "$R$J") --reload systemd-journald --apply)
 is 'unchanged with --reload says the reload was skipped (T1546 D11)' "$(grep -c 'reload skipped' <<<"$o")|$(calls | wc -l)" '1|0'
 
+# a restart slower than sudo's timeout (netdata stops in ~30 s): the verdict is the unit's state after it (T2462)
+cp "$WORK/path/systemctl" "$WORK/systemctl.log"
+printf '#!/bin/sh\necho "systemctl $*" >>"%s/calls"\ncase " $* " in\n *" is-active "*) echo "$STUB_STATE"; [ "$STUB_STATE" = active ];;\n *" reload-or-restart "*) sleep 2; exit $STUB_RC;;\nesac\n' "$WORK" >"$WORK/path/systemctl"
+slow() { STUB_STATE=$1 STUB_RC=$2 PC_ROOT_TIMEOUT=1 pc put /etc/netdata/netdata.conf --line "x=$1" --reload netdata --apply 2>&1; }
+o=$(slow active 0); is 'slow restart that ends active: reloaded' "$?|$(grep -c 'reload failed' <<<"$o")" '0|0'
+o=$(slow failed 1); is 'slow restart that ends failed: reload failed' "$?|$(grep -c 'reload failed' <<<"$o")" '1|1'
+o=$(slow inactive 1); is 'slow restart that ends inactive: reload failed' "$?|$(grep -c 'reload failed' <<<"$o")" '1|1'
+o=$(STUB_STATE=deactivating STUB_RC=0 PC_CONF_RELOAD_TIMEOUT=1 pc put /etc/netdata/netdata.conf --line y --reload netdata --apply 2>&1)
+is 'restart past the reload bound, unit still deactivating: reload failed' "$?|$(grep -c 'reload failed: .*(netdata deactivating)' <<<"$o")" '1|1'
+mv "$WORK/systemctl.log" "$WORK/path/systemctl"; calls >/dev/null
+
 # owner and group: put, undo and an undo after the file was deleted keep a secondary group (T1546 D4)
 G=$(id -G | tr ' ' '\n' | grep -vx "$(id -g)" | head -1)
 D=/etc/netdata/go.d/docker.conf; mkdir -p "$R${D%/*}"; echo a >"$R$D"; chgrp "$G" "$R$D"; chmod 640 "$R$D"
