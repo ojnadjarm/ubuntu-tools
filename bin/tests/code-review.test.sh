@@ -617,6 +617,14 @@ wk="$(jq -r '.items[] | select(.title == "walk is slow") | .key' <<<"$res")"
   grep -q '^## Unverified' "$H/agent-work/code-review/runs/$RUN4/findings.md"; } && ok ||
   no "$(grep -F "$wk" "$H/agents/code-review/state/seen.jsonl" | tail -1)"
 
+# T2460: the ambient files a lane wrote to ambient.txt reach the report as one line; none or empty → no line.
+t "finish: ambient.txt of 2 files → one 'red in the tree' line; empty or none → no line"
+AMB="$H/agent-work/code-review/runs/$RUN4/ambient.txt"; rt() { cr finish --run "$RUN4" >/dev/null; grep -c '^red in the tree' "$H/agents/code-review/REPORT.md"; }
+printf 'bin/tests/a.test.sh\nbin/tests/b.test.sh\n' >"$AMB"; two="$(rt)"; line="$(grep '^red in the tree' "$H/agents/code-review/REPORT.md")"
+: >"$AMB"; empty="$(rt)"; rm -f "$AMB"; none="$(rt)"
+{ [ "$two/$empty/$none" = 1/0/0 ] && [ "$line" = 'red in the tree (red without the fix too): bin/tests/a.test.sh, bin/tests/b.test.sh' ]; } &&
+  ok || no "$two/$empty/$none $line"
+
 join focus_checks
 
 t "fail_lines: passing lines that name FAIL are not failures"

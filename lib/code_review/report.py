@@ -129,6 +129,9 @@ def cmd_finish(a):
     unver = sum(i.get('verdict') == 'unverified' for i in main)
     if unver:
         lines.append(f'unverified {unver} (refuters gave no answer; back next week)')
+    ambient = (read_or_none(os.path.join(rdir, 'ambient.txt')) or '').split()
+    if ambient:
+        lines.append('red in the tree (red without the fix too): ' + ', '.join(ambient))
     with open(os.path.join(ME, 'REPORT.md'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     msg = (f'code-review: found {found}, confirmed {len(confirmed)}, fixed {len(fixed)}, retired {len(retired)}, '
