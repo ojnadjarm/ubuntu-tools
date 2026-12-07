@@ -146,7 +146,7 @@
   loud, "tv off" / "apaga la tele"). `eye health` carries the mode. Details:
   `~/the-dark-eye/RUNBOOK.md` "TV off". (unverified 2026-10-20: TV absent today, HDMI-A-1 reads disconnected)
 - **Never change monitor settings without the owner.** The live layout is whatever `gdctl show` says —
-  `KB/toolbox.md` §1 carries it, and it is the only copy. `gdctl` is the GNOME 50 tool
+  `KB/toolbox.md` "Machine" carries it, and it is the only copy. `gdctl` is the GNOME 50 tool
   (`gnome-monitor-config` is not installed); a layout is set with
   `gdctl set -P --logical-monitor --primary --monitor HDMI-1 --mode <mode>` and persisted to
   `~/.config/monitors.xml` a few seconds after the apply, not synchronously, so it survives logout,
@@ -270,7 +270,7 @@
   it proves nothing the ELD and `pcm3p/status` do not already say. (verified 2026-10-20: rule only; profile analog-stereo active today)
 
 ## Screen captures while the owner is present
-Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted 20 during a parity check and asked why). The rule that follows from it is `KB/toolbox.md` §6 practice 2; renderer comparisons dump frames offscreen (cairo `write_to_png`, `glReadPixels`/FBO) from a seeded scene instead.
+Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted 20 during a parity check and asked why). The rule that follows from it is `KB/toolbox.md` "Practices" 2; renderer comparisons dump frames offscreen (cairo `write_to_png`, `glReadPixels`/FBO) from a seeded scene instead.
 
 - **Hand-run eye-render hijacks the live eye** unless the socket is private (the bridge `sock` option alone is not enough; `net.createServer` accepts any number of clients). 2026-09-06 15:46: E29 made the production eye flap and vanish 3 s. **Do not type the recipe — run `body-sandbox`** (EF06); its subcommands, the mandatory `--x-offset -1400` and the scene names are in `KB/toolbox.md` §3. Sandbox processes carry `DARK_EYE_SANDBOX=<name>` and live under the sandbox dir, so `sentinel-runaway` rule 3 tells them from a hijack and still reaps one older than 2 h — `body-sandbox down` is the normal exit. Since TSP-016 (2026-09-21) rule 3 matches the body by argv[0] (Node >= 23 sets comm to `MainThread`) and, when `/proc/<pid>/environ` carries `DARK_EYE_SANDBOX=<name>`, runs `body-sandbox down --name <name>` once per name instead of killing one pid; processes inside `dark-eye.service`'s cgroup are never touched. (verified 2026-10-20: body-sandbox guards; sentinel-runaway down --name)
 
@@ -280,7 +280,7 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 - Debug one client instead: `PIPEWIRE_DEBUG="spa.bluez5*:4"` on that process's env, never the global `log.level`. (verified 2026-10-20: man pipewire documents PIPEWIRE_DEBUG)
 - If `log.level` must go up host-wide for a moment, wrap it in a `trap` that resets it to 2 within 10 s — a level left raised across a restart is what turned one burst into three. EF09's sentinel resets any level it finds above 2; this rule is for the human/agent side, not a substitute for it.
   `agent-preflight` reads the live level back with five other Dark-Eye facts in one screen
-  (`KB/toolbox.md` §3) — run it first in any Dark-Eye session. (verified 2026-10-20: sentinel-check:154, agent-preflight read log.level)
+  — run it first in any Dark-Eye session. (verified 2026-10-20: sentinel-check:154, agent-preflight read log.level)
 
 ## PT01-PT16 (`pc` tools)
 - **`/tmp` is tmpfs on this box**: a disk-IO test that writes there measures RAM, not disk. `pc io`'s and any other test's scratch files go under `$HOME` (or `$XDG_RUNTIME_DIR`, also tmpfs but the accepted one for sockets/caches) instead. (verified 2026-10-20: findmnt /tmp reads tmpfs)

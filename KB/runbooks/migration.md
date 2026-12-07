@@ -107,7 +107,7 @@ sudo ufw reload && sudo systemctl restart systemd-journald NetworkManager docker
 | `/etc/systemd/system/battery-charge-threshold.service` | oneshot writes `80` to `BAT0` `charge_control_end_threshold` at boot and after resume (waits up to 60 s for the node); WantedBy multi-user + suspend/hibernate/hybrid-sleep/suspend-then-hibernate targets; replaces the old udev rule `99-agents-battery-threshold.rules` | battery always plugged in · T21, T258 | H |
 | `/etc/udev/rules.d/99-agents-power-profile.rules` + `/etc/systemd/system/power-profile-auto.service` + `/usr/local/sbin/power-profile-auto` | `KERNEL=="A[CD]*"` power_supply change → oneshot sets the profile from AC state | performance on AC · T21 | H |
 | `/etc/NetworkManager/conf.d/zz-agents-wifi-powersave-off.conf` | `[connection] wifi.powersave = 2` | MT7921 Wi-Fi drops with power save · T21 | H |
-| `/etc/netplan/90-NM-*.yaml` | NetworkManager Wi-Fi profiles incl. PSKs; rejoin on the new box (`runbooks/new-wifi.md`) instead of copying | | S |
+| `/etc/netplan/90-NM-*.yaml` | NetworkManager Wi-Fi profiles incl. PSKs; rejoin on the new box (`runbooks/travel.md`) instead of copying | | S |
 | `/etc/default/grub` | `GRUB_TIMEOUT=2`, `GRUB_RECORDFAIL_TIMEOUT=5` (then `sudo update-grub`) | boot never stalls at the menu · T23 | P |
 | `/etc/apt/apt.conf.d/52-agents-unattended` | security pocket only, `Automatic-Reboot "false"`, remove unused deps/kernels | reboots only in the maintenance window · T23 | P |
 | `/etc/needrestart/conf.d/50-agents.conf` | `$nrconf{restart} = 'l'; $nrconf{kernelhints} = 0;` | list only, never restarts · T23 | P |
