@@ -94,7 +94,8 @@ def blank(text):
             j = text.find("'", i + 1)
             j = n if j < 0 else j
             inner = text[i + 1:j]
-            script = re.search(r'-c\s*$', text[max(0, i - 6):i]) or (
+            script = (re.search(r'-c\s*$', text[max(0, i - 6):i])
+                      and not re.search(r'\bgrep(\s+-\w+)*\s+-c\s*$', text[max(0, i - 40):i])) or (
                 re.search(r'\w=$', text[max(0, i - 2):i]) and re.search(r'[;\n]', inner)
                 and not re.search(r'[A-Za-z][.,] [A-Za-z]', inner))
             out.append('; ' + blank(inner) + ' ' if script else ' ' + sp(inner) + ' ')

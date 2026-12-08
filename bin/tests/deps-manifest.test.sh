@@ -54,6 +54,9 @@ is "scanner reads a vault 'modes' list (TOML or dict) as data, not a command (T1
 printf '#!/bin/sh\n' >"$WORK/stubs/import"; chmod +x "$WORK/stubs/import"
 printf '#!/usr/bin/env bash\nx=$(python3 -c '\''import sys;print(1)'\'' "$1")\n' >"$WORK/agents/bin/fx-pyc"
 is "a python3 -c 'import x' is Python, not ImageMagick's import command (TSP-079)" "$(fx | cut -f1 | grep -cx import)" 0
+printf '#!/bin/sh\n' >"$WORK/stubs/zzfx-n13"; chmod +x "$WORK/stubs/zzfx-n13"
+printf '#!/usr/bin/env bash\nn=$(grep -c '\''failed: .*(zzfx-n13 down)'\'' "$1")\n' >"$WORK/agents/bin/fx-grepc"
+is "a grep -c pattern is text, not a -c script" "$(fx | cut -f1 | grep -cx zzfx-n13)" 0
 
 # The real manifest.
 D="$BIN/DEPS.tsv"
