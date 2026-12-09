@@ -368,17 +368,18 @@ class TestAttachments(Base):
         app = cli.App(self.env, self.rest)
         await app.fetch_images(msgs)
         mid = msgs[0]['id']
-        self.assertEqual(sorted(os.listdir(app.work)), [f'{mid}-0.note', f'{mid}-0.png'])
+        self.assertEqual(sorted(os.listdir(app.work)), [f'{mid}-0.frames.zip', f'{mid}-0.note', f'{mid}-0.png'])
         with open(os.path.join(app.work, f'{mid}-0.png'), 'rb') as f:
             self.assertEqual(f.read(8), PNG[:8])
         self.assertEqual(app.note(os.path.join(app.work, f'{mid}-0.png')),
-                         'MP4 video, 20 frames, 2.0 s: contact sheet of 12 frames sampled evenly, numbered, in order')
+                         'MP4 video, 20 frames, 2.0 s: contact sheet of 12 frames sampled evenly, numbered, in order; '
+                         'frames .zip: 2 JPEG frames, 1 per 1 s, long side <= 1280 px, numbered in order')
 
 
-def mp4():
+def mp4(size='160x120', secs=2):
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, 'clip.mp4')
-        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=10', '-t', '2',
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'testsrc=size={size}:rate=10', '-t', str(secs),
                         '-c:v', 'mpeg4', p], check=True, stdin=subprocess.DEVNULL)
         with open(p, 'rb') as f:
             return f.read()

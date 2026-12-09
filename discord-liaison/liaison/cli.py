@@ -8,7 +8,9 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from urllib.parse import quote
 
 import aiohttp
@@ -53,6 +55,8 @@ MAX_IMAGE = 10 * 1024 * 1024
 MAX_MEDIA = 25 * 1024 * 1024
 MAX_FILES = 10
 SHEET_FRAMES, SHEET_PX = 12, 2048
+FRAMES_MAX, FRAMES_PX = 10 * 1024 * 1024, 1280
+FRAMES_TRIES = ((1, 3), (1, 10), (2, 10), (4, 15), (10, 25))
 
 
 def _probe(path):
@@ -95,10 +99,41 @@ def still(path):
                         'numbered, in order')
     except (subprocess.TimeoutExpired, ValueError):
         pass
+    if note and ext in VIDEO_EXT:
+        note += '; ' + frames_zip(path)
     os.unlink(path)
     if not note and os.path.exists(png):
         os.unlink(png)
     return note
+
+
+def _frames(path, folder, every, q):
+    """Extract one JPEG frame every `every` seconds (long side <= FRAMES_PX) into folder as frame-0001.jpg…; True when made."""
+    vf = f"fps=1/{every},scale='min({FRAMES_PX},iw)':'min({FRAMES_PX},ih)':force_original_aspect_ratio=decrease"
+    try:
+        rc = subprocess.call(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', path, '-vf', vf, '-q:v', str(q),
+                              os.path.join(folder, 'frame-%04d.jpg')], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+    except subprocess.TimeoutExpired:
+        return False
+    return rc == 0 and bool(os.listdir(folder))
+
+
+def frames_zip(path):
+    """Write the video's frames as <base>.frames.zip (<= FRAMES_MAX, sparser and rougher until it fits); return a note."""
+    out = os.path.splitext(path)[0] + '.frames.zip'
+    for every, q in FRAMES_TRIES:
+        with tempfile.TemporaryDirectory() as d:
+            if not _frames(path, d, every, q):
+                return 'no frames .zip: ffmpeg could not extract them'
+            names = sorted(os.listdir(d))
+            with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as zf:
+                for n in names:
+                    zf.write(os.path.join(d, n), n)
+        if os.path.getsize(out) <= FRAMES_MAX:
+            return f'frames .zip: {len(names)} JPEG frames, 1 per {every} s, long side <= {FRAMES_PX} px, numbered in order'
+    os.unlink(out)
+    return f'no frames .zip: over {FRAMES_MAX // (1024 * 1024)} MB even at 1 frame per {every} s'
 
 
 def utf8(data):
