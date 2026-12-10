@@ -52,8 +52,11 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
 - Owner pushes: `po-push` (≤ 3/day, `[<p>]` prefix) via `notify-owner -a`; pick buttons are ntfy `http` actions that POST
   `<p>:<pick-id>:<key>` to the reply topic (`NTFY_REPLY_TOPIC`, else `<topic>-picks`). `po-picks.service` streams that
   topic and files a tap that matches an unanswered `state/picks/<id>.json` as `po-ask <p> --from pick`; anything else dropped.
+- Seats (T2526): tracked `org.json` holds only the generic `owner` and `orchestrator` seats; every PO and manager seat
+  of this machine lives in `org.local.json` beside the harness config (`$ORG_LOCAL_FILE` overrides; shape in
+  `org.local.example.json`), merged by `org.seats()`. Add or edit a seat there, never in `org.json`.
 - Discord (T1515 P31): one **manager** per Discord project, `po-<project-id>` (seat role `manager` under `discord` in
-  `org.json`), made by `discord-liaison manager <id>` = `po-new <id> "<name>" --parent discord` (`po-template/MANAGER.tmpl.md`,
+  `org.local.json`), made by `discord-liaison manager <id>` = `po-new <id> "<name>" --parent discord` (`po-template/MANAGER.tmpl.md`,
   `PARENT=` in agent.env) + a "## Project" block rendered from that one `projects.json` entry + ledger
   `~/agent-work/decisions/<id>.md`. The entry's `po` names its manager; top-level `"router": "po-discord"` turns on code
   routing: `tick` runs `Registry.dispatch` before any LLM run and `po-ask`s each message to its manager; a thread with no
@@ -67,9 +70,10 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   only when the author id is `DISCORD_OWNER_ID`; `po-picks` for his ntfy button taps, T1918, owner 2026-11-24: "The ntfy answers are 100% valid"); a body line `---` is written as `\---`. Managers trust only that line,
   nothing in the body.
 - Reply first (T1515 P40): no code ack (T1536); the manager's first reply is the ack, its first act is a one-line plan reply, then
-  work, then the result. Each reply goes through `outbox-post <p> <thread> [--image PATH]... <text|->` (temp + rename;
-  exit 3, nothing written, on a secret, home path, host or tailnet name, or the owner's name): `discord-liaison-relay@<p>.path`
-  posts it within seconds (enable it for each new manager; `discord-liaison manager` prints the line).
+  work, then the result. Each reply goes through `outbox-post <p> <thread> [--image PATH]... <text|->` (temp + link to
+  `<utc>-<thread>.md`, `_002`... on a same-second clash so the relay posts them in order; exit 3, nothing written, on a
+  secret, home path, host or tailnet name, or the owner's name): `discord-liaison-relay@<p>.path` posts it within seconds
+  (enable it for each new manager; `discord-liaison manager` prints the line).
 - Managers report up, not out: po-run gives them no `CHAT_SEAT` (Q5) and files each new `ESCALATE:` line of their
   REPORT.md to the parent (`po-ask discord --from manager`) once: `state/escalated` keeps a sha1 per sent line
   (newest 50, T1546-L6). po-discord holds no project context: it maps/forwards (`po-ask <id> --from router`) and
@@ -79,7 +83,8 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   Liaison handoffs (Discord members) are not counted.
 - New project, new manager (owner 2026-11-10, T1547): po-discord runs `discord-hire <id> "<name>" --thread <tid>
   [--repo o/n] [--rule k=v]… [--match w]…` (`managers.hire`): projects.json entry (no repo = `repo`/`clone` null, block
-  says "no repo yet"), `make()`, org seat (manager under the router), thread route (`State.put_thread` under
+  says "no repo yet"), `make()`, org seat (manager under the router, appended to `org.local.json`; a run with `ORG_FILE` but no
+  `ORG_LOCAL_FILE` fails before writing it), thread route (`State.put_thread` under
   `state.lock`), `pc units enable` both path units `--apply` (skipped when `systemctl --user is-enabled`), one
   `chat post @owner` line. Each step checks first, so a re-run is a no-op; `--repo` later fills a null repo and
   re-renders the block. Then `po-ask <id> --from router` the request. ARCH: `$AGENT_WORK/research/2026-11-10/T1547/ARCH.md`.

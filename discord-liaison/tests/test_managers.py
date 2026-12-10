@@ -266,15 +266,28 @@ class TestAddSeat(unittest.TestCase):
         taken = managers.org.proper_name('newproj', ['Bramble'])
         with open(loc, 'w') as f:
             json.dump({'seats': [{'id': 'acme', 'name': taken, 'role': 'manager', 'parent': 'ceo'}]}, f)
-        with mock.patch.dict(os.environ, {'ORG_LOCAL_FILE': loc}):
-            self.assertTrue(managers.add_seat(path, 'newproj', 'New Proj', 'ceo'))
-            with open(path) as f:
-                before = f.read()
-            new = next(s for s in json.loads(before)['seats'] if s['id'] == 'newproj')
-            self.assertNotEqual(new['name'], taken)
-            self.assertFalse(managers.add_seat(path, 'acme', 'Acme', 'ceo'))
-            with open(path) as f:
-                self.assertEqual(f.read(), before)
+        with open(path) as f:
+            tracked = f.read()
+        self.assertTrue(managers.add_seat(path, loc, 'newproj', 'New Proj', 'ceo'))
+        with open(loc) as f:
+            before = f.read()
+        new = next(s for s in json.loads(before)['seats'] if s['id'] == 'newproj')
+        self.assertNotEqual(new['name'], taken)
+        self.assertFalse(managers.add_seat(path, loc, 'acme', 'Acme', 'ceo'))
+        with open(loc) as f:
+            self.assertEqual(f.read(), before)
+        with open(path) as f:
+            self.assertEqual(f.read(), tracked)
+
+    def test_missing_local_file_is_made(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path, loc = os.path.join(tmp.name, 'org.json'), os.path.join(tmp.name, 'org.local.json')
+        with open(path, 'w') as f:
+            json.dump({'seats': []}, f)
+        self.assertTrue(managers.add_seat(path, loc, 'newproj', 'New Proj', 'ceo'))
+        with open(loc) as f:
+            self.assertEqual([s['id'] for s in json.load(f)['seats']], ['newproj'])
 
 
 class TestLanguage(unittest.TestCase):

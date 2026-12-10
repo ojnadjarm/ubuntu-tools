@@ -35,6 +35,7 @@ class TestHire(unittest.TestCase):
         self.home = os.path.join(t, 'agents')
         shutil.copytree(os.path.join(AGENTS, 'po-template'), os.path.join(self.home, 'po-template'))
         self.reg, self.org = os.path.join(t, 'projects.json'), os.path.join(self.home, 'org.json')
+        self.loc = os.path.join(t, 'org.local.json')
         with open(self.reg, 'w') as f:
             f.write(managers.dump(PROJECTS))
         with open(self.org, 'w') as f:
@@ -53,7 +54,7 @@ class TestHire(unittest.TestCase):
             os.chmod(os.path.join(fake, name), 0o755)
         self.env = dict(os.environ, HARNESS_HOME=self.home, HARNESS_ENV_LOADED='1', HARNESS_CONFIG='/dev/null',
                         PATH=f'{BIN}:{os.environ["PATH"]}', AGENT_WORK=os.path.join(t, 'work'), PO_PAPERS=os.path.join(t, 'work', 'po'), LIAISON_REGISTRY=self.reg,
-                        LIAISON_PO_HOME=self.home, LIAISON_HOME=os.path.join(t, 'liaison'), ORG_FILE=self.org,
+                        LIAISON_PO_HOME=self.home, LIAISON_HOME=os.path.join(t, 'liaison'), ORG_FILE=self.org, ORG_LOCAL_FILE=self.loc,
                         PC=f'{fake}/pc', SYSTEMCTL=f'{fake}/systemctl', CHAT=f'{fake}/chat')
         self.env.pop('CHAT_SEAT', None)
 
@@ -67,11 +68,15 @@ class TestHire(unittest.TestCase):
             rc = managers.hire(args.pop('pid'), args.pop('name'), args.pop('thread'), **args)
         return rc, out.getvalue()
 
+    def seats(self):
+        with open(self.org) as f, open(self.loc) as g:
+            return org.merge(json.load(f)['seats'], json.load(g)['seats'])
+
     def calls(self):
         return open(self.log).read().splitlines() if os.path.exists(self.log) else []
 
     def snapshot(self):
-        paths = [self.reg, self.org, os.path.join(self.home, 'po-new-one', 'BRIEF.md'),
+        paths = [self.reg, self.org, self.loc, os.path.join(self.home, 'po-new-one', 'BRIEF.md'),
                  os.path.join(self.env['LIAISON_HOME'], 'state', 'threads.json')]
         return [open(p).read() for p in paths]
 
@@ -87,11 +92,12 @@ class TestHire(unittest.TestCase):
         self.assertIn('no repo yet', brief)
         self.assertIn('Archmage Engine SRD/OGL content only', brief)
         self.assertIn('PARENT=r', open(os.path.join(self.home, 'po-new-one', 'agent.env')).read())
-        seat = [s for s in org.seats(self.org) if s['id'] == 'new-one']
+        self.assertEqual(open(self.org).read(), SEATS)
+        seat = [s for s in self.seats() if s['id'] == 'new-one']
         self.assertEqual((seat[0]['role'], seat[0]['parent'], seat[0]['match']), ('manager', 'r', '~/agents/po-new-one'))
         self.assertEqual((seat[0]['name'], seat[0]['area']), (org.proper_name('new-one', ['You', 'O', 'Router']), 'Narrador Interactivo IA'))
         self.assertNotIn('manager', seat[0]['name'].lower())
-        self.assertEqual(org.abouts(org.seats(self.org), self.reg)['new-one'], 'Narrador Interactivo IA, a project from the Discord forum.')
+        self.assertEqual(org.abouts(self.seats(), self.reg)['new-one'], 'Narrador Interactivo IA, a project from the Discord forum.')
         self.assertEqual(State(os.path.join(self.env['LIAISON_HOME'], 'state')).thread('555')['project'], 'new-one')
         self.assertEqual(r.dispatch({'content': 'hola', 'channel': 'foro'}, 'new-one'), 'po-new-one')
         calls = self.calls()

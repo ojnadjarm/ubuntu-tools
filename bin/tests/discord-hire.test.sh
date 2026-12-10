@@ -25,7 +25,7 @@ printf '#!/bin/sh\ngrep -qx "$3" %s && echo enabled || { echo disabled; exit 1; 
 printf '#!/bin/sh\nexit 0\n' >"$F/chat"
 chmod +x "$F"/*
 export HARNESS_HOME="$H" HARNESS_ENV_LOADED=1 HARNESS_CONFIG=/dev/null AGENT_WORK="$WORK/work" PO_PAPERS="$WORK/work/po" \
-  LIAISON_REGISTRY="$WORK/projects.json" LIAISON_PO_HOME="$H" LIAISON_HOME="$WORK/liaison" ORG_FILE="$H/org.json" \
+  LIAISON_REGISTRY="$WORK/projects.json" LIAISON_PO_HOME="$H" LIAISON_HOME="$WORK/liaison" ORG_FILE="$H/org.json" ORG_LOCAL_FILE="$WORK/org.local.json" \
   PC="$F/pc" SYSTEMCTL="$F/systemctl" CHAT="$F/chat" MEMORY_HOME="$M" PATH="$BIN:$PATH"
 unset CHAT_SEAT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid \
@@ -41,6 +41,7 @@ is "card names the project" "$(head -1 "$M/domains/new-one/DOMAIN.md")" "# new-o
 is "OWNER is the manager" "$(cat "$M/domains/new-one/OWNER" 2>/dev/null)" po-new-one
 ev "map: manager folder" "grep -qE '^$H/po-new-one[[:space:]]+new-one\$' '$M/domains.map'"
 ev "map: seat" "grep -qE '^seat:new-one[[:space:]]+new-one\$' '$M/domains.map'"
+ev "seat lands in the local org file, the tracked one untouched" "grep -q '\"id\": \"new-one\"' '$WORK/org.local.json' && ! grep -q new-one '$H/org.json'"
 ev "map: clone" "grep -qE '^~/projects/collab/New-One[[:space:]]+new-one\$' '$M/domains.map'"
 (cd "$WORK" && memory note --domain new-one "a lesson for the new domain" >/dev/null 2>&1); is "memory note --domain accepted" "$?" 0
 

@@ -46,4 +46,4 @@ for f in PROJECT BACKLOG RUNS HISTORY; do
   if [ -e "$dir/state/$f.md" ] || [ -L "$dir/state/$f.md" ]; then echo "kept state/$f.md"; else fill "$tpl/$f.md" >"$dir/state/$f.md"; fi
 done
 echo "made $dir; fill the '## Project' block of BRIEF.md, then: pc units enable po@$p.path --user --now --apply"
-[ -n "$parent" ] || echo "then give its org.json seat an \"about\": 1-2 plain sentences on what $name is (the Org pop-up shows it)"
+[ -n "$parent" ] || echo "then add its seat to the machine's org.local.json beside the harness config (never the tracked org.json), with an \"about\": 1-2 plain sentences on what $name is (the Org pop-up shows it)"

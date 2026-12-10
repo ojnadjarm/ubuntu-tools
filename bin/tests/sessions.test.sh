@@ -172,8 +172,8 @@ ev "selftest: no_touch flags a listing of the protected folder" \
   '[ -n "$(python3 "$AG/bin/tests/lib/no_touch.py" "$WORK/trace-bad" "$H/acme")" ]'
 
 # The tracked org.json validates and carries no machine values.
-python3 -c "import sys; sys.path.insert(0, '$AG/lib'); import org; s = org.seats('$AG/org.json'); assert {x['role'] for x in s} >= {'owner', 'ceo', 'po'}" \
-  && ok "tracked org.json validates (owner, ceo, po)" || nok "tracked org.json" "invalid"
+python3 -c "import sys; sys.path.insert(0, '$AG/lib'); import org; s = org.seats('$AG/org.json'); assert {x['role'] for x in s} == {'owner', 'ceo'}" \
+  && ok "tracked org.json validates, generic seats only (owner, ceo; po and manager seats live in org.local.json)" || nok "tracked org.json" "invalid or holds a po/manager seat"
 python3 -c "import sys; sys.path.insert(0, '$AG/lib'); import org; assert not [s for s in org.seats('$AG/org.json') if s['wake'] == 'pull' and s['match']]" 2>/dev/null \
   && ok "tracked org.json: no pull seat on a folder (machine seat lives in org.local.json)" || nok "tracked org.json" "a pull seat with a match is tracked"
 printf '{"seats": [{"after": "mooblox", "id": "workproj", "name": "Workproj seat", "role": "po", "parent": "orchestrator", "wake": "pull", "match": "~/moodle-envs/workproj/moodle"}]}' >"$WORK/org.local.json"

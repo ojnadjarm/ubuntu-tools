@@ -100,17 +100,20 @@ def own_clone(clone, pid, projects):
     return clone + f'-{pid}' if any(o.get('clone') == clone for o in projects) else clone
 
 
-def add_seat(path, pid, name, parent):
-    """Append the manager's org seat (one line, file style kept): a proper name, the project as its area; False when there."""
+def add_seat(path, local, pid, name, parent):
+    """Append the manager's seat to the machine's local org file (made when missing), never the tracked one at path; False when there."""
+    try:
+        with open(local) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = {'seats': []}
     with open(path) as f:
-        text = f.read()
-    seats = json.loads(text)['seats'] + org.local('seats', None, 'ORG_FILE', path)
+        seats = json.load(f)['seats'] + data.setdefault('seats', [])
     if any(s['id'] == pid for s in seats):
         return False
-    seat = {'id': pid, 'name': org.proper_name(pid, [s['name'] for s in seats]), 'area': name, 'role': 'manager', 'parent': parent, 'wake': 'po-inbox',
-            'match': f'~/agents/po-{pid}'}
-    cut = text.rstrip().rfind(']')
-    _replace(path, text[:cut].rstrip() + ',\n  ' + json.dumps(seat, ensure_ascii=False) + '\n' + text.rstrip()[cut:] + '\n')
+    data['seats'].append({'id': pid, 'name': org.proper_name(pid, [s['name'] for s in seats]), 'area': name, 'role': 'manager', 'parent': parent,
+                          'wake': 'po-inbox', 'match': f'~/agents/po-{pid}'})
+    _replace(local, json.dumps(data, indent=1, ensure_ascii=False) + '\n')
     return True
 
 
@@ -171,7 +174,11 @@ def hire(pid, name, thread, repo=None, rules=None, words=(), env=None, about=Non
             head = f.read().split('\n## Project\n')[0]
         _replace(brief, f'{head}\n## Project\n{block(p)}\n')
     parent = (data.get('router') or env.get('LIAISON_ROUTER', 'po-discord')).removeprefix('po-')
-    if add_seat(env.get('ORG_FILE') or os.path.join(po_home(env), 'org.json'), pid, name, parent):
+    local = env.get('ORG_LOCAL_FILE') or (None if env.get('ORG_FILE') else org.local_path())
+    if local is None:
+        print(f'failed: ORG_FILE is set without ORG_LOCAL_FILE, no machine org file for the seat; done so far: {", ".join(done) or "nothing"}')
+        return 1
+    if add_seat(env.get('ORG_FILE') or os.path.join(po_home(env), 'org.json'), local, pid, name, parent):
         done.append('seat')
     home = env.get('LIAISON_HOME', HERE)
     with run_lock(os.path.join(home, 'state', 'state.lock'), wait=True):

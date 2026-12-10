@@ -3,6 +3,7 @@ import asyncio
 import io
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -262,8 +263,9 @@ class TestRealRegistry(unittest.TestCase):
         agents = os.path.dirname(here)
         with open(os.path.join(here, 'projects.json')) as f:
             reg = json.load(f)
-        with open(os.path.join(agents, 'org.json')) as f:
-            seats = {s['id']: s for s in json.load(f)['seats']}
+        sys.path.insert(0, os.path.join(agents, 'lib'))
+        import org
+        seats = {s['id']: s for s in org.seats()}
         router = reg.get('router')
         for name in {p['po'] for p in reg['projects'] if p.get('po')} | ({router} if router else set()):
             seat = seats.get(name.removeprefix('po-'), {})
@@ -277,7 +279,7 @@ class TestRealRegistry(unittest.TestCase):
             self.assertIn(p['clone'] or 'no repo yet', brief)
             for q in reg['projects']:
                 if q is not p and q['clone']:
-                    self.assertNotIn(q['clone'], brief, f'po-{p["id"]} names {q["id"]}')
+                    self.assertNotRegex(brief, re.escape(q['clone']) + r'(?![\w-])', f'po-{p["id"]} names {q["id"]}')
 
     def test_chat_mention_wakes_every_manager_without_a_daily_limit(self):
         import sys
@@ -285,7 +287,7 @@ class TestRealRegistry(unittest.TestCase):
         sys.path.insert(0, os.path.join(agents, 'lib'))
         import chat_route
         import org
-        seats = org.seats(os.path.join(agents, 'org.json'))
+        seats = org.seats()
         for s in (s for s in seats if s['role'] == 'manager'):
             msg = {'ch': 'org', 'from': 'orchestrator', 'to': [], 'text': f'@{s["id"]} hola', 'hop': 0}
             [w] = chat_route.wakes(msg, seats)
