@@ -9,6 +9,6 @@ Not for plan limits (`plan-usage`) or a dead pane (`sentinel-check`, `pc status 
 - Only > 2000 lines of output inside one 5-min tick scroll the notice out of the pane (tmux history-limit).
 - Session JSONL is not used: every process on the session writes it (an SSH `claude --continue` logged "another connection took over" while the pane was healthy).
 - `~/.claude/sessions/<pid>.json` has `bridgeSessionId` but no connected field (2.1.316).
-- Headless runs sign in with their own vault token (T2304); a log line "no Claude agents token from the vault" means it fell back to the shared login.
+- Headless runs sign in with their own vault token (T2304); a log line "no Claude agents token from the vault" means it fell back to the shared login. An `AGENT_MCP=1` agent always uses the shared login: the vault token loads no claude.ai connectors (T2513).
 
 Pointer: `bin/orchestrator-login-watch`

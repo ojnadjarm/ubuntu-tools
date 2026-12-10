@@ -73,7 +73,9 @@ if [ -n "$secrets_from" ] && grep -qE '^[[:blank:]]*([-*][[:blank:]]*)?Secrets:|
              --ttl "$ttl" --wait "${SECRETS_APPROVAL_WAIT:-900}" </dev/null)
 fi
 # T2304: a Claude run signs in with the agents' own token, never renewing the shared ~/.claude login.
-[ "${HARNESS_AGENT:-}" != claude ] || claude_token "agent-exec ${name:-run}"
+# T2513: the vault token loads no claude.ai connectors, so an AGENT_MCP=1 run keeps the shared login.
+if [ -n "${AGENT_MCP:-}" ]; then unset CLAUDE_CODE_OAUTH_TOKEN
+elif [ "${HARNESS_AGENT:-}" = claude ]; then claude_token "agent-exec ${name:-run}"; fi
 # scope_ok — a user-bus scope can start; a positive probe is cached per boot in $XDG_RUNTIME_DIR/pc-status/scope-ok (T1138).
 scope_ok() {
   local f=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/pc-status/scope-ok} b

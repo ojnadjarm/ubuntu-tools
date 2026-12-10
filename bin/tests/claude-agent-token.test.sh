@@ -67,6 +67,11 @@ is "door up: no fallback line" "$(grep -c 'shared login' "$SB/stderr.log")" 0
 : >"$SB/door.log"; run CLAUDE_CODE_OAUTH_TOKEN="$FAKE"
 is "inherited token: used as is, door not asked" "$(cat "$SB/claude-token.sha") $(wc -l <"$SB/door.log")" "$want 0"
 
+# 2b. AGENT_MCP=1 (T2513): the vault token loads no claude.ai connectors, so the run uses the shared login.
+: >"$SB/door.log"; run AGENT_MCP=1 CLAUDE_CODE_OAUTH_TOKEN="$FAKE"
+is "AGENT_MCP=1: no token, door not asked, no fallback line" \
+  "$(cat "$SB/claude-token.sha") $(wc -l <"$SB/door.log") $(grep -c 'shared login' "$SB/stderr.log")" "none 0 0"
+
 # 3. Door answers nothing (refused, token missing): one line, shared login, exit 0.
 touch "$SB/empty"; run; rc=$?
 is "door empty: agent-exec still exits 0" "$rc" 0
