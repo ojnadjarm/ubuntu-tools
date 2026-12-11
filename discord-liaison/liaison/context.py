@@ -8,7 +8,8 @@ BUDGET, BOT_MAX, HUMAN_MAX = 8192, 280, 500
 def self_line(images_left):
     """Current capabilities, built by code so the model never guesses them from old replies."""
     return (f'You can: see attached images with Read (a GIF/WebP/video arrives as a numbered contact sheet of up to 12 frames; a video sent to a manager also arrives as a frames .zip, about 1 JPEG per second); '
-            f'make images (`art` + `post --image`, {images_left} left today); react 👀/✅; escalate to po-discord. '
+            f'make images (`art` + `post --image`, {images_left} left today); '
+            f'a manager attaches a .md/.txt with `outbox-post <p> <thread> --file <path>` (own folder or clone, <= 1 MB, <= 5); react 👀/✅; escalate to po-discord. '
             f'New messages wake you about 20 s after they arrive (a poll every {POLL} is the fallback). '
             f'This line overrides anything you said earlier in <history>.')
 
