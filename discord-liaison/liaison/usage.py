@@ -1,10 +1,12 @@
-"""discord-liaison usage [--dry-run]: the daily #general post of the weekly plan % and the Discord projects' share (T2075)."""
+"""discord-liaison usage [--dry-run]: the daily #general post of the weekly plan % and the Discord projects' share (T2075),
+as the Matrix leaderboard MP4 with the text as caption, or the text alone when the render fails or is over the upload cap (T2535)."""
 import datetime as dt
 import glob
 import json
 import os
 import subprocess
 import sys
+import tempfile
 from zoneinfo import ZoneInfo
 
 # USD per million tokens (input, output, cache write 5m, cache write 1h, cache read): Claude Code's baked model catalog.
@@ -24,6 +26,8 @@ COORD = 'coordinación'
 TZ = ZoneInfo('Europe/Madrid')
 DAYS = ('lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom')
 TOP = 5
+HELP = 'usage: discord-liaison usage [--dry-run]  (no flag: post to #general; --dry-run: print the text, post nothing)'
+RENDER_TIMEOUT = 240
 
 
 def price(model):
@@ -128,9 +132,39 @@ def report(plan, root, home, projects, now):
     return render(float(w['pct']), resets, total, buckets)
 
 
+def video(text, env):
+    """The MP4 of `text` in the liaison's papers jobs/usage/ (earlier renders removed), or None on a failure or over the cap."""
+    from .cli import liaison_papers
+    from .po import UPLOAD_MAX
+    d = os.path.join(env.get('LIAISON_PAPERS') or liaison_papers(), 'jobs', 'usage')
+    os.makedirs(d, exist_ok=True)
+    for old in os.listdir(d):
+        os.remove(os.path.join(d, old))
+    fd, out = tempfile.mkstemp('.mp4', 'usage-', d)
+    os.close(fd)
+    cmd = [env['LIAISON_USAGE_RENDER']] if env.get('LIAISON_USAGE_RENDER') else [
+        'nice', '-n', '10', sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'matrix_render.py')]
+    try:
+        ok = subprocess.run(cmd + [text, out], timeout=RENDER_TIMEOUT, env=env).returncode == 0
+    except subprocess.TimeoutExpired:
+        ok = False
+    cap = int(env.get('LIAISON_UPLOAD_MAX') or UPLOAD_MAX)
+    if ok and 0 < os.path.getsize(out) <= cap:
+        return out
+    print(f'discord-liaison usage: no video ({"render failed" if not ok else f"{os.path.getsize(out)} bytes, cap {cap}"}); '
+          'posting the text', file=sys.stderr)
+    for p in (out, out + '.wav'):
+        if os.path.exists(p):
+            os.remove(p)
+    return None
+
+
 def main(argv, env=None):
     env = dict(os.environ) if env is None else env
-    dry = '--dry-run' in argv
+    if argv not in ([], ['--dry-run']):
+        print(HELP)
+        return 0 if argv[0] in ('-h', '--help') else 2
+    dry = bool(argv)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     home = env.get('HOME') or os.path.expanduser('~')
     projects = json.load(open(os.path.join(here, 'projects.json')))['projects']
@@ -151,7 +185,9 @@ def main(argv, env=None):
     if not channel.isdigit():
         print('discord-liaison usage: no DISCORD_USAGE_CHANNEL or DISCORD_GENERAL_ID; nothing posted', file=sys.stderr)
         return 1
-    return subprocess.run(['outbox-post', 'discord', channel, '-'], input=text, text=True, env=env).returncode
+    mp4 = video(text, env)
+    image = ['--image', mp4] if mp4 else []
+    return subprocess.run(['outbox-post', 'discord', channel, *image, '-'], input=text, text=True, env=env).returncode
 
 
 if __name__ == '__main__':

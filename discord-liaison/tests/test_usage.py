@@ -83,7 +83,8 @@ class TestUsage(unittest.TestCase):
                 f.write(f'#!/bin/sh\n{body}\n')
             os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
         self.session('agents/po-discord', [(dt.datetime.now(dt.timezone.utc).isoformat(), 'claude-opus-5-5', 1000, None)])
-        env = {'HOME': self.home, 'PATH': os.path.join(self.home, 'bin') + ':/usr/bin:/bin', 'DISCORD_GENERAL_ID': '111'}
+        env = {'HOME': self.home, 'PATH': os.path.join(self.home, 'bin') + ':/usr/bin:/bin', 'DISCORD_GENERAL_ID': '111',
+               'LIAISON_PAPERS': os.path.join(self.home, 'papers'), 'LIAISON_USAGE_RENDER': '/bin/false'}
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(usage.main(['--dry-run'], env), 0)
@@ -92,6 +93,60 @@ class TestUsage(unittest.TestCase):
         self.assertEqual(usage.main([], dict(env, DISCORD_USAGE_CHANNEL='222')), 0)
         self.assertEqual(open(log).read().splitlines()[0], 'discord 222 -')
         self.assertIn('Plan semanal: 40% usado', open(log).read())
+
+    def fixture(self, render=None):
+        """Fake plan-usage, outbox-post (logs its args, then stdin) and, when given, a fake renderer body; the env to run with."""
+        os.makedirs(os.path.join(self.home, 'bin'))
+        self.log = os.path.join(self.home, 'outbox.log')
+        tools = [('plan-usage', f"echo '{json.dumps(PLAN)}'"), ('outbox-post', f'echo "$@" >{self.log}; cat >>{self.log}')]
+        for name, body in tools + ([('render', render)] if render else []):
+            p = os.path.join(self.home, 'bin', name)
+            with open(p, 'w') as f:
+                f.write(f'#!/bin/sh\n{body}\n')
+            os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
+        self.session('agents/po-discord', [(dt.datetime.now(dt.timezone.utc).isoformat(), 'claude-opus-5-5', 1000, None)])
+        env = {'HOME': self.home, 'PATH': os.path.join(self.home, 'bin') + ':/usr/bin:/bin', 'DISCORD_GENERAL_ID': '111',
+               'LIAISON_PAPERS': os.path.join(self.home, 'papers')}
+        return dict(env, LIAISON_USAGE_RENDER=os.path.join(self.home, 'bin', 'render')) if render else env
+
+    def test_help_and_unknown_flags_post_nothing(self):
+        env = self.fixture()
+        for argv, code in ((['--help'], 0), (['-h'], 0), (['--bogus'], 2), (['--dry-run', 'x'], 2)):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(usage.main(argv, env), code, argv)
+            self.assertIn('usage: discord-liaison usage [--dry-run]', out.getvalue())
+        self.assertFalse(os.path.exists(self.log))
+
+    def test_live_run_posts_the_video_with_a_one_line_caption(self):
+        env = self.fixture(render='printf "\\0\\0\\0\\x18ftypmp42" >"$2"')
+        self.assertEqual(usage.main([], env), 0)
+        head, caption = open(self.log).read().splitlines()
+        self.assertTrue(head.startswith('discord 111 --image ') and head.endswith(' -'), head)
+        path = head.split()[3]
+        self.assertTrue(path.startswith(os.path.join(self.home, 'papers', 'jobs', 'usage') + os.sep), path)
+        self.assertTrue(path.endswith('.mp4') and os.path.isfile(path))
+        self.assertTrue(caption.startswith('Plan semanal: 40% usado') and 'coordinación 40%' in caption, caption)
+
+    def test_a_second_run_removes_the_earlier_video(self):
+        env = self.fixture(render='printf "\\0\\0\\0\\x18ftypmp42" >"$2"')
+        usage.main([], env)
+        first = open(self.log).read().split()[3]
+        usage.main([], env)
+        second = open(self.log).read().split()[3]
+        self.assertEqual(os.listdir(os.path.dirname(second)), [os.path.basename(second)])
+        self.assertTrue(first == second or not os.path.exists(first))
+
+    def test_render_failure_or_oversize_falls_back_to_text(self):
+        for render, extra in (('exit 1', {}), ('head -c 2000 /dev/zero >"$2"', {'LIAISON_UPLOAD_MAX': '1000'})):
+            env = dict(self.fixture(render=render), **extra)
+            self.assertEqual(usage.main([], env), 0)
+            lines = open(self.log).read().splitlines()
+            self.assertEqual(lines[0], 'discord 111 -')
+            self.assertIn('Plan semanal: 40% usado', lines[1])
+            self.assertEqual(os.listdir(os.path.join(self.home, 'papers', 'jobs', 'usage')), [])
+            self.tearDown()
+            self.setUp()
 
 
 if __name__ == '__main__':
