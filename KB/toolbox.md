@@ -49,7 +49,7 @@ Owner and product owners:
 - `owner-secret [--replace] <name>` — stores a credential typed with no echo in `~/agents/secrets/<name>` (600), never printed.
 - `po-ask <p> "<text>"` — a request to product-owner agent `po-<p>`; `po-new <p> "<Name>"` makes one from `po-template`.
 - `po-run <p>` (the `po@<p>` unit body), `po-status [<p>]`, `po-push <p> "<msg>"`, `po-picks` (ntfy button taps → PO requests).
-- `outbox-post [--image PATH] p thread text` — one Discord reply of `po-<p>` into its outbox; exit 3, nothing written, on a secret, home path, host or owner's name.
+- `outbox-post [--image PATH] [--file PATH] p thread text` — one Discord reply of `po-<p>` into its outbox; exit 3, nothing written, on a secret, home path, host or owner's name.
 - `invoice {new,issue,list,pdf,paid,check,import} ...` — the owner's invoices in `~/invoices` (skill /invoice); `finance-month` — monthly bank import and analysis page.
 - `discord-bot`, `discord-liaison`, `discord-hire` — the Discord forum bot, the liaison's tools, hiring a project thread.
 - `liaison-build-clean scan|apply` — a manifest of rebuildable build output in finished liaison jobs, then deletes only its rows.
