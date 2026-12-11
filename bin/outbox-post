@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""outbox-post <p> <thread> [--image PATH]... <text|-> — one Discord reply of po-<p> into its outbox/discord/ (P044).
-Writes `.<utc>-<thread>.tmp`, then renames it to `<utc>-<thread>.md` (the relay posts it within seconds): the line
-`thread: <thread>`, one `image: <path>` line per --image, then the text. Exit 3 (nothing written) when the text holds a
-secret, a home path, the host or tailnet name, or the owner's name or e-mail (lib/chat_guard.py outward); image size and
+"""outbox-post <p> <thread> [--image PATH]... [--file PATH]... <text|-> — one Discord reply of po-<p> into its outbox/discord/ (P044).
+Writes `.<utc>-<thread>.tmp`, then links it to `<utc>-<thread>.md` (`_002`... on a same-second clash; the relay posts
+it within seconds): the line `thread: <thread>`, one `image: <path>` line per --image, one `file: <path>` line per
+--file (an existing .md or .txt), then the text. Exit 3 (nothing written) when the text or an attached file holds a
+secret, a home path, the host or tailnet name, or the owner's name or e-mail (lib/chat_guard.py outward); size and
 count caps stay in the liaison, which refuses the whole reply. Exit 2 on bad usage."""
 import argparse
 import os
@@ -28,6 +29,7 @@ def main():
     a.add_argument("p", help="the PO name, e.g. mosaico")
     a.add_argument("thread", help="the Discord thread id")
     a.add_argument("--image", action="append", default=[], metavar="PATH", help="attach an image or video (repeatable)")
+    a.add_argument("--file", action="append", default=[], metavar="PATH", help="attach a .md or .txt (repeatable)")
     a.add_argument("text", help="the reply, or - to read it from stdin")
     args = a.parse_args()
     text = (sys.stdin.read() if args.text == "-" else args.text).strip()
@@ -40,17 +42,33 @@ def main():
         print(f"outbox-post: refused ({rule}): {chat_guard.FIX.get(rule, 'reword it')}; nothing was written",
               file=sys.stderr)
         return 3
+    for p in args.file:
+        if not p.endswith((".md", ".txt")) or not os.path.isfile(p):
+            print(f"outbox-post: --file takes an existing .md or .txt file: {p}", file=sys.stderr)
+            return 2
+        with open(p, errors="replace") as f:
+            ok, rule = chat_guard.outward(f.read())
+        if not ok:
+            print(f"outbox-post: refused ({rule}) in {p}: {chat_guard.FIX.get(rule, 'reword it')}; nothing was written",
+                  file=sys.stderr)
+            return 3
     os.makedirs(out, exist_ok=True)
     images = "".join(f"image: {os.path.abspath(p)}\n" for p in args.image)
+    images += "".join(f"file: {os.path.abspath(p)}\n" for p in args.file)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     tmp = os.path.join(out, f".{stamp}-{args.thread}.{os.getpid()}.tmp")
     with open(tmp, "w") as f:
         f.write(f"thread: {args.thread}\n{images}{text}\n")
-    n, dest = 1, os.path.join(out, f"{stamp}-{args.thread}.md")
-    while os.path.exists(dest):
-        n += 1
-        dest = os.path.join(out, f"{stamp}-{args.thread}-{n}.md")
-    os.rename(tmp, dest)
+    n = 1
+    while True:
+        # `_002` sorts after `.md`, so the relay posts same-second replies in order; link never replaces a file
+        dest = os.path.join(out, f"{stamp}-{args.thread}" + (f"_{n:03d}" if n > 1 else "") + ".md")
+        try:
+            os.link(tmp, dest)
+            break
+        except FileExistsError:
+            n += 1
+    os.unlink(tmp)
     print(dest)
     return 0
 
