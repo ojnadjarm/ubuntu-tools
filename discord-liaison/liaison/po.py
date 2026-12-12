@@ -149,7 +149,7 @@ async def approvals(app, env):
 
 def ask(env, to, m, pid, images=(), notes=''):
     """The po-ask command that files one Discord message for agent `to` (the router also gets the thread's project), audio
-    as `--audio`, .zip/.md/.txt (.patch/.diff as .patch.txt/.diff.txt) as `--file`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
+    as `--audio`, .zip/.md/.txt (.patch/.diff/.csv/.tsv as <name>.txt) as `--file`, other files as `--image`; `--owner` only when its author id is DISCORD_OWNER_ID."""
     where = f'thread "{m["thread"]}"' + (f', project {pid or "none"}' if to != f'po-{pid}' else '')
     owner = ['--owner'] if env.get('DISCORD_OWNER_ID') and m.get('author_id') == env['DISCORD_OWNER_ID'] else []
     return shlex.split(env.get('LIAISON_PO_ASK', 'po-ask')) + [
