@@ -24,11 +24,13 @@ def num(s):
 
 
 def parse(text):
-    """The numbers of the usage post."""
-    m = re.match(r'Plan semanal: (\S+) usado \(reinicia (.+?)\)\. Proyectos Discord: (\S+) del plan \((\S+) de lo usado\): (.*)\.$', text.strip())
-    week, resets, disc, share, rest = m.groups()
-    rows = [p.rsplit(' ', 1) for p in rest.split(', ')]
-    return {'week': week, 'resets': resets.upper(), 'disc': disc, 'share': share, 'rows': [(k, v) for k, v in rows]}
+    """The numbers of the usage post; each change ('+2') is None when the post has none."""
+    m = re.match(r'Plan semanal: (\S+) usado \((?:(\S+) desde el último post; )?reinicia (.+?)\)\. Proyectos Discord: (\S+) del plan'
+                 r'(?: \((\S+)\))?, (\S+) de lo usado; fuera de Discord: (\S+)(?: \((\S+)\))?\. Por proyecto: (.*)\.$', text.strip())
+    week, dweek, resets, disc, ddisc, share, out, dout, rest = m.groups()
+    rows = [re.match(r'(.+) (\S+%)(?: \((\S+)\))?$', p).groups() for p in rest.split(', ')]
+    return {'week': week, 'dweek': dweek, 'resets': resets.upper(), 'disc': disc, 'ddisc': ddisc, 'share': share,
+            'out': out, 'dout': dout, 'rows': rows}
 
 
 def font(size, weight='Bold'):
@@ -155,33 +157,52 @@ def draw_ui(data, t, frame):
         shown = data['week'] if k >= 1 else f'{int(week * k)}%'
         pop = 1 + 0.06 * max(0, 1 - abs(t - T_COUNT_END) / 0.18)
         d.text((MX - 8, 205), shown, HOT if k >= 1 else GREEN, font=font(int(230 * pop), 'ExtraBold'))
-    ui.text(560, 252, 'USADO', font(64, 'ExtraBold'), GREEN, T_COUNT + 0.2)
-    ui.text(560, 352, 'REINICIA', font(30), MID, T_COUNT + 0.7)
-    ui.text(560, 392, data['resets'], font(64, 'ExtraBold'), HOT, T_COUNT + 0.9, stagger=0.05)
+    ui.text(560, 236, 'USADO', font(64, 'ExtraBold'), GREEN, T_COUNT + 0.2)
+    if data['dweek']:
+        ui.text(560, 312, f'{arrow(data["dweek"])} VS POST ANTERIOR', font(28, 'ExtraBold'), HOT, T_COUNT_END - 0.2)
+    ui.text(560, 360, 'REINICIA', font(30), MID, T_COUNT + 0.7)
+    ui.text(560, 396, data['resets'], font(56, 'ExtraBold'), HOT, T_COUNT + 0.9, stagger=0.05)
     # plan split
     disc = num(data['disc'])
-    bx, by, bw, bh = MX, 500, W - 2 * MX, 40
+    bx, by, bw, bh = MX, 486, W - 2 * MX, 36
     if t >= T_SEG:
         d.rectangle((bx - 4, by - 4, bx + bw + 4, by + bh + 4), outline=DIM, width=2)
         ui.bar(bx, by, bw, bh, week / 100, T_SEG, (18, 120, 58), track=False)
         ui.bar(bx, by, bw, bh, disc / 100, T_SEG, GREEN, track=False)
-    f = font(27)
+    tiles = ((W - 2 * MX - 2 * 24) * 0.38, (W - 2 * MX - 2 * 24) * 0.38, (W - 2 * MX - 2 * 24) * 0.24)
+    out_share = pct(100 - num(data['share']))
     x = MX
-    for label, color, sq in ((f'DISCORD {data["disc"]}', GREEN, GREEN), (f'FUERA DE DISCORD {pct(week - disc)}', MID, (18, 120, 58)), (f'LIBRE {pct(100 - week)}', MID, None)):
-        if t >= T_SEG + 0.4:
-            d.rectangle((x, 566, x + 22, 588), fill=sq, outline=DIM, width=2)
-        x += 34 + ui.text(x + 34, 560, label, f, color, T_SEG + 0.4) + 34
+    for k, (label, val, dv, sub, color, sq, tw) in enumerate(zip(
+            ('DISCORD', 'FUERA DE DISCORD', 'LIBRE'), (data['disc'], data['out'], pct(100 - week)),
+            (data['ddisc'], data['dout'], None), (f'{data["share"]} DE LO USADO', f'{out_share} DE LO USADO', 'DEL PLAN'),
+            (GREEN, MID, DIM), (GREEN, (18, 120, 58), (0, 0, 0, 0)), tiles)):
+        t0 = T_SEG + 0.4 + 0.25 * k
+        if t >= t0:
+            fl = max(0, 1 - (t - t0) / 0.35)
+            d.rectangle((x, 548, x + tw, 680), fill=(60, 255, 140, int(150 * fl)), outline=color, width=2)
+            d.rectangle((x + 16, 564, x + 36, 584), fill=sq, outline=DIM, width=2)
+        ui.text(x + 46, 560, label, font(24, 'ExtraBold'), color if k < 2 else MID, t0)
+        w = ui.text(x + 16, 594, val, font(54, 'ExtraBold'), HOT if k < 2 else MID, t0 + 0.15, stagger=0.05)
+        if dv:
+            ui.text(x + 28 + w, 612, arrow(dv), font(30, 'ExtraBold'), HOT, t0 + 0.35)
+        ui.text(x + 16, 652, sub, font(20), MID, t0 + 0.25, stagger=0.015)
+        x += tw + 24
     # ranking
-    d.line((MX, 632, MX + (W - 2 * MX) * ease((t - T_RANK) / 0.6), 632), fill=DIM, width=2) if t >= T_RANK else None
-    ui.text(MX, 652, 'RANKING · PROYECTOS DISCORD', font(42, 'ExtraBold'), HOT, T_RANK)
-    ui.text(MX, 712, f'{data["disc"]} DEL PLAN · {data["share"]} DE LO USADO', font(28), MID, T_RANK + 0.25)
+    d.line((MX, 708, MX + (W - 2 * MX) * ease((t - T_RANK) / 0.6), 708), fill=DIM, width=2) if t >= T_RANK else None
+    ui.text(MX, 724, 'RANKING · PROYECTOS DISCORD', font(40, 'ExtraBold'), HOT, T_RANK)
     rows = data['rows']
-    top = max(num(v) for _, v in rows)
-    rh = min(114, (H - 30 - 770) // len(rows))
-    for i, ((name, val), t0) in enumerate(zip(rows, row_times(len(rows)))):
+    if rows[0][2]:
+        name, dv = max(((n, dv) for n, _, dv in rows), key=lambda r: num(r[1]))
+        sub = f'% DEL PLAN · (+N) VS POST ANTERIOR · MAYOR SUBIDA: {name.upper()[:16]} {dv}'
+    else:
+        sub = '% DEL PLAN SEMANAL'
+    ui.text(MX, 776, sub, font(22), MID, T_RANK + 0.25, stagger=0.012)
+    top = max(num(v) for _, v, _ in rows)
+    rh = min(110, (H - 24 - 818) // len(rows))
+    for i, ((name, val, dv), t0) in enumerate(zip(rows, row_times(len(rows)))):
         if t < t0:
             continue
-        y = 770 + i * rh
+        y = 818 + i * rh
         first = i == 0
         fl = max(0, 1 - (t - t0) / (0.7 if first else 0.4))
         a = int(255 * fl * 0.75) + (34 if first else 0)
@@ -190,11 +211,18 @@ def draw_ui(data, t, frame):
         if first:
             d.rectangle((MX - 20, y - 4, W - MX + 20, y + rh - 12), outline=GREEN, width=3)
         col = HOT if first else GREEN
-        ui.text(MX, y + 4, f'#{i + 1}', font(50, 'ExtraBold'), HOT if first else MID, t0, scr=0.15)
-        ui.text(MX + 112, y + 6, name[:24], font(46, 'ExtraBold' if first else 'Bold'), col, t0 + 0.05, stagger=0.02)
-        ui.text(W - MX, y, val, font(56, 'ExtraBold'), HOT, t0 + 0.25, right=True, stagger=0.05)
-        ui.bar(MX + 112, y + 72, W - 2 * MX - 112, 18, num(val) / top, t0 + 0.15, HOT if first else GREEN)
+        ui.text(MX, y + 2, f'#{i + 1}', font(48, 'ExtraBold'), HOT if first else MID, t0, scr=0.15)
+        ui.text(MX + 112, y + 4, name[:20], font(44, 'ExtraBold' if first else 'Bold'), col, t0 + 0.05, stagger=0.02)
+        w = ui.text(W - MX, y, val, font(54, 'ExtraBold'), HOT, t0 + 0.25, right=True, stagger=0.05)
+        if dv:
+            ui.text(W - MX - w - 14, y + 16, arrow(dv), font(30, 'ExtraBold'), HOT if num(dv) > 0 else MID, t0 + 0.45, right=True)
+        ui.bar(MX + 112, y + rh - 34, W - 2 * MX - 112, 16, num(val) / top, t0 + 0.15, HOT if first else GREEN)
     return ui.im
+
+
+def arrow(dv):
+    """A change with its arrow: ▲+2, ▼-0,3, =0."""
+    return f'▲{dv}' if num(dv) > 0 else f'▼{dv}' if num(dv) < 0 else '=0'
 
 
 def pct(x):

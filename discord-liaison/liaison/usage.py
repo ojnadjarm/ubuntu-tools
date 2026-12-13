@@ -1,13 +1,17 @@
-"""discord-liaison usage [--dry-run]: the daily #general post of the weekly plan % and the Discord projects' share (T2075),
-as the Matrix leaderboard MP4 with the text as caption, or the text alone when the render fails or is over the upload cap (T2535)."""
+"""discord-liaison usage [--dry-run|--render <out.mp4>]: the daily #general post of the weekly plan % and the Discord projects' share (T2075),
+as the Matrix leaderboard MP4 with the text as caption, or the text alone when the render fails or is over the upload cap (T2535);
+each figure carries its change since the previous post, kept in state/usage-last.json (T2560)."""
 import datetime as dt
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from zoneinfo import ZoneInfo
+
+from discordbot.store import save_json
 
 # USD per million tokens (input, output, cache write 5m, cache write 1h, cache read): Claude Code's baked model catalog.
 PRICES = {
@@ -26,7 +30,8 @@ COORD = 'coordinación'
 TZ = ZoneInfo('Europe/Madrid')
 DAYS = ('lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom')
 TOP = 5
-HELP = 'usage: discord-liaison usage [--dry-run]  (no flag: post to #general; --dry-run: print the text, post nothing)'
+HELP = ('usage: discord-liaison usage [--dry-run|--render <out.mp4>]  (no flag: post to #general; --dry-run: print the text, '
+        'post nothing; --render: print the text and write its Matrix MP4, post nothing)')
 RENDER_TIMEOUT = 240
 
 
@@ -108,28 +113,62 @@ def pct(x):
     return (f'{x:.1f}'.replace('.', ',').replace(',0', '') if x < 10 else f'{x:.0f}') + '%'
 
 
-def render(week, resets, total, buckets):
-    """The Spanish post: week used %, its reset, the Discord share of the plan and of the used part, top projects."""
+def change(x):
+    """A signed change in plan points, Spanish style, e.g. +2, +1,1, -0,3."""
+    s = pct(abs(x))[:-1]
+    return f'+{s}' if x >= 0 or s == '0' else f'-{s}'
+
+
+def snapshot(week, resets, total, buckets):
+    """The figures a post shows, in plan points: week, Discord, and each bucket."""
+    plan = {k: v / total * week for k, v in buckets.items()} if total else {}
+    return {'resets_at': resets.isoformat(), 'week': week, 'disc': sum(plan.values()), 'plan': plan}
+
+
+def render(week, resets, total, buckets, prev=None):
+    """The Spanish post: week used %, its reset, Discord vs outside Discord, top projects; with prev, each one's change."""
+    now = snapshot(week, resets, total, buckets)
+    if prev and abs((dt.datetime.fromisoformat(prev['resets_at']) - resets).total_seconds()) > 3600:
+        prev = None
+    # Spend never shrinks: a dip is the token proxy's rescaling, shown as +0.
+    since = (lambda new, old: f' ({change(max(0.0, new - old))})') if prev else (lambda new, old: '')
     r = resets.astimezone(TZ) + dt.timedelta(seconds=30)
-    head = f'Plan semanal: {pct(week)} usado (reinicia {DAYS[r.weekday()]} {r:%H:%M}).'
-    disc = sum(buckets.values())
-    share = disc / total if total else 0.0
+    moved = f'{change(week - prev["week"])} desde el último post; ' if prev else ''
+    head = f'Plan semanal: {pct(week)} usado ({moved}reinicia {DAYS[r.weekday()]} {r:%H:%M}).'
+    disc = now['disc']
     if not disc:
         return f'{head} Proyectos Discord: 0% del plan.'
-    ranked = sorted(((v, k) for k, v in buckets.items() if v > 0), key=lambda r: (-r[0], r[1]))
-    parts = [(k, v) for v, k in ranked[:TOP]] + ([('otros', sum(v for v, _ in ranked[TOP:]))] if ranked[TOP:] else [])
-    split = ', '.join(f'{k} {pct(v / total * week)}' for k, v in parts)
-    return f'{head} Proyectos Discord: {pct(share * week)} del plan ({pct(share * 100)} de lo usado): {split}.'
+    ranked = sorted(((v, k) for k, v in now['plan'].items() if v > 0), key=lambda r: (-r[0], r[1]))
+    parts = [(k, v, [k]) for v, k in ranked[:TOP]] + (
+        [('otros', sum(v for v, _ in ranked[TOP:]), [k for _, k in ranked[TOP:]])] if ranked[TOP:] else [])
+    old = (prev or {}).get('plan') or {}
+    split = ', '.join(f'{k} {pct(v)}{since(v, sum(old.get(x, 0.0) for x in ks))}' for k, v, ks in parts)
+    out = week - disc
+    return (f'{head} Proyectos Discord: {pct(disc)} del plan{since(disc, (prev or {}).get("disc", 0.0))}, '
+            f'{pct(disc / week * 100)} de lo usado; fuera de Discord: {pct(out)}'
+            f'{since(out, (prev or {}).get("week", 0.0) - (prev or {}).get("disc", 0.0))}. Por proyecto: {split}.')
 
 
-def report(plan, root, home, projects, now):
-    """The post for a `plan-usage --json` reading; None when it has no weekly figure."""
+def report(plan, root, home, projects, now, prev=None):
+    """(post, snapshot) for a `plan-usage --json` reading, changes against prev; None when it has no weekly figure."""
     w = (plan or {}).get('week') or {}
     if w.get('pct') is None or not w.get('resets_at'):
         return None
     resets = dt.datetime.fromisoformat(w['resets_at'])
     total, buckets = tally(root, resets - dt.timedelta(days=7), now, Classifier(home, projects))
-    return render(float(w['pct']), resets, total, buckets)
+    week = float(w['pct'])
+    return render(week, resets, total, buckets, prev), snapshot(week, resets, total, buckets)
+
+
+def draw(text, out, env):
+    """Render the Matrix MP4 of `text` to out; True on success."""
+    py = shutil.which('python3', path=env.get('PATH')) or sys.executable
+    cmd = [env['LIAISON_USAGE_RENDER']] if env.get('LIAISON_USAGE_RENDER') else [
+        'nice', '-n', '10', py, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'matrix_render.py')]
+    try:
+        return subprocess.run(cmd + [text, out], timeout=RENDER_TIMEOUT, env=env).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def video(text, env):
@@ -142,12 +181,7 @@ def video(text, env):
         os.remove(os.path.join(d, old))
     fd, out = tempfile.mkstemp('.mp4', 'usage-', d)
     os.close(fd)
-    cmd = [env['LIAISON_USAGE_RENDER']] if env.get('LIAISON_USAGE_RENDER') else [
-        'nice', '-n', '10', sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'matrix_render.py')]
-    try:
-        ok = subprocess.run(cmd + [text, out], timeout=RENDER_TIMEOUT, env=env).returncode == 0
-    except subprocess.TimeoutExpired:
-        ok = False
+    ok = draw(text, out, env)
     cap = int(env.get('LIAISON_UPLOAD_MAX') or UPLOAD_MAX)
     if ok and 0 < os.path.getsize(out) <= cap:
         return out
@@ -161,11 +195,16 @@ def video(text, env):
 
 def main(argv, env=None):
     env = dict(os.environ) if env is None else env
-    if argv not in ([], ['--dry-run']):
+    if argv not in ([], ['--dry-run']) and not (len(argv) == 2 and argv[0] == '--render' and argv[1].endswith('.mp4')):
         print(HELP)
         return 0 if argv[0] in ('-h', '--help') else 2
     dry = bool(argv)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    last = os.path.join(env.get('LIAISON_HOME') or here, 'state', 'usage-last.json')
+    try:
+        prev = json.load(open(last))
+    except (OSError, ValueError):
+        prev = None
     home = env.get('HOME') or os.path.expanduser('~')
     projects = json.load(open(os.path.join(here, 'projects.json')))['projects']
     r = subprocess.run(['plan-usage', '--json'], capture_output=True, text=True, timeout=60, env=env)
@@ -174,20 +213,25 @@ def main(argv, env=None):
     except ValueError:
         plan = None
     root = os.path.join(env.get('HARNESS_CONTEXT_DIR') or os.path.join(home, '.claude'), 'projects')
-    text = report(plan, root, home, projects, dt.datetime.now(dt.timezone.utc))
-    if text is None:
+    got = report(plan, root, home, projects, dt.datetime.now(dt.timezone.utc), prev)
+    if got is None:
         print('discord-liaison usage: no weekly reading from plan-usage; nothing posted', file=sys.stderr)
         return 1
+    text, snap = got
     if dry:
         print(text)
-        return 0
+        return 0 if argv == ['--dry-run'] or draw(text, argv[1], env) else 1
     channel = env.get('DISCORD_USAGE_CHANNEL') or env.get('DISCORD_GENERAL_ID') or ''
     if not channel.isdigit():
         print('discord-liaison usage: no DISCORD_USAGE_CHANNEL or DISCORD_GENERAL_ID; nothing posted', file=sys.stderr)
         return 1
     mp4 = video(text, env)
     image = ['--image', mp4] if mp4 else []
-    return subprocess.run(['outbox-post', 'discord', channel, *image, '-'], input=text, text=True, env=env).returncode
+    code = subprocess.run(['outbox-post', 'discord', channel, *image, '-'], input=text, text=True, env=env).returncode
+    if code == 0:
+        os.makedirs(os.path.dirname(last), exist_ok=True)
+        save_json(last, snap)
+    return code
 
 
 if __name__ == '__main__':

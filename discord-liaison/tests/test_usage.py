@@ -4,6 +4,8 @@ import io
 import json
 import os
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -64,9 +66,11 @@ class TestUsage(unittest.TestCase):
         self.session('agents/po-discord', [('2026-12-03T10:00:00Z', m, 100_000, None)])
         self.session('agents/orchestrator', [('2026-12-03T10:00:00Z', m, 500_000, None),
                                              ('2026-11-30T10:00:00Z', m, 9_000_000, None)])
-        text = usage.report(PLAN, self.root, self.home, PROJECTS, NOW)
-        self.assertEqual(text, 'Plan semanal: 40% usado (reinicia mar 11:00). Proyectos Discord: 20% del plan '
-                               '(50% de lo usado): alpha 12%, coordinación 4%, gamma 4%.')
+        text, snap = usage.report(PLAN, self.root, self.home, PROJECTS, NOW)
+        self.assertEqual(text, 'Plan semanal: 40% usado (reinicia mar 11:00). Proyectos Discord: 20% del plan, '
+                               '50% de lo usado; fuera de Discord: 20%. Por proyecto: alpha 12%, coordinación 4%, gamma 4%.')
+        self.assertAlmostEqual(snap['disc'], 20)
+        self.assertAlmostEqual(snap['plan']['alpha'], 12)
 
     def test_top_five_then_otros_and_no_reading(self):
         t = usage.render(10.0, dt.datetime(2026, 12, 8, 10, tzinfo=dt.timezone.utc), 100.0,
@@ -84,11 +88,12 @@ class TestUsage(unittest.TestCase):
             os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
         self.session('agents/po-discord', [(dt.datetime.now(dt.timezone.utc).isoformat(), 'claude-opus-5-5', 1000, None)])
         env = {'HOME': self.home, 'PATH': os.path.join(self.home, 'bin') + ':/usr/bin:/bin', 'DISCORD_GENERAL_ID': '111',
-               'LIAISON_PAPERS': os.path.join(self.home, 'papers'), 'LIAISON_USAGE_RENDER': '/bin/false'}
+               'LIAISON_PAPERS': os.path.join(self.home, 'papers'), 'LIAISON_USAGE_RENDER': '/bin/false', 'LIAISON_HOME': self.home}
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(usage.main(['--dry-run'], env), 0)
-        self.assertIn('Proyectos Discord: 40% del plan (100% de lo usado): coordinación 40%.', out.getvalue())
+        self.assertIn('Proyectos Discord: 40% del plan, 100% de lo usado; fuera de Discord: 0%. Por proyecto: coordinación 40%.',
+                      out.getvalue())
         self.assertFalse(os.path.exists(log))
         self.assertEqual(usage.main([], dict(env, DISCORD_USAGE_CHANNEL='222')), 0)
         self.assertEqual(open(log).read().splitlines()[0], 'discord 222 -')
@@ -106,7 +111,7 @@ class TestUsage(unittest.TestCase):
             os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
         self.session('agents/po-discord', [(dt.datetime.now(dt.timezone.utc).isoformat(), 'claude-opus-5-5', 1000, None)])
         env = {'HOME': self.home, 'PATH': os.path.join(self.home, 'bin') + ':/usr/bin:/bin', 'DISCORD_GENERAL_ID': '111',
-               'LIAISON_PAPERS': os.path.join(self.home, 'papers')}
+               'LIAISON_PAPERS': os.path.join(self.home, 'papers'), 'LIAISON_HOME': self.home}
         return dict(env, LIAISON_USAGE_RENDER=os.path.join(self.home, 'bin', 'render')) if render else env
 
     def test_help_and_unknown_flags_post_nothing(self):
@@ -115,7 +120,7 @@ class TestUsage(unittest.TestCase):
             out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(usage.main(argv, env), code, argv)
-            self.assertIn('usage: discord-liaison usage [--dry-run]', out.getvalue())
+            self.assertIn('usage: discord-liaison usage [--dry-run|--render <out.mp4>]', out.getvalue())
         self.assertFalse(os.path.exists(self.log))
 
     def test_live_run_posts_the_video_with_a_one_line_caption(self):
@@ -147,6 +152,64 @@ class TestUsage(unittest.TestCase):
             self.assertEqual(os.listdir(os.path.join(self.home, 'papers', 'jobs', 'usage')), [])
             self.tearDown()
             self.setUp()
+
+    def test_changes_since_the_previous_post_with_split_and_no_negative_spend(self):
+        resets = dt.datetime(2026, 12, 8, 10, tzinfo=dt.timezone.utc)
+        prev = usage.snapshot(30.0, resets, 100.0, {'a': 30.0, 'b': 20.0, 'c': 10.0})
+        t = usage.render(40.0, resets, 100.0, {'a': 40.0, 'b': 20.0, 'c': 5.0}, prev)
+        self.assertEqual(t, 'Plan semanal: 40% usado (+10 desde el último post; reinicia mar 11:00). Proyectos Discord: '
+                            '26% del plan (+8), 65% de lo usado; fuera de Discord: 14% (+2). Por proyecto: '
+                            'a 16% (+7), b 8% (+2), c 2% (+0).')
+        self.assertNotIn('desde', usage.render(40.0, resets + dt.timedelta(days=7), 100.0, {'a': 1.0}, prev))
+
+    def test_otros_change_sums_its_buckets(self):
+        resets = dt.datetime(2026, 12, 8, 10, tzinfo=dt.timezone.utc)
+        old = {f'p{i}': float(10 - i) for i in range(7)}
+        new = dict(old, p6=6.0)
+        t = usage.render(10.0, resets, 100.0, new, usage.snapshot(10.0, resets, 100.0, old))
+        self.assertTrue(t.endswith('otros 1,1% (+0,2).'), t)
+
+    def test_live_run_keeps_the_figures_and_the_next_post_shows_changes(self):
+        env = self.fixture()
+        last = os.path.join(self.home, 'state', 'usage-last.json')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            usage.main(['--dry-run'], env)
+        self.assertFalse(os.path.exists(last))
+        self.assertEqual(usage.main([], dict(env, LIAISON_USAGE_RENDER='/bin/false')), 0)
+        saved = json.load(open(last))
+        self.assertEqual((saved['week'], saved['resets_at']), (40.0, '2026-12-08T09:59:59.952537+00:00'))
+        saved['week'], saved['plan']['coordinación'] = 35.0, 30.0
+        json.dump(dict(saved, disc=30.0), open(last, 'w'))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            usage.main(['--dry-run'], env)
+        self.assertIn('40% usado (+5 desde el último post;', out.getvalue())
+        self.assertIn('coordinación 40% (+10).', out.getvalue())
+
+    def test_render_flag_writes_the_mp4_and_posts_nothing(self):
+        env = self.fixture(render='printf "\\0\\0\\0\\x18ftypmp42" >"$2"')
+        mp4 = os.path.join(self.home, 'out.mp4')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(usage.main(['--render', mp4], env), 0)
+        self.assertTrue(os.path.getsize(mp4) > 0)
+        self.assertIn('Plan semanal: 40% usado', out.getvalue())
+        self.assertFalse(os.path.exists(self.log))
+        self.assertFalse(os.path.exists(os.path.join(self.home, 'state', 'usage-last.json')))
+
+    def test_matrix_renderer_parses_both_post_shapes(self):
+        """matrix_render needs numpy, absent from the liaison venv: parse under the system python3."""
+        here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'liaison')
+        texts = ['Plan semanal: 40% usado (+10 desde el último post; reinicia mar 11:00). Proyectos Discord: 26% del plan (+8), '
+                 '65% de lo usado; fuera de Discord: 14% (+2). Por proyecto: a b 16% (+7), c 2% (+0).',
+                 'Plan semanal: 40% usado (reinicia mar 11:00). Proyectos Discord: 20% del plan, 50% de lo usado; '
+                 'fuera de Discord: 20%. Por proyecto: alpha 12%.']
+        code = f'import sys, json; sys.path.insert(0, {here!r}); import matrix_render as m; print(json.dumps([m.parse(t) for t in {texts!r}]))'
+        got = json.loads(subprocess.run(['/usr/bin/python3', '-c', code], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual((got[0]['dweek'], got[0]['ddisc'], got[0]['out'], got[0]['dout']), ('+10', '+8', '14%', '+2'))
+        self.assertEqual(got[0]['rows'], [['a b', '16%', '+7'], ['c', '2%', '+0']])
+        self.assertEqual((got[1]['dweek'], got[1]['out'], got[1]['rows']), (None, '20%', [['alpha', '12%', None]]))
 
 
 if __name__ == '__main__':
