@@ -34,11 +34,11 @@ function seatCard(p, H) {
     `${crew(H)}<a class="btn msg" href="#chat?ch=${esc(dmOf(p.id))}" aria-label="${esc(msg)}" title="${esc(msg)}">${BUBBLE}</a></div>`;
 }
 
-/* The seat tree: the CEO on top (the desk pool under it), every deeper level as a grid under its parent. */
+/* The seat tree: the CEO on top (every floor's desk pool under it, floor by floor), every deeper level as a grid under its parent. */
 function tree(M) {
-  const rooms = M.rooms.filter((r) => r.kind === "seat"), pool = M.rooms.find((r) => r.kind === "pool");
+  const rooms = M.rooms.filter((r) => r.kind === "seat"), pool = M.rooms.filter((r) => r.kind === "pool").flatMap((r) => r.people);
   const sub = (id) => { const kids = rooms.filter((r) => r.people[0].raw.parent === id); return kids.length ? `<ol class="pos">` + kids.map((r) => `<li class="${esc(r.people[0].role)}">${seatCard(r.people[0], r.people.slice(1))}${sub(r.id)}</li>`).join("") + `</ol>` : ""; };
-  return `<ol class="otree">` + (M.ceo ? `<li class="ceo">${seatCard(M.ceo.people[0], pool ? pool.people : [])}${sub(M.ceo.id)}</li>` : "") + `</ol>`;
+  return `<ol class="otree">` + (M.ceo ? `<li class="ceo">${seatCard(M.ceo.people[0], pool)}${sub(M.ceo.id)}</li>` : "") + `</ol>`;
 }
 
 const staffState = (p) => (p.pose === "working" ? "running" : p.pose === "error" ? "error" : p.raw.on ? "asleep" : "off");
