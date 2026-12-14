@@ -34,6 +34,17 @@ is 'a new push with the same text shows again' "$(pc list --json | jq '[.[] | se
 pc resolve nomatch --fixed x --apply >/dev/null 2>&1; is 'no match exits 1' $? 1
 pc resolve 'disk full' --fixed '-x restarted' --apply >/dev/null 2>&1; is 'a note starting with a dash resolves' $? 0
 is 'the dashed note is recorded' "$(jq -r 'select(.fixed=="-x restarted").fixed' "$WORK/agents/log/notify-resolved.jsonl")" '-x restarted'
+mkdir -p "$WORK/agents/fx/logs"; : >"$WORK/agents/fx/BRIEF.md"
+printf 'start\tend\texit\tseconds\tcost\n%s\t%s\t1\t60\t\n' "$t1" "$t2" >"$WORK/agents/fx/logs/index.tsv"
+is 'a failed agent run is listed as kind agent' "$(pc list --json | jq -r '.[] | select(.kind == "agent") | .text')" 'agent fx exit 1'
+out=$(pc resolve 'agent fx exit 1' --fixed 'T0 agent fix' --apply)
+aundo=$(sed -n 's/^rollback: pc undo //p' <<<"$out")
+is 'resolved agent run leaves the list' "$(pc list --json | jq '[.[] | select(.kind == "agent")] | length')" 0
+"$BIN/pc-undo" "$aundo" --apply >/dev/null
+is 'undo reopens the agent run' "$(pc list --json | jq '[.[] | select(.kind == "agent")] | length')" 1
+pc resolve 'agent fx exit 1' --fixed again --apply >/dev/null
+printf '%s\t%s\t1\t60\t\n' "$t2" "$(date -d '-1 minutes' +%Y-%m-%dT%H:%M:%S%:z)" >>"$WORK/agents/fx/logs/index.tsv"
+is 'a later failed run shows again' "$(pc list --json | jq '[.[] | select(.kind == "agent")] | length')" 1
 HOME=$REAL_HOME; is 'real notify.log, resolved ledger and changes.jsonl untouched' "$(real_sum)" "$before"
 [ $bad = 0 ] && echo 'PASS pc-need' || echo 'FAIL pc-need'
 exit $bad

@@ -44,3 +44,31 @@ class NeedResolve(unittest.TestCase):
 
     def test_need_carries_its_id(self):
         self.assertEqual(system.verdict({}, [], [A])["needs"][0]["id"], system.push_key(A))
+
+
+R = {"name": "code-review", "last": {"end": "2026-12-12T06:45:00+01:00", "exit": "1"}}
+
+
+class AgentExitResolve(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.home, "agents/log"))
+        self.p = mock.patch.object(system, "HOME", self.home)
+        self.p.start()
+
+    def tearDown(self):
+        self.p.stop()
+
+    def needs(self, ag):
+        return system.verdict({}, ag, [])["needs"]
+
+    def test_failed_run_needs_you_with_an_id(self):
+        n = self.needs([R])
+        self.assertEqual([(x["kind"], x["text"], x["id"]) for x in n], [("agent", "agent code-review exit 1", system.agent_key(R))])
+
+    def test_resolved_failed_run_is_skipped(self):
+        with open(os.path.join(self.home, system.RESOLVED), "a") as f:
+            f.write(json.dumps({"ts": "x", "key": system.agent_key(R), "state": "resolved"}) + "\n")
+        self.assertEqual(self.needs([R]), [])
+        later = {"name": "code-review", "last": {"end": "2026-12-19T06:45:00+01:00", "exit": "1"}}
+        self.assertEqual([x["text"] for x in self.needs([later])], ["agent code-review exit 1"])

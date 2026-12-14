@@ -366,8 +366,13 @@ def push_key(e):
     return hashlib.sha1((e["t"] + "\t" + e["text"]).encode()).hexdigest()[:10]
 
 
+def agent_key(a):
+    """Stable id of one failed agent run: the first 10 hex of sha1 over its name and end time."""
+    return hashlib.sha1(("agent\t" + a["name"] + "\t" + a["last"].get("end", "")).encode()).hexdigest()[:10]
+
+
 def resolved():
-    """Push keys whose latest line in the resolved ledger (written by `pc need`) says resolved."""
+    """Push and agent-run keys whose latest line in the resolved ledger (written by `pc need`) says resolved."""
     state = {}
     try:
         lines = open(os.path.join(HOME, RESOLVED)).read().splitlines()
@@ -396,12 +401,12 @@ def verdict(st, ag, ev, todos=()):
             if v.get("state") == "FAIL":
                 needs.append({"kind": "fail", "text": "%s.%s" % (sec, k), "since": datetime.now().strftime("%Y-%m-%d")})
     for a in ag:
-        if a["last"].get("exit") not in (None, "", "0"):
+        if a["last"].get("exit") not in (None, "", "0") and agent_key(a) not in done:
             if any(n["kind"] == "push" and n["text"] == "agent %s failed (exit %s)" % (a["name"], a["last"]["exit"])
                    and a["last"].get("end") and datetime.fromisoformat(n["t"]) >= datetime.fromisoformat(a["last"]["end"])
                    for n in needs):
                 continue
-            needs.append({"kind": "agent", "text": "agent %s exit %s" % (a["name"], a["last"]["exit"]), "since": a["last"].get("end", "")})
+            needs.append({"kind": "agent", "text": "agent %s exit %s" % (a["name"], a["last"]["exit"]), "since": a["last"].get("end", ""), "id": agent_key(a)})
     bad = [(n["kind"] + ": " + n["text"][:80]) if n["kind"] in ("ask", "todo") else n["text"] for n in needs]
     return {"ok": not needs, "problems": bad, "asks": asks, "needs": needs}
 
