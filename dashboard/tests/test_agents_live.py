@@ -4,6 +4,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from dash import cache
 from dash.services import agents
+import chat_wake  # noqa: E402
 
 
 def jl(path, rows, mode="w"):
@@ -339,6 +340,7 @@ class ClaimsProtected(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.saved = agents.CLAIMS
         agents.CLAIMS = os.path.join(self.tmp.name, "FILE-CLAIMS.md")
+        chat_wake._protected.clear()
         open(agents.CLAIMS, "w").write("# board\n- T1 \u00b7 ~/pp/moodle/a.php  ~/agents/x.py /srv/pp \u00b7 2026-11-10 10:00\n"
                                        "- T2 \u00b7 lib/org.py \u00b7 2026-11-10 10:01\n")
 
@@ -358,6 +360,28 @@ class ClaimsProtected(unittest.TestCase):
         with mock.patch.object(agents.protectedlib, "eres", down):
             self.assertEqual(agents.claims(), ["T1 \u00b7 [path]  [path] [path] \u00b7 2026-11-10 10:00",
                                                "T2 \u00b7 [path] \u00b7 2026-11-10 10:01"])
+
+
+class ProtectedOnce(unittest.TestCase):
+    def test_refreshes_run_protected_once_until_config_changes(self):
+        """org, agents and claims share one `protected eres path` run until config.env changes."""
+        from dash.services import org as org_svc
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cfg, board = os.path.join(tmp.name, "config.env"), os.path.join(tmp.name, "FILE-CLAIMS.md")
+        open(cfg, "w").write("PROTECTED_PROJECTS=\n")
+        open(board, "w").write("- T1 \u00b7 ~/x \u00b7 now\n")
+        calls = []
+        chat_wake._protected.clear()
+        with mock.patch.dict(os.environ, HARNESS_CONFIG=cfg, CLAUDE_SESSIONS_DIR=tmp.name), mock.patch.object(agents, "CLAIMS", board), \
+                mock.patch.object(agents.protectedlib, "eres", lambda kind: calls.append(kind) or []), \
+                mock.patch.object(org_svc.org, "seats", lambda: []):
+            for _ in range(2):
+                org_svc.org_payload(), agents.live_sessions(), agents.claims()
+            self.assertEqual(calls, ["path"])
+            os.utime(cfg, ns=(0, 0))
+            agents.claims()
+            self.assertEqual(calls, ["path", "path"])
 
 
 if __name__ == "__main__":

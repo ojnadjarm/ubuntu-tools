@@ -7,6 +7,7 @@ from dash.services import system
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "lib"))
 import agent_ends  # noqa: E402
+import chat_wake  # noqa: E402
 import org  # noqa: E402
 import sessions  # noqa: E402
 import protectedlib  # noqa: E402
@@ -251,7 +252,7 @@ def newest_session():
 def live_sessions():
     """Live Claude sessions from the registry (lib/sessions.py), [] when it cannot be read."""
     try:
-        return sessions.live()
+        return sessions.live(paths=chat_wake.protected_paths)
     except Exception:
         return []
 
@@ -317,7 +318,7 @@ def claims():
     if not os.path.exists(CLAIMS):
         return []
     try:
-        pairs = protectedlib.eres("path")
+        pairs = chat_wake.protected_paths()
     except Exception:
         pairs = None
 

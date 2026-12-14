@@ -90,13 +90,14 @@ def _started_by(reg):
     return "owner" if reg.get("entrypoint") == "cli" else reg.get("entrypoint")
 
 
-def live(directory=None, seats=None):
+def live(directory=None, seats=None, paths=lambda: protectedlib.eres("path")):
     """Live sessions sorted by pid; a session in a protected folder (or any, if the matcher fails) is {seat, state, since},
     its seat the pull seat named after the project; on/off comes from the registry and /proc only. Any other session sits
-    under the seat of its nearest session ancestor holding one (the seat that started it), else is placed by folder."""
+    under the seat of its nearest session ancestor holding one (the seat that started it), else is placed by folder.
+    paths: the protected path EREs reader (a memo in long-lived callers)."""
     seats = org.seats() if seats is None else seats
     try:
-        protected = protectedlib.eres("path")
+        protected = paths()
     except Exception:
         protected = None
     rows, free = [], {}

@@ -6,6 +6,7 @@ from dash.routes import route
 from dash.services.sites import trusted
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "lib"))
+import chat_wake  # noqa: E402
 import org  # noqa: E402
 import sessions  # noqa: E402
 
@@ -19,7 +20,7 @@ def tilde(p):
 
 def org_payload():
     """{seats, sessions, hidden}: hidden = registry files that are not a live session (ended, unreadable)."""
-    live = sessions.live()
+    live = sessions.live(paths=chat_wake.protected_paths)
     for s in live:
         if "cwd" in s:
             s["cwd"] = tilde(s["cwd"])
