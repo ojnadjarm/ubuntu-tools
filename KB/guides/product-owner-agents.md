@@ -44,7 +44,7 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   `AGENT_PROMPT_APPEND` makes agent-run put it after BRIEF.md in the prompt (`state/prompt.md`). Each file is cut at
   `PO_PACK_CAP` (8 KB: every capped state file fits whole) at a line, with a pointer; po-carlos's pack is ~10 KB. The
   brief's "Answer first" block (COMMON.md, hand-copied into po-discord): the pack is the state, an owner chat message's
-  first tool call is the `chat post` answer, bookkeeping after it in one call, `current/` is po-run's to file. Fixture
+  first tool call is the `chat post` answer, bookkeeping after it in one call, `current/` is po-run's to file (said under the pack's requests heading). Fixture
   measure (one opus run each, "is anything running?"): reply 20.1 s -> 4.4 s, tool calls 5 -> 2; what is left is the
   CLI cold start and the first model turn (~3 s). Evidence: `$AGENT_WORK/evidence/T2270/`.
 - No plan-usage stop (owner ruling 2, T1754): po-run reads no plan usage; a stop or a burn is his call. `po-status`
@@ -204,7 +204,7 @@ bash ~/agents/bin/tests/po.test.sh      # fixture: bwrap no-net, fake ntfy, fake
   unit's cgroup first.
 
 ## Links
-- Code: `~/agents/bin/po-{ask,run,new,status,push,picks,context,work}`, `bin/outbox-post`, `bin/spawn-gate`, `bin/polib.sh`, `lib/po_cap.py`, `discord-liaison/liaison/managers.py`, `bin/discord-hire`, `bin/deploy-lock`, `units/po@.{path,service}`,
+- Code: `~/agents/bin/po-{ask,run,new,status,push,picks,context,work}`, `bin/outbox-post`, `bin/spawn-gate`, `bin/polib.sh`, `lib/po_count.py`, `discord-liaison/liaison/managers.py`, `bin/discord-hire`, `bin/deploy-lock`, `units/po@.{path,service}`,
   `units/po-picks.service`, `po-template/` (`MANAGER.tmpl.md`), `discord-liaison/liaison/po.py`
 - Tests: `bin/tests/po.test.sh`, `bin/tests/po-pack.test.sh` (T2270), `bin/tests/brief-check.test.sh` (section 8, T2076), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
 - Design: `~/agent-work/research/2026-10-27/T1410/PLAN.md`; manager context `~/agent-work/research/2026-11-10/T1557/PLAN.md`; pilot `~/agents/po-mooblox/`
