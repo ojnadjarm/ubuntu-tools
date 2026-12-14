@@ -1,7 +1,6 @@
 /* Light surfaces of every chunk in one draw: city windows (a top-floor pane, k[2] = 1, opens on the sky over a low skyline), dot-matrix signs and holo screens; the clock moves only on drawn frames. */
 import * as T from "../../../vendor/three.sub.js";
 
-export const WINDOW = 0, DOT = 2, HOLO = 3;
 const VS = `attribute vec4 aK; attribute vec3 aCol; varying vec2 vUv; varying vec4 vK; varying vec3 vCol;
 void main(){ vUv = uv; vK = aK; vCol = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FS = `precision highp float;

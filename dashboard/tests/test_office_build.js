@@ -35,6 +35,7 @@ const tinted = (lamps, col) => lamps.filter((l) => same(l.col, col));
   }
   assert.ok(verts >= 100000 && verts <= 150000, "total vertices between 100,000 and 150,000, got " + verts);
   assert.ok(all[0].quads.some((q) => q.kind === WINDOW), "the hall has city windows");
+  assert.ok(!/\bWINDOW\s*=/.test(fs.readFileSync(path.join(__dirname, "../static/next/js/office/gl/fx.js"), "utf8")), "quad kinds are declared once, in build/props.js");
 
   const actors = all.flatMap((c) => c.actors), people = rooms.flatMap((r) => r.people);
   assert.strictEqual(new Set(actors.map((a) => a.id)).size, actors.length, "one creature per id");
