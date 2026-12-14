@@ -49,6 +49,7 @@ ev 'pack: RUNS last 20 lines' 'grep -qx "run line 30" <<<"$pack" && grep -qx "ru
 ev 'pack: ledger last 40 lines' 'grep -qx -- "- ledger line 50" <<<"$pack" && grep -qx -- "- ledger line 11" <<<"$pack" && ! grep -qx -- "- ledger line 10" <<<"$pack"'
 ev 'pack: context: lines of REPORT.md, nothing else of it' 'grep -qx "context: PROJECT.md too big" <<<"$pack" && ! grep -qx "other" <<<"$pack"'
 ev 'pack: po-work list' 'grep -qx "T9001 running fixture job" <<<"$pack"'
+ev 'pack: the requests heading says current/ is read-only and po-run files it (TSP-080)' 'sed -n "/^## Requests in current\//{n;p;q}" <<<"$pack" | grep -q "read-only.*po-run files"'
 ev 'pack: no REPO section without REPO.md, no Discord rules for a plain PO' '! grep -q "^## REPO\|^## Discord rules" <<<"$pack"'
 echo "HEAD abc" >"$P/state/REPO.md"; mkdir -p "$MEMORY_HOME/domains/fx/inbox"
 echo "card of fx" >"$MEMORY_HOME/domains/fx/DOMAIN.md"; echo "note to fold" >"$MEMORY_HOME/domains/fx/inbox/n1.md"

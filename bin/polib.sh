@@ -47,6 +47,7 @@ po_pack() {
   printf 'Your state at the start of this run, read for you by po-run: do not read these files again; open one only where\n'
   printf 'the pack says it was cut, or for what it does not hold.\n'
   printf '\n## Requests in current/ (oldest first)\n'
+  printf '`current/` is read-only in this run: po-run files each request to `done/` after you exit; do not move or edit them.\n'
   for f in "$d"/current/*.md; do [ -e "$f" ] && po_cut "request $(basename "$f")" "$f"; done
   for f in "$mem"/inbox/*; do [ -f "$f" ] && po_cut "memory inbox note to fold" "$f"; done
   card="$mem/DOMAIN.md"; [ -r "$card" ] || card="$d/state/PROJECT.md"
