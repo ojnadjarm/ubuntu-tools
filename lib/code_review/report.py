@@ -9,7 +9,8 @@ import subprocess
 import time
 
 from .backups import manifest, restore
-from .common import BACKUPS, DATE, FIXTURE, ME, STATE, TOOLSMITH, TS_REL, absp, current_run, die, rel, run_dir
+from .common import (AGENTS, BACKUPS, DATE, FIXTURE, HOME, ME, STATE, TOOLSMITH, TS_REL, absp, current_run, die, rel,
+                     run_dir)
 
 _core = importlib.util.spec_from_file_location(
     'audit_log', os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'hooks', 'audit-log.py'))
@@ -175,6 +176,77 @@ def cmd_finish(a):
     print('\n'.join(lines + ['publish and push: code-review deliver (run by the sandbox wrapper after the session)']))
 
 
+def git(*args, text=True):
+    return subprocess.run(['git', '-C', AGENTS, *args], capture_output=True, text=text)
+
+
+def repo_kind():
+    """'personal' for the real ~/agents repo, 'fixture' for a fixture repo whose remotes all live in the fixture, else ''."""
+    top = git('rev-parse', '--show-toplevel').stdout.strip()
+    if not top or os.path.realpath(top) != os.path.realpath(AGENTS):
+        return ''
+    if not FIXTURE:
+        return 'personal'
+    urls = git('remote', '-v').stdout.split()[1::3]
+    return 'fixture' if all(os.path.realpath(u).startswith(os.path.realpath(HOME) + '/') for u in urls) else ''
+
+
+def commit_fixes(run):
+    """One commit per verified fix in ~/agents, then one push; a path another fix, an earlier or a later edit also changed is skipped."""
+    if os.environ.get('CR_SANDBOX') or not repo_kind():
+        return ''
+    try:
+        items = json.load(open(os.path.join(run_dir(run), 'result.json')))['items']
+    except (OSError, ValueError, KeyError, TypeError):
+        return ''
+    bases = {os.path.dirname(m): manifest(os.path.dirname(m)) for m in glob.glob(os.path.join(BACKUPS, run, '*', 'MANIFEST.tsv'))
+             if not os.path.exists(os.path.join(os.path.dirname(m), 'RESTORED'))}
+    uses = {}
+    for rows in bases.values():
+        for _, r in rows:
+            uses[r] = uses.get(r, 0) + 1
+    root = os.path.realpath(AGENTS) + '/'
+    done, skipped, failed = 0, [], []
+    for i in items:
+        base = os.path.join(BACKUPS, run, str(i.get('id')))
+        if i.get('merged_into') or i.get('verdict') != 'confirmed' or i.get('status') != 'fixed' or base not in bases or \
+                not os.path.exists(os.path.join(base, 'VERIFIED')):
+            continue
+        verified = os.path.getmtime(os.path.join(base, 'VERIFIED'))
+        paths, new = [], []
+        for kind, r in bases[base]:
+            live = os.path.join(HOME, r)
+            g = os.path.realpath(live)[len(root):]
+            was = git('show', f'HEAD:{g}', text=False)
+            ok = os.path.realpath(live).startswith(root) and uses[r] == 1 and kind != 'dir' and \
+                not (os.path.lexists(live) and os.lstat(live).st_mtime > verified) and \
+                (was.returncode != 0 if kind == 'absent' else
+                 was.returncode == 0 and was.stdout == open(os.path.join(base, 'files', r), 'rb').read())
+            if not ok:
+                skipped.append(r)
+            elif git('status', '--porcelain', '--', g).stdout.strip():
+                paths.append(g)
+                new += [g] if kind == 'absent' else []
+        if not paths:
+            continue
+        title = re.sub(r'\s+', ' ', str(i.get('title') or ''))[:100]
+        msg = f'{i["id"]}: {title}' if i.get('kind') == 'toolsmith' else f'code-review {run} {i["id"]}: {title}'
+        if new:
+            git('add', '--', *new)
+        if git('commit', '-q', '-m', msg, '--', *paths).returncode:
+            failed.append(str(i['id']))
+        else:
+            done += 1
+    line = f'committed {done} · skipped {len(skipped)}' + (f' ({", ".join(skipped)})' if skipped else '')
+    if failed:
+        line += ' · commit failed: ' + ', '.join(failed)
+    if done:
+        p = git('push', '-q')
+        if p.returncode:
+            line += ' · push failed: ' + (p.stderr.strip().splitlines() or ['?'])[-1][:120]
+    return line
+
+
 def cmd_deliver(a):
     """Publish the findings doc and send the one weekly push; runs outside the sandbox, after the session."""
     rdir = run_dir()
@@ -187,6 +259,14 @@ def cmd_deliver(a):
     if os.path.exists(mark) and os.path.getmtime(mark) >= box.get('at', 0):
         print('deliver: already delivered')
         return
+    done = os.path.join(rdir, 'committed')
+    if not os.path.exists(done):
+        open(done, 'w').write(commit_fixes(current_run()) + '\n')
+    line = open(done).read().strip()
+    if line:
+        for p in (box['doc'], os.path.join(ME, 'REPORT.md')):
+            open(p, 'a').write(line + '\n')
+        box['msg'] += ' · ' + line.split(' (')[0].replace(' ·', ',')
     link = publish(box['doc'])
     sent = os.path.join(rdir, 'pushed')
     why = not_run(rdir, a.since) if a.since else ''

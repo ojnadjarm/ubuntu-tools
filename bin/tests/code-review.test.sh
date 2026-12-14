@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # T74: code-review helper, swarm control flow (canned agents), sandbox, roster and kill switch — fixtures only, no model.
 # Every write goes to a temp fixture home (CR_HOME) or a fixture under code-review/state/selftest/; systemctl and
-# notify-owner are shims for the roster checks (FLEET.md §5.6). The real agents-stop is never run; no git verb is run.
+# notify-owner are shims for the roster checks (FLEET.md §5.6). The real agents-stop is never run; git commits and pushes only in a temp repo with a local bare remote.
 set -uo pipefail
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(cd "$BIN/.." && pwd)"
@@ -451,6 +451,33 @@ if [[ "$KR" != "$WORK"/* || "$KB" != "$WORK"/* ]]; then no "run folder $KR outsi
     jq -e '.error | test("timeout or crash")' "$KR/result.json" >/dev/null; } &&
     ok || no "rc=$rc $(tr '\n' '|' <"$DH/agents/code-review/REPORT.md") $(cat "$dnl" 2>/dev/null)"
 fi
+
+# TSP-085: deliver commits each verified fix on a temp repo with a local bare remote; a hand-edited path is skipped.
+t "deliver: 2 verified fixes + 1 hand edit → 2 commits, 1 skipped, 1 push"
+GH="$WORK/git"; GA="$GH/agents"; python3 "$CR/selftest/build.py" "$GH" >/dev/null; real_head="$(git -C "$ROOT" rev-parse HEAD)"
+git init -q --bare -b main "$GH/remote.git"
+{ git -C "$GA" init -q -b main && git -C "$GA" config user.email fx@fixture.invalid && git -C "$GA" config user.name fixture &&
+  git -C "$GA" add -A && git -C "$GA" commit -qm base && git -C "$GA" remote add origin "$GH/remote.git" &&
+  git -C "$GA" push -q -u origin main; } >/dev/null 2>&1
+printf '#!/bin/sh\necho push >>"%s"\n' "$GH/pushes" >"$GH/remote.git/hooks/post-receive"; chmod +x "$GH/remote.git/hooks/post-receive"
+CR_HOME="$GH" cr prep >/dev/null 2>&1; grun="$(cat "$GA/code-review/state/current-run")"
+GB="$GH/agent-work/backups/code-review/$grun"; GR="$GH/agent-work/code-review/runs/$grun"
+CR_HOME="$GH" cr backup F01 "$GA/bin/log-size" >/dev/null; CR_HOME="$GH" cr backup F02 "$GA/bin/orbit-lite" "$GA/bin/disk-report" >/dev/null
+for f in log-size orbit-lite disk-report; do echo "# fix" >>"$GA/bin/$f"; touch -d '-2 minutes' "$GA/bin/$f"; done
+for f in F01 F02; do : >"$GB/$f/VERIFIED"; touch -d '-1 minute' "$GB/$f/VERIFIED"; done
+echo '# hand edit' >>"$GA/bin/disk-report"; echo '# other work' >>"$GA/bin/old-sweeper"
+printf '%s\n' '{"found":2,"items":[{"id":"F01","title":"log-size off by one","file":"agents/bin/log-size","kind":"bug","verdict":"confirmed","status":"fixed"},
+{"id":"F02","title":"orbit-lite quoting","file":"agents/bin/orbit-lite","kind":"bug","verdict":"confirmed","status":"fixed"}]}' >"$GR/result.json"
+CR_HOME="$GH" cr finish >/dev/null; CR_HOME="$GH" cr deliver >/dev/null; CR_HOME="$GH" cr finish >/dev/null; CR_HOME="$GH" cr deliver >/dev/null
+subj="$(git -C "$GH/remote.git" log --format=%s main | tr '\n' '|')"
+{ [ "$subj" = "code-review $grun F02: orbit-lite quoting|code-review $grun F01: log-size off by one|base|" ] &&
+  [ "$(git -C "$GA" show --name-only --format= HEAD)" = bin/orbit-lite ] && [ "$(wc -l <"$GH/pushes")" = 1 ] &&
+  [ "$(git -C "$GA" status --porcelain -- bin | tr '\n' '|')" = " M bin/disk-report| M bin/old-sweeper|" ] &&
+  grep -qx 'committed 2 · skipped 1 (agents/bin/disk-report)' "$GA/code-review/REPORT.md" &&
+  grep -q 'committed 2, skipped 1' "$GA/code-review/state/outbox/notify.log" &&
+  case "$(git -C "$GA" remote get-url origin)" in "$GH"/*) true ;; *) false ;; esac &&
+  ! git -C "$ROOT" log --format=%s "$real_head"..HEAD | grep -q "code-review $grun"; } &&
+  ok || no "$subj pushes=$(cat "$GH/pushes" 2>/dev/null | wc -l) $(tr '\n' '|' <"$GA/code-review/REPORT.md")"
 
 # swarm.js control flow with canned agents: dedup, seen-skip, refute, routing, per-area serial fixes.
 mkdir -p "$H/moodle-harness/skills/x"
