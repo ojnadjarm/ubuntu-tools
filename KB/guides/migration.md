@@ -1,6 +1,6 @@
 # Migrate this machine to new hardware: rebuild from the runbook, check drift with machine-inventory
 
-Index: rebuild this box on new hardware from `KB/runbooks/migration.md` (base install → packages → /etc → units → fleet → secrets → data → verify); `machine-inventory` lists what we changed (etckeeper + dpkg), `--check` fails on drift the doc does not mention (T246) · triggers: migrate, migration, new hardware, new laptop, rebuild, reinstall, clone machine, move machine, disaster recovery, inventory, machine-inventory, etckeeper, drift, system changes, what did we change, gaps, user units · verified 2026-10-20
+Index: rebuild this box on new hardware from `KB/runbooks/migration.md` (base install → packages → /etc → units → fleet → secrets (vault: `vault/install`, `secret reissue --all`) → data → verify); `machine-inventory` lists what we changed (etckeeper + dpkg), `--check` fails on drift the doc does not mention (T246) · triggers: migrate, migration, new hardware, new laptop, rebuild, reinstall, clone machine, move machine, disaster recovery, inventory, machine-inventory, etckeeper, drift, system changes, what did we change, gaps, user units · verified 2026-12-12
 Not for: one service down (`KB/runbooks/<service>.md`).
 
 ## Pitfalls
