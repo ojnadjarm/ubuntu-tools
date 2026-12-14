@@ -37,8 +37,10 @@ Ticket: T74 · Last verified: 2026-10-20 (T1005: split into runner + `lib/code_r
   `finish` restores any "fixed" item without it and reports it `unverified`.
 - **Usefulness, never usage counts**: `retire --why broken|duplicate|superseded|obsolete`; duplicate/superseded also
   need `--by <item>` and a side-by-side `--proof`; no references (units, crontabs, docs, code); not claimed.
-- Output: `REPORT.md` 5 lines, `state/runs/<run>/findings.md` (secrets redacted), `outbox.json`; `deliver` publishes
+- Output: `REPORT.md` 5 lines, `~/agent-work/code-review/runs/<run>/findings.md` ($CODE_REVIEW_PAPERS, T1603) (secrets redacted), `outbox.json`; `deliver` publishes
   with `plan-publish` and sends one push per run (`pushed`/`delivered` markers).
+- Commit step (TSP-085): `deliver` first commits each verified fix in `~/agents` (`code-review <run> F<nn>: <title>`,
+  `-- <paths>`) and pushes once; a path two fixes share, edited after `VERIFIED` or with foreign lines is skipped and named.
 
 ## Exact commands
 ```bash
