@@ -17,7 +17,8 @@ invoices, ~/.config/pc-harness, ~/.claude minus projects/ plus every memory/, ag
 decisions, owner, agents/state, `$CLAIMS_SNAP`; no Moodle dumps: throwaway test sites, owner 2026-12-07, T2440)
 -> tier 2 (rest of agent-work minus tmp/scratch, and
 transcripts), newest first while the raw size stays under 60 % of `FLEET_BACKUP_BUDGET_MB` minus tier 1 ->
-`restic backup --tag nightly` -> `forget --keep-daily 7 --keep-weekly 4 --prune` -> `state/fleet-backup/last-ok`
+`restic backup --tag nightly` -> `forget $FLEET_BACKUP_KEEP --prune` (config.env: `--keep-last 1`, owner 2026-12-04,
+never raise it unasked; the code default `--keep-daily 7 --keep-weekly 4` applies only when unset) -> `state/fleet-backup/last-ok`
 (read by `pc status`: `backup_age`, red after 7 days). Skipped tier-2 paths: `state/fleet-backup/last-skipped.txt`.
 Protected projects (`protected entries path|text|container`) are filtered by name before any stat (strace: 0 touches).
 
@@ -79,7 +80,7 @@ it never makes a new password for an existing repo.
   first run backed them up (strace caught it). Mirrors of every protected path are now excluded anywhere
   (`--exclude=**/<path under home>`), and sizes come from a scandir walker, because du and find stat what they skip.
 - `protected entries path` runs `readlink -m`, which stats the protected paths (strace: 2 statx on run 2); fleet-backup
-  expands the config words lexically instead.
+  reads `protected words path` instead (lexical ~/$HOME expansion, no stat).
 - `! a | grep -q x` under `set -o pipefail` passes when it should fail (grep -q closes the pipe, `a` gets SIGPIPE):
   the strace assertion counts with `grep -c` instead; a negative control (old code) now fails it.
 - restic picks the parent snapshot by host+paths: tier 2 paths shift, so run 2 had no parent and re-read 11 G
