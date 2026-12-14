@@ -73,6 +73,9 @@ EOF
 fx() { env -i PATH="$PATH" HOME="$H" USER="$USER" XDG_RUNTIME_DIR="$WORK" HARNESS_CONFIG="$WORK/config.env" \
   HARNESS_HOME="$H/agents" AGENT_WORK="$H/agent-work" HARNESS_CONTEXT_DIR="$H/.claude" "$@"; }
 
+# Static: one lexical expansion rule, the one in bin/protected.
+ok "protected: paths come from protected words path, no own expansion loop" 'grep -q "protected\" words path" "$FB" && ! grep -q _protected_words "$FB"'
+
 stick "$LBL" 64; M="$MP"
 # Selftest: the fixture stick is a loop device under our label, HOME and the password live in the fixture.
 ok "selftest: fake stick is a loop device" '[ -n "$M" ] && findmnt -n -o SOURCE "$M" | grep -q "^/dev/loop"'

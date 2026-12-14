@@ -68,16 +68,9 @@ password() {
 same_key() { [ -r "$2" ] && cmp -s <(tr -d '\r\n' <"$1") <(tr -d '\r\n' <"$2"); }
 
 # Protected paths, words and env-dir globs, read once. Paths are expanded lexically: `protected entries path`
-# runs readlink -m, which stats the protected paths themselves.
+# runs readlink -m, which stats the protected paths themselves; `protected words path` does not.
 . "$BIN/pclib.sh"
-_ppaths() {
-  local n w
-  for n in $(protected_projects); do
-    while IFS= read -r w; do [ -n "$w" ] && { w=${w/#\~/$HOME}; w=${w//\$HOME/$HOME}; printf '%s\n' "${w%/}"; }; done \
-      < <(_protected_words path "$n")
-  done
-}
-mapfile -t P_PATHS < <(_ppaths)
+mapfile -t P_PATHS < <("$BIN/protected" words path)
 mapfile -t P_WORDS < <(protected_entries text)
 mapfile -t P_GLOBS < <(protected_entries container)
 
