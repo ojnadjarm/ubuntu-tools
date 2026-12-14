@@ -24,7 +24,8 @@ power=$(awk '{print $1}' <<<"$st"); batt=$(awk '{print $2}' <<<"$st" | tr -d '%'
 swap=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{if (t > 0) printf "%d", 100*(t-f)/t}' "${PC_PROC:-/proc}/meminfo" 2>/dev/null)
 
 doc=$(pc doctor --quick --json 2>/dev/null)
-fails=$(jq -r '.[] | select(.status == "FAIL") | "\(.name) = \(.detail)"' <<<"$doc" 2>/dev/null) || die "pc doctor --quick --json gave no JSON"
+jq -e 'type == "array"' <<<"$doc" >/dev/null 2>&1 || die "pc doctor --quick --json gave no JSON"
+fails=$(jq -r '.[] | select(.status == "FAIL") | "\(.name) = \(.detail)"' <<<"$doc")
 
 tok=$(agents-log --tokens --since 24h --by kind 2>/dev/null) || die "agents-log --tokens failed"
 total=$(awk '$1 == "TOTAL" {printf "%s turns, mean ctx %s, cacheR %s M, out %s k", $2, $3, $4, $5; exit}' <<<"$tok")

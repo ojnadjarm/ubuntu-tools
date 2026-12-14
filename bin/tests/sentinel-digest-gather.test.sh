@@ -19,7 +19,8 @@ cat >"$ST/pc" <<EOS
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "status --brief") echo "AC 59% lid=closed disk=49% smart=PASSED wear=7% bhealth=72% FAIL=none" ;;
-  "doctor --quick") [ -e "$SB/doctor-broken" ] && { echo oops; exit 1; }
+  "doctor --quick") [ -e "$SB/doctor-empty" ] && exit 3
+    [ -e "$SB/doctor-broken" ] && { echo oops; exit 1; }
     echo '[{"status":"OK","name":"env","detail":"fine"},{"status":"FAIL","name":"roster","detail":"MISMATCH fixture"}]' ;;
 esac
 EOS
@@ -48,4 +49,6 @@ gather; is 'a second run the same day adds no history line' "$(grep -c "^$(date 
 rm -f "$SB/push.log"; gather --dry-run >"$SB/dry"; ev 'dry-run: no push' '[ ! -e "$SB/push.log" ]'
 touch "$SB/doctor-broken"; gather; rc=$?
 ev 'a broken doctor: exit 1, no push, the reason on stderr' '[ "$rc" = 1 ] && [ ! -e "$SB/push.log" ] && grep -q "pc doctor" "$SB/err"'
+rm -f "$SB/doctor-broken"; touch "$SB/doctor-empty"; gather; rc=$?
+ev 'a doctor that prints nothing: exit 1, no push' '[ "$rc" = 1 ] && [ ! -e "$SB/push.log" ] && grep -q "pc doctor" "$SB/err"'
 exit $bad
