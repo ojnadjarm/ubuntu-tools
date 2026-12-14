@@ -231,11 +231,16 @@ sudo tailscale up --ssh                 # owner: log in, then in the admin conso
 
 ## 9. Secrets (S — copy, never print)
 
-`~/agents/secrets/ntfy.env`, `~/agents/secrets/spotify.env`, `~/agents/secrets/spotify-token.json` (mode 600; arrive with step 7),
-`/etc/agents/ntfy.env` (root 600, from the bundle), `~/.claude/.credentials.json` (or log in again with `claude`), `~/.ssh/id_ed25519`
-+ `authorized_keys`, Wi-Fi PSKs (rejoin), Tailscale node key (re-auth, step 8), `~/.config/pc-harness/config.env` (topic names, not tokens),
-the Eye's own config under `~/.config/dark-eye/`.
-- **Verify:** `stat -c '%a %n' ~/agents/secrets/*` all `600`; `notify-owner "T246 migration test"` arrives on the phone (owner confirms).
+The fleet-vault values (`/etc/credstore.encrypted/fleet.*`) are sealed to the old box's TPM and do not open here: re-issue them
+(`~/agents/secrets` is retired, T1634; guide `secrets-vault`).
+```bash
+sudo -n ~/agents/vault/install --apply          # broker: user fleet-vault, /opt/fleet-vault, /etc/fleet-vault, units, /vault page
+sudo -n ~/agents/vault/install-backup --apply   # fleet-backup-run.service
+secret reissue --all                            # checklist: vault rows (owner: `secret replace <name>`) and tool credentials (Claude login, ssh key, gh, Tailscale node)
+```
+Also: `/etc/agents/ntfy.env` (root 600, from the bundle; root alarm units), `~/.ssh/authorized_keys`, Wi-Fi PSKs (rejoin),
+`~/.config/pc-harness/config.env` (topic names, not tokens), the Eye's own config under `~/.config/dark-eye/`.
+- **Verify:** `secret list` shows every vault row `sealed`; `secret notify "T246 migration test"` arrives on the phone (owner confirms).
 
 ## 10. Moodle environments
 
