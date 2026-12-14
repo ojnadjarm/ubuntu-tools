@@ -5,6 +5,7 @@ import { store } from "../store.js";
 import { verdict } from "../verdict.js";
 import { placer } from "./floors.js";
 import { desk } from "./ceo/desk.js";
+import { ms } from "./time.js";
 
 export { diff } from "./diff.js";
 
@@ -20,8 +21,6 @@ export const ticket = (l) => (/^[A-Za-z]{1,3}\d+[\w-]*(\s+[A-Za-z]{1,3}\d+\b)?/.
 export const rest = (l) => l.slice(ticket(l).length).trim();
 
 const pidOf = (a) => a.pid ?? (/^pid(\d+)$/.exec(a.id) || [])[1] * 1;
-/* An epoch in seconds or a date string as ms. */
-const ms = (t) => (typeof t === "number" || /^\d+$/.test(t) ? t * 1000 : Date.parse(t));
 const workingFirst = (L) => [...L.filter((p) => p.pose === "working"), ...L.filter((p) => p.pose !== "working")];
 
 /* A room around its people: busy counts the working, awake is anyone not asleep; a lead's pose is the room's; status is its section's {id, label, since?, note?}, null while active. */

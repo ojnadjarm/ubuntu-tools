@@ -1,15 +1,15 @@
 /* The Switchboard's live data, pure: the tickets running in the building, the patch wall's columns, the sheets on the table, the owner's lamp and the well's capsule events. */
 import { floors, home, MAIN } from "../floors.js";
+import { ms } from "../time.js";
 
 const STATE = { working: "working", error: "failing" };
-const ms = (t) => (typeof t === "number" || /^\d+$/.test(t) ? t * 1000 : Date.parse(t)) || 0;
 
 /* One ticket per worker or sub-agent in the rooms, oldest first: {id, name, floor, state: working|waiting|failing, since}; bad is a failed sub-agent row no room holds, on floor bad.floor. */
 export function tickets(rooms, bad) {
   const out = rooms.flatMap((r) => r.people.filter((p) => p.kind === "agent" || p.kind === "worker")
     .map((p) => ({ id: p.id, name: p.name, floor: r.floor, state: STATE[p.pose] || "waiting", since: p.since })));
   if (bad && !out.some((t) => t.id === bad.id)) out.push({ id: bad.id, name: bad.label.split(" ")[0], floor: bad.floor, state: "failing", since: bad.started });
-  return out.sort((a, b) => ms(a.since) - ms(b.since) || (a.id < b.id ? -1 : 1));
+  return out.sort((a, b) => (ms(a.since) || 0) - (ms(b.since) || 0) || (a.id < b.id ? -1 : 1));
 }
 
 /* The desk of payload P: its floors top floor first ({id, name, n}), the CEO's floor and the tickets; null while the CEO has no floor line of its own (the one-hall office has no patch wall). */

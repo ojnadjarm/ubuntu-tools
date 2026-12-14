@@ -1,5 +1,6 @@
 /* Durations for the office: how long ago, how long until, how far from the last run to the next, how long a run took, a moment as a short time. */
-const ms = (t) => (typeof t === "number" || /^\d+$/.test(t) ? t * 1000 : Date.parse(t));
+/* An epoch in seconds or a date string as ms. */
+export const ms = (t) => (typeof t === "number" || /^\d+$/.test(t) ? t * 1000 : Date.parse(t));
 
 /* Time since t (epoch seconds or ISO) as "N min", "N.N h" or "N d"; "—" when t is unreadable. */
 export const ago = (t, now = Date.now()) => {
