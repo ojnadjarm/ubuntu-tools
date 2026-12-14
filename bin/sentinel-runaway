@@ -437,6 +437,13 @@ for scratch in ${SCRATCH_GLOBS[@]+${SCRATCH_GLOBS[@]}}; do
     proj="${uuid_dir%/*}"; proj="${proj##*/}"; k=${CWD_CLAUDES[${proj:-/}]:-0}
     if [ "$k" -gt 0 ] && ls -t "$PROJECTS/$proj"/*.jsonl 2>/dev/null | head -n "$k" | grep -qF "/$uuid.jsonl"; then live=1; fi
   fi
+  # s/<id> layout (F01): no transcript is named after the id; a claude cwd inside it or a fresh transcript naming it keeps it.
+  if [ "$live" = 0 ] && [ "${CWD_CLAUDES[${scratch//[^a-zA-Z0-9]/-}]:-0}" -gt 0 ]; then live=1; fi
+  if [ "$live" = 0 ] && ! compgen -G "$PROJECTS/*/$uuid.jsonl" >/dev/null; then
+    while IFS= read -r t; do
+      grep -qF -- "/$proj/$uuid/" "$t" && { live=1; break; }
+    done < <(find "$PROJECTS" -mindepth 2 -maxdepth 2 -name '*.jsonl' -newermt "@$(( now - SCRATCH_AGE ))" -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-)
+  fi
   [ "$live" = 0 ] && wipe_scratch "$scratch" "$age"
 done
 shopt -u nullglob

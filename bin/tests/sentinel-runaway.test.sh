@@ -336,6 +336,26 @@ check_absent "rule5: idle 25 h, newest transcript where a claude runs, spared" "
 check        "rule5: an older transcript in that project still removed"    "would rm -rf $TMP/claude-1000/$SLUG/uuid-old/scratchpad"
 check        "rule5: newest transcript of a project with no claude removed" "would rm -rf $TMP/claude-1000/-home-y/uuid-gone/scratchpad"
 
+# F01 (12-12): Claude Code's s/<12-digit id>/scratchpad layout names no session uuid; its owner's transcript names the path.
+PROC="$WORK/proc5d"; TMP="$WORK/tmp5d"; PROJ="$WORK/projects5d"; mkdir -p "$PROC" "$TMP" "$PROJ/-home-x"
+BOOT=$(( $(date +%s) - UPTIME )); sync_uptime
+OLD='@'"$(( $(date +%s) - 90000 ))"
+for id in 760990230997 111111111111 222222222222 333333333333; do
+  mkdir -p "$TMP/claude-1000/s/$id/scratchpad/sub"
+  touch -d "$OLD" "$TMP/claude-1000/s/$id/scratchpad/sub" "$TMP/claude-1000/s/$id/scratchpad"
+done
+echo '{"snapshot":{"scratchpad":"/tmp/claude-1000/s/760990230997/scratchpad"}}' >"$PROJ/-home-x/sess-live.jsonl"
+echo '{"snapshot":{"scratchpad":"/tmp/claude-1000/s/333333333333/scratchpad"}}' >"$PROJ/-home-x/sess-stale.jsonl"
+touch -d "$OLD" "$PROJ/-home-x/sess-stale.jsonl"
+mkproc 505 claude 999999 5 5000 claude --remote-control "Command Center"
+mkproc 506 claude 999999 5 5000 claude -p task
+setcwd 506 "$TMP/claude-1000/s/222222222222/scratchpad/sub"
+SENTINEL_RUNAWAY_PROJECTS="$PROJ" run
+check_absent "rule5: s/ layout named by a fresh transcript spared"       "s/760990230997/scratchpad"
+check_absent "rule5: s/ layout with a claude cwd inside spared"          "s/222222222222/scratchpad"
+check        "rule5: s/ layout no transcript names removed"              "would rm -rf $TMP/claude-1000/s/111111111111/scratchpad"
+check        "rule5: s/ layout named only by a stale transcript removed" "would rm -rf $TMP/claude-1000/s/333333333333/scratchpad"
+
 # ---------- GH12: a second scratch glob, from AGENT_SCRATCH_GLOBS ----------
 PROC="$WORK/proc7"; TMP="$WORK/tmp7"; mkdir -p "$PROC" "$TMP"
 BOOT=$(( $(date +%s) - UPTIME )); sync_uptime
