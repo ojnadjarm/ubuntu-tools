@@ -12,9 +12,9 @@ behind `tailscale serve --https=8476`. Architecture: `~/agent-work/research/2026
 ## Exact commands
 ```bash
 systemctl --user status dash-terminal.service dash-terminal-tty.service
-# off (owner or a brief that says so); on: `enable --now`, then `tailscale serve --bg --https=8476 http://127.0.0.1:8477`
+# off (owner or a brief that says so); on: `enable --now`, then `sudo -n tailscale serve --bg --https=8476 http://127.0.0.1:8477`
 pc units disable dash-terminal.service --user --apply   # stops the shell unit too (PartOf)
-tailscale serve --https=8476 off
+sudo -n tailscale serve --https=8476 off
 cd ~/agents/dashboard && python3 -m pytest -q tests/test_terminal.py   # fixtures, never the real units
 ```
 
