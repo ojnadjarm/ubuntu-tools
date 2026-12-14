@@ -88,5 +88,5 @@ Org and Chat draw `familiars/alive.js` `familiar(id, state, role, messageId?)`: 
 ## Links
 - Code: `~/agents/dashboard/static/next/js/familiars/`, `.../gl/familiars/`, `.../gl/creatures.js`
 - Skill and kit: `~/.claude/skills/familiars-style/`
-- Tests: `~/agents/dashboard/tests/test_next.js`
+- Tests: `~/agents/dashboard/tests/test_next.js`; kit copy drift: `~/.claude/skills/familiars-style/tests/kit-sync.test.sh`
 - Design / results: `~/drop/T1515-V1/PICK.md`, `~/drop/T1515-V2/after/`, `~/agent-work/research/2026-11-09/T1515/PLAN.md`
