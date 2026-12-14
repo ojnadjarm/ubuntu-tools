@@ -1,4 +1,5 @@
 """After the swarm: enforce verified fixes, record seen verdicts, write findings.md and REPORT.md, then deliver once."""
+import glob
 import importlib.util
 import json
 import os
@@ -7,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from .backups import restore
+from .backups import manifest, restore
 from .common import BACKUPS, DATE, FIXTURE, ME, STATE, TOOLSMITH, TS_REL, absp, current_run, die, rel, run_dir
 
 _core = importlib.util.spec_from_file_location(
@@ -75,6 +76,20 @@ def enforce(items, run):
             i['status'], i['verdict'] = k.get('status'), k.get('verdict')
 
 
+def kept_fixes(run):
+    """One 'fixed' item per verified, unrestored backup of the run: what a session killed before the swarm returned kept."""
+    items = []
+    for base in sorted(glob.glob(os.path.join(BACKUPS, run, '*', 'VERIFIED'))):
+        base = os.path.dirname(base)
+        if os.path.exists(os.path.join(base, 'RESTORED')) or not os.path.isfile(os.path.join(base, 'MANIFEST.tsv')):
+            continue
+        paths = [r for _, r in manifest(base)]
+        items.append({'id': os.path.basename(base), 'file': paths[0] if paths else '?', 'kind': 'recovered',
+                      'title': f'verified fix {os.path.basename(base)} kept from its backup', 'verdict': 'confirmed',
+                      'status': 'fixed', 'note': 'files: ' + ', '.join(paths)})
+    return items
+
+
 def cmd_finish(a):
     run = current_run() if not a.run else a.run
     rdir = run_dir(run)
@@ -83,6 +98,13 @@ def cmd_finish(a):
         items = res['items']
     except (OSError, ValueError, KeyError, TypeError) as e:
         die(f'result.json unreadable in {rel(rdir)}: {e}', 2)
+    if res.get('error') and not items:
+        items = res['items'] = kept_fixes(run)
+        if items:
+            json.dump(res, open(os.path.join(rdir, 'result.json'), 'w'))
+    kept = [i for i in items if i.get('kind') == 'recovered']
+    killed = f'killed before the swarm returned: {len(kept)} fixes kept, files: ' + \
+        ', '.join(i['file'] for i in kept) if kept else ''
     enforce(items, run)
     main = [i for i in items if not i.get('merged_into')]
     found = int(res.get('found', len(main)))
@@ -104,6 +126,8 @@ def cmd_finish(a):
           f'Found {found} · confirmed {len(confirmed)} · fixed {len(fixed)} · retired {len(retired)} · left {len(left)}', '']
     if res.get('error'):
         md += [f'**Run error:** {res["error"]}', '']
+    if killed:
+        md += [killed, '']
 
     def section(title, rows):
         if not rows:
@@ -140,10 +164,13 @@ def cmd_finish(a):
     ambient = (read_or_none(os.path.join(rdir, 'ambient.txt')) or '').split()
     if ambient:
         lines.append('red in the tree (red without the fix too): ' + ', '.join(ambient))
+    if killed:
+        lines.append(killed)
     with open(os.path.join(ME, 'REPORT.md'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     msg = (f'code-review: found {found}, confirmed {len(confirmed)}, fixed {len(fixed)}, retired {len(retired)}, '
-           f'left {len(left)}' + (' (run error)' if res.get('error') else ''))
+           f'left {len(left)}' + (' (run error)' if res.get('error') else '') +
+           (f' · killed: {len(kept)} fixes kept' if kept else ''))
     json.dump({'doc': doc, 'msg': msg, 'at': time.time()}, open(os.path.join(rdir, 'outbox.json'), 'w'))
     print('\n'.join(lines + ['publish and push: code-review deliver (run by the sandbox wrapper after the session)']))
 

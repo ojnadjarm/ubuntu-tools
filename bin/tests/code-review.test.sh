@@ -434,6 +434,24 @@ t "deliver --since: under 5 min pushes high, rc 1; a full run default, rc 0"
 a="$(dcase '{"found": 0, "items": []}' 40)"; b="$(dcase '{"found": 0, "items": []}' 4000)"
 [[ "$a" == "1:1:[high] code-review: found 0"* && "$b" == "0:1:code-review: found 0"* ]] && ok || no "short=$a full=$b"
 
+# TSP-084: a session killed before the swarm returned still reports the verified fixes it kept, from the backups.
+t "cleanup, swarm never returned: 2 verified + 1 unverified backup → fixed 2, rc 1"
+CR_HOME="$DH" cr prep >/dev/null 2>&1; krun="$(cat "$DH/agents/code-review/state/current-run")"
+KR="$DH/agent-work/code-review/runs/$krun"; KB="$DH/agent-work/backups/code-review/$krun"
+if [[ "$KR" != "$WORK"/* || "$KB" != "$WORK"/* ]]; then no "run folder $KR outside the fixture"; else
+  for f in log-size orbit-lite old-sweeper; do echo "# fix" >>"$DH/agents/bin/$f"; done
+  CR_HOME="$DH" cr backup F01 "$DH/agents/bin/log-size" >/dev/null; : >"$KB/F01/VERIFIED"
+  CR_HOME="$DH" cr backup F02 "$DH/agents/bin/orbit-lite" >/dev/null; : >"$KB/F02/VERIFIED"
+  CR_HOME="$DH" cr backup F03 "$DH/agents/bin/old-sweeper" >/dev/null; rm -f "$dnl"
+  CR_HOME="$DH" cr cleanup >/dev/null; CR_HOME="$DH" cr deliver --since "$(($(date +%s) - 4000))" >/dev/null; rc=$?
+  kept='killed before the swarm returned: 2 fixes kept, files: agents/bin/log-size, agents/bin/orbit-lite'
+  { [ "$rc" = 1 ] && grep -qx 'fixed 2' "$DH/agents/code-review/REPORT.md" && grep -qF "$kept" "$DH/agents/code-review/REPORT.md" &&
+    grep -qF "$kept" "$KR/findings.md" && [ "$(grep -c '^- \*\*' "$KR/findings.md")" = 2 ] &&
+    grep -q '^\[high\] .*fixed 2.*2 fixes kept' "$dnl" && [ "$(jq '.items | length' "$KR/result.json")" = 2 ] &&
+    jq -e '.error | test("timeout or crash")' "$KR/result.json" >/dev/null; } &&
+    ok || no "rc=$rc $(tr '\n' '|' <"$DH/agents/code-review/REPORT.md") $(cat "$dnl" 2>/dev/null)"
+fi
+
 # swarm.js control flow with canned agents: dedup, seen-skip, refute, routing, per-area serial fixes.
 mkdir -p "$H/moodle-harness/skills/x"
 jq --arg h "$H" '.areas += [{key:"harness", paths:[$h+"/moodle-harness"], tests:[]}]' "$args" >"$WORK/args.json"
