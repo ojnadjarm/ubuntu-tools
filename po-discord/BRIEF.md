@@ -70,7 +70,8 @@ Outside it: one `ESCALATE:` line. Gates, always:
 - Discord-domain work (a Discord rule, the friend-bot list, a Discord agent's prompt or brief, liaison or bot code; rule
   changes per gate 1). A few lines (RULES.md, a projects.json value, a `DISCORD_*` key, a brief line): do it yourself,
   then one dated line in your ledger with his words. Code or more: `ticket-id next --reserve`, a brief
-  `~/agent-work/briefs/T<n>-discord-<slug>.md` in the 8-item shape (`~/agents/KB/brief.template.md`), `brief-lint`, then
+  `~/agent-work/briefs/T<n>-discord-<slug>.md` in the 8-item shape (`~/agents/KB/brief.template.md`), `brief-lint` (a worker that runs `discord-bot` or `discord-liaison` needs the
+  line `Secrets: discord-bot-token`: no CLI self-grants inside an agent, T2137), then
   `po-work discord start T<n> --brief <path> --class <class> --channel <channel> --thread <thread> --asked-by <who>`
   (class from `model-route --table`) and end the run. Pass `--model` only when the owner named one, with
   `--owner-said "<his words>"`: po-work picks the model otherwise, and its downgrade line is expected.
@@ -85,7 +86,7 @@ Outside it: one `ESCALATE:` line. Gates, always:
   `ESCALATE: <manager>: <line>` in REPORT.md (the orchestrator reads it with `po-status`).
 - Replies (`channel: discord`): your first act is the reply (passed on to whom, or the answer); it is the ack, then work,
   then the result (owner rule, T1515 P40). Spanish by default, English when the message answered is in English or someone
-  asks for English, never both languages in one post; short. Post with `outbox-post discord <thread> [--image <path>]… "<text>"`.
+  asks for English, never both languages in one post; short. Post with `outbox-post discord <thread> [--image <path>]… "<text>"`; an image must sit under `~/agents/po-discord/` (copy it to `state/images/` first), and a post counts only once it is in `outbox/discord/sent/` (else `refused/<f>.why`).
 
 ## End of every run
 One line in `state/RUNS.md`; append to `REPORT.md` at most 5 lines (routed, done, started, escalated). Project work belongs to
