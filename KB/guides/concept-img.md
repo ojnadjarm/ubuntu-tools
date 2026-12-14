@@ -26,19 +26,16 @@ image-to-3D.
 - `--asked "<verbatim quote>"` is required; the quote must name an AI/IA, generated, concept or image-model ask, else
   exit 4 with one line: "make it yourself by code; the image model needs the requester's own words asking for an AI
   image". The quote is logged in the spend TSV (`asked` column) and the month ledger.
-- No key in the environment (`OPENROUTER_KEY_FILE` empty, e.g. `/dev/null`) is exit 4 too. Discord liaison jobs run with
-  `/dev/null`; `discord-liaison art --asked "<quote>"` passes the key and quote only when the quote is in the job's own
-  messages. `po-work` workers get `/dev/null` unless their brief has a line `AI image grant: "<his exact words>"`.
+- No lease and no explicit `OPENROUTER_KEY_FILE` (unset or empty) is exit 4 too. A liaison job or `po-work` worker
+  gets a lease only from its grant line (`AI image grant: "<his exact words>"`, above); `discord-liaison art --asked
+  "<quote>"` passes the lease and quote only when the quote is in the job's own messages.
 - Caps (config keys, `config.example.env`): `CONCEPT_IMG_JOB_CAP` 2.00 a job (one `--log`) when no `--cap`;
   `CONCEPT_IMG_MONTH_CAP` 10.00 a calendar month over the ledger `CONCEPT_IMG_LEDGER` (~/agents/log/concept-img.tsv),
   both exit 3 before any POST; crossing 80 % of the month sends one `notify-owner` line.
-- The key file itself (T1633): a liaison job none of whose messages asks for an AI image (`GRANT`, `lib/image_grant.py`,
-  shared with `concept-img`) and a `po-work` worker without the grant line run under `secret-mask`: the key path reads
-  empty (cat, python open, a copy) in the whole process tree; other secrets read as before. A refused `art` (concept-img
-  exit 3 or 4) hands its daily image slot back.
-- Limits of the mask: `systemd-run --user` (not `--scope`) starts a process outside it that reads the real key; `sudo`
-  fails inside (no_new_privs) and bwrap cannot nest (AppArmor), so bwrap-based tools (`code-review-sandbox`, tests that
-  wrap themselves in bwrap) fail in a masked worker.
+- The AI-image check (`GRANT`, `lib/image_grant.py`) is shared by the liaison and `concept-img`. A refused `art`
+  (concept-img exit 3 or 4) hands its daily image slot back.
+- Historical (T1633): jobs without the grant once ran under `secret-mask` with a `/dev/null` key file; the vault
+  retired both (T1634), and `secret-mask` has no caller left (it broke `sudo` and nested bwrap; guide secrets-vault).
 
 ## The path we took
 No fleet image CLI existed. `concept-img` calls OpenRouter's dedicated Image API (`POST /api/v1/images`, base64 PNG in
