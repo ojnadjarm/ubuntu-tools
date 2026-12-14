@@ -68,9 +68,9 @@ Run, check, change or debug discord-liaison: the persistent agent that owns the 
 - Ask first, then work (owner, T1411): a request that takes more than a quick answer gets a 👀 reaction (`react`) on
   receipt, a short text only when the wait is long, the result, then ✅ on the same message.
 - Images: `art [--asked "<quote>"]` runs `concept-img` (OpenRouter, `LIAISON_ART_MODEL`, default seedream-5-0-flash 1K)
-  into `state/art/` under `LIAISON_IMAGES_PER_DAY` (5; a concept-img refusal, exit 3/4, gives the slot back, T1633); jobs run with
-  `OPENROUTER_KEY_FILE=/dev/null`, a job with no AI-image ask under `secret-mask` (the key file reads empty, T1633), and `art` passes
-  the key and the quote only when the quote is in the job's own messages (T1632, guide concept-img); `post --image` attaches only a PNG/JPEG from that directory
+  into `state/art/` under `LIAISON_IMAGES_PER_DAY` (5; a concept-img refusal, exit 3/4, gives the slot back, T1633); a job gets
+  an OpenRouter lease only from its `grant.md` (its first AI-image ask, T1634), and `art` passes
+  the lease and the quote only when the quote is in the job's own messages (T1632, guide concept-img); `post --image` attaches only a PNG/JPEG from that directory
   (realpath + magic bytes, ≤ 10 MB) or a PNG/JPEG/GIF/WebP/MP4 inside a job folder `state/jobs/<id>/…` (≤ 25 MB, T1415)
   as one multipart upload (`Rest.send_file`), so no other file can leave. `--reply <message-id>` sets `message_reference`.
   `--image` repeats (at most 10, all checked before anything posts): the first rides on the last text part, each
@@ -113,8 +113,8 @@ Run, check, change or debug discord-liaison: the persistent agent that owns the 
   `score.py r.jsonl` (deterministic regex/field checks, per-class %). Change the brief → run both, twice each.
 - Token (T1634-V8): REST goes through the vault broker with a lease (`discordbot.vault.make_rest`, guide `discord-bot`):
   `tick`, `wake`, `relay` and `job-run` ask their own (they run outside agents.slice); the triage run gets it from
-  `Secrets: discord-bot-token` in BRIEF.md; `job-run` mints one per job worker (`FLEET_LEASE_DISCORD_BOT_TOKEN`, job time
-  limit + 10 min) and revokes it. A lease asked from inside an agent is refused: the error names the brief line.
+  `Secrets: discord-bot-token` in BRIEF.md; `job-run` mints one per worker attempt (`FLEET_LEASE_DISCORD_BOT_TOKEN`, job time
+  limit + 10 min) and revokes it after the attempt. A lease asked from inside an agent is refused: the error names the brief line.
 - Split with discord-bot: `DISCORD_FORUM_REPLIES=liaison` in config.env. The bot only tags posts and nudges; it no longer
   sends its English ACK or tool-less answers, and since T1546-M2 runs no approved jobs (his ✅ goes to the manager). Its sandbox is unchanged.
 
