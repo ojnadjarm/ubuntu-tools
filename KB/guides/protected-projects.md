@@ -47,6 +47,7 @@ Carry the guard to another Claude install (do not install from here):
 - Tests that copy `pclib.sh` alone into a mutant dir (pc-doctor, 6 others) broke on a separate `protected.sh` (185 bytes of stderr): the matcher lives inside pclib.sh.
 - Tests with a temp HOME have no config.env: they must set a fixture (`PROTECTED_PROJECTS=… PROTECTED_<N>_…`); pc-failures lost its work project rows until it did.
 - `protected match` costs ~70 ms (sources pclib + env.sh); the PreToolUse hook calls it only for a git commit/push with a resolvable dir.
+- `protected eres path` costs 50-90 ms a fork: long-lived Python (chat wake, dashboard /api/org, /api/agents, claims board) reads it through `chat_wake.protected_paths()`, rerun only when a config file, `bin/protected`/pclib/env.sh or a `PROTECTED_*` variable changes (F21: office refresh 191 → 9 ms).
 - Text words must not be common: legacy `work` has none, or every `agent-work` path would be skipped by pc tmp.
 - Docker rows match `container` globs exactly (`4.5` is not `4.55`); text EREs are lowercase, match lowercased values.
 
