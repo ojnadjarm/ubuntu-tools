@@ -714,6 +714,14 @@ t "tests after: the without-fix swap leaves the fix byte-identical"
 t "tests after (selftest): no path outside the fixture root changed"
 [ "$(outside)" = "$m0" ] && ok || no "$(diff <(echo "$m0") <(outside))"
 
+# T2581: a call moved to the background by the 600 s Bash cap was started again and ran the whole suite twice.
+t "tests: a second call while the same id+phase runs → rc 6, suite not run"
+ar backup FC "$AH/agents/bin/widget" >/dev/null
+exec 9>"$AB/FC/tests.before.lock"; flock 9
+out="$(ar tests FC before 9>&- 2>&1)"; rc=$?
+exec 9>&-
+{ [ "$rc" = 6 ] && grep -q 'already running' <<<"$out" && [ ! -f "$AB/FC/tests.before.json" ]; } && ok || no "rc=$rc $out"
+
 join netproxy_checks
 
 unset CR_HOME CR_DATE

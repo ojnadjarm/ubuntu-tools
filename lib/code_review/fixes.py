@@ -1,6 +1,7 @@
 """Fix-lane gates: area tests before/after a fix, lint for areas without tests, and the post-session cleanup."""
 import argparse
 import datetime as dt
+import fcntl
 import glob
 import json
 import os
@@ -143,6 +144,12 @@ def cmd_tests(a):
     if not os.path.isfile(os.path.join(base, 'MANIFEST.tsv')):
         die(f'no backup at {rel(base)}: run code-review backup {a.id} <paths> first', 2)
     rows = manifest(base)
+    mine = open(os.path.join(base, f'tests.{a.phase}.lock'), 'w')
+    try:
+        fcntl.flock(mine, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        die(f'tests {a.id} {a.phase} is already running (an earlier call, maybe moved to the background): wait for that '
+            f'call and read its output; a second call would run the whole suite again', 6)
     cmds = area_tests(areas_of([os.path.join(HOME, r) for _, r in rows]))
     rc, out = locked(os.path.join(STATE, 'tests'), lambda: run_tests(cmds))
     open(os.path.join(base, f'tests.{a.phase}.log'), 'w').write(out)
