@@ -31,18 +31,25 @@ mkdir -p "$WORK/stubs" "$WORK/versions" "$WORK/.claude/sessions" "$WORK/esc"
 for v in 2.1.1 2.1.2; do cp /usr/bin/bash "$WORK/versions/$v"; done
 cat >"$WORK/fake-claude" <<'FAKE'
 W=$WORK
-printf '{"pid":%s,"tmux":"%s:@0.%s","status":"%s","sessionId":"%s"}' $$ "$(cat "$W/sess")" "$TMUX_PANE" \
-  "$(cat "$W/status" 2>/dev/null || echo idle)" "$(cat "$W/sid")" >"$W/.claude/sessions/$$.json"
+regw() { printf '{"pid":%s,"tmux":"%s:@0.%s","status":"%s","sessionId":"%s","waitingFor":"%s"}' $$ "$(cat "$W/sess")" "$TMUX_PANE" \
+  "$1" "$(cat "$W/sid")" "$2" >"$W/.claude/sessions/$$.json"; }
+regw "$(cat "$W/status" 2>/dev/null || echo idle)" ""
 printf "────\n❯\302\240%b\n────\n\033[2A\033[3G" "$(cat "$W/typed" 2>/dev/null)"
-while read -r l; do [ "$l" = /exit ] && [ ! -e "$W/stubborn" ] && exit 0; done
+# $W/dialog: /exit opens a dialog (waitingFor = its content) that only Escape closes; $W/deaf: Escape does not close it.
+while read -r l; do
+  if [ "$l" = /exit ] && [ -e "$W/dialog" ]; then
+    regw waiting "$(cat "$W/dialog")"; while IFS= read -rsn1 c && { [ -e "$W/deaf" ] || [ "$c" != $'\e' ]; }; do :; done; regw idle ""
+  fi
+  [ "$l" = /exit ] && [ ! -e "$W/stubborn" ] && exit 0
+done
 FAKE
 launch() { tmux new-session -d -s "$(cat "$WORK/sess")" -x 200 -y 10 bash -c \
   "(exec -a claude $WORK/versions/$1 $WORK/fake-claude --append-system-prompt-file $WORK/ORCHESTRATOR.md); true"; }
-# Stubs log argv; systemctl start relaunches the fake on the installed version with $WORK/newsid (default: same id).
+# Stubs log argv; systemctl start (restart: after killing the session) relaunches the fake on the installed version with $WORK/newsid (default: same id).
 for s in systemctl notify-owner claude; do printf '#!/bin/bash\necho "%s $*" >>"$WORK/stubs.argv"\n' "$s" >"$WORK/stubs/$s"; done
 echo 'echo "$(cat "$WORK/installed") (Claude Code)"' >>"$WORK/stubs/claude"
 cat >>"$WORK/stubs/systemctl" <<EOF
-[ "\$2" = start ] || exit 0
+case "\$2" in start) ;; restart) tmux kill-session -t "\$(cat "\$WORK/sess")" ;; *) exit 0 ;; esac
 cp "\$WORK/newsid" "\$WORK/sid" 2>/dev/null
 $(declare -f launch)
 launch "\$(cat "\$WORK/installed")"
@@ -126,5 +133,25 @@ case "$out" in *"fail /exit did not end pid"*) ok "/exit ignored: fail";; *) nok
 ev "/exit ignored: owner notified, no unit start" 'argv | grep -q notify-owner && ! argv | grep -q systemctl'
 ev "/exit ignored: session left running" 'kill -0 $(cat "$WORK/old") 2>/dev/null'
 is "/exit ignored: exit 1" "$(cat "$WORK/rc")" "rc=1"
+
+touch "$WORK/stubborn"; echo "dialog open" >"$WORK/dialog"; out=$(case_ 2.1.1 2.1.2); rm -f "$WORK/stubborn" "$WORK/dialog"
+case "$out" in *"fail /exit did not end pid"*"dialog open, closed with Escape"*) ok "/exit dialog: fail names it";; *) nok "/exit dialog: fail names it" "$out";; esac
+ev "/exit dialog: owner told the dialog" 'argv | grep -q "notify-owner .*dialog open"'
+ev "/exit dialog: registry back to idle" 'grep -q "\"status\":\"idle\"" "$WORK/.claude/sessions/$(cat "$WORK/old").json"'
+
+# 2026-12-11: /exit opened the "Background work is running" dialog; registry status waiting, waitingFor empty.
+touch "$WORK/stubborn" "$WORK/dialog"; out=$(case_ 2.1.1 2.1.2); rm -f "$WORK/stubborn" "$WORK/dialog"
+case "$out" in *"fail /exit did not end pid"*"status waiting, closed with Escape"*) ok "/exit silent dialog: closed with Escape";; *) nok "/exit silent dialog: closed with Escape" "$out";; esac
+ev "/exit silent dialog: registry back to idle" 'grep -q "\"status\":\"idle\"" "$WORK/.claude/sessions/$(cat "$WORK/old").json"'
+ev "/exit silent dialog: owner told once, with what to do" '[ "$(argv | grep -c "^notify-owner .*To update now: tmux attach -t $FXS")" = 1 ] && [ "$(argv | grep -c notify-owner)" = 1 ]'
+ev "/exit silent dialog: no unit start or restart" '! argv | grep -q systemctl'
+
+# A dialog Escape cannot close: clean restart through the unit, read back, owner told once.
+touch "$WORK/stubborn" "$WORK/dialog" "$WORK/deaf"; out=$(case_ 2.1.1 2.1.2); rm -f "$WORK/stubborn" "$WORK/dialog" "$WORK/deaf"
+case "$out" in *"restarted 2.1.1 -> 2.1.2 session=sid-old through the unit"*) ok "/exit stuck dialog: restarted through the unit";; *) nok "/exit stuck dialog: restarted through the unit" "$out";; esac
+ev "/exit stuck dialog: unit restarted once" '[ "$(argv | grep -c "systemctl --user restart claude-orchestrator.service")" = 1 ]'
+ev "/exit stuck dialog: old pid gone, new on 2.1.2" '! kill -0 $(cat "$WORK/old") 2>/dev/null && fx "$OUR" --check-resumed 2.1.2 sid-old'
+ev "/exit stuck dialog: owner told once" '[ "$(argv | grep -c notify-owner)" = 1 ]'
+ev "notify lines fit notify-owner (200 chars)" '! argv | grep "^notify-owner " | cut -c15- | grep -q ".\{201\}"'
 
 exit $bad

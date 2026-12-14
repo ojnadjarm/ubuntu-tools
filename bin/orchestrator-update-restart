@@ -4,6 +4,8 @@
 # escalation, and outside owner hours (OWNER_HOURS, default 08-01) unless the new version is OWNER_WAIT_H (24) h old.
 # Not safe: logged, retried next run. Restart: /exit typed into the pane, `systemctl --user start` the unit, read back
 # the new version and the same session id (--continue); a failure is one notify-owner line. One log line per run.
+# /exit not ending the pid (T2580: an exit dialog, registry status waiting): Escape, the input line C-u; answering again:
+# a fail line telling the owner how to update by hand; still stuck: `systemctl --user restart` the unit, read back, one notice.
 # The 3rd identical wait in a row (dry runs aside) is one notify-owner line per streak; a non-empty input line logs its length and SGR codes.
 # Usage: orchestrator-update-restart [--dry-run]   (--dry-run prints and logs the decision, changes nothing)
 case "${1:-}" in -h|--help) awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; exit 0 ;; esac
@@ -82,7 +84,7 @@ stuck() {
         print k[NR] }'
 }
 log() { mkdir -p "$(dirname "$LOG")"; printf '%s %s\n' "$(date -Is)" "$*" >>"$LOG"; echo "orchestrator-update-restart: $*"; }
-fail() { log "fail $1"; notify-owner "orchestrator-update-restart: $1" >/dev/null 2>&1; exit 1; }
+fail() { local m="orchestrator-update-restart: $1"; log "fail $1"; notify-owner "${m:0:200}" >/dev/null 2>&1; exit 1; }
 # Sets PANE and OPID (the orchestrator claude in the session's pane); empty when absent.
 find_orch() {
   local ppid=; PANE=; OPID=
@@ -121,11 +123,26 @@ fi
 a=$(pane); sleep 3
 [ "$(pane)" = "$a" ] || { log "wait pane changing (running=$running installed=$installed)"; exit 0; }
 tm send-keys -t "$PANE" -l "/exit" && sleep 1 && tm send-keys -t "$PANE" Enter
+via=
 if ! timeout "$EXIT_WAIT" wait-for --label orch-exit --until "! kill -0 $pid 2>/dev/null" >/dev/null 2>&1; then
+  st=$(reg "$pid" status) why=$(reg "$pid" waitingFor)
+  [ -n "$why" ] || [ "$st" = idle ] || why="status ${st:-unknown}"
+  if [ -n "$why" ]; then
+    tm send-keys -t "$PANE" Escape
+    for _ in $(seq 10); do [ "$(reg "$pid" status)" = idle ] && break; sleep 1; done
+  fi
   tm send-keys -t "$PANE" C-u
-  fail "/exit did not end pid $pid in ${EXIT_WAIT}s; session left running on $running"
+  if [ "$(reg "$pid" status)" = idle ] && [ -n "$(prompt_line)" ]; then
+    fail "/exit did not end pid $pid in ${EXIT_WAIT}s${why:+ ($why, closed with Escape)}; session answering on $running. To update now: tmux attach -t $SESSION, /exit, answer its dialog"
+  fi
+  # The session cannot answer: a clean restart through the unit (claude --continue) instead.
+  log "/exit did not end pid $pid in ${EXIT_WAIT}s (${why:-no prompt box}, still open after Escape); restarting $UNIT"
+  systemctl --user restart "$UNIT" || fail "systemctl --user restart $UNIT failed after /exit hung (${why:-no prompt box}). To do: systemctl --user restart $UNIT"
+  via=" through the unit, /exit hung (${why:-no prompt box})"
+else
+  systemctl --user start "$UNIT" || fail "systemctl --user start $UNIT failed after /exit"
 fi
-systemctl --user start "$UNIT" || fail "systemctl --user start $UNIT failed after /exit"
 timeout "$START_WAIT" wait-for --label orch-resume --until "$(printf '%q ' "$BIN/orchestrator-update-restart") --check-resumed $installed $sid" >/dev/null 2>&1 \
   || fail "after restart the pane does not run $installed in session ${sid:0:8} within ${START_WAIT}s"
-log "restarted $running -> $installed session=${sid:0:8}"
+log "restarted $running -> $installed session=${sid:0:8}$via"
+[ -z "$via" ] || notify-owner "$(m="orchestrator-update-restart: restarted $running -> $installed$via; pending session tasks are lost. To do: check it answers"; echo "${m:0:200}")" >/dev/null 2>&1
