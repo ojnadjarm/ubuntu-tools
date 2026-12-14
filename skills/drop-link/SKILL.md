@@ -17,6 +17,8 @@ drop-link ~/drop/t65/atelier/index.html   # already in ~/drop: prints and checks
   secure-context APIs silently fall back (T65: 5 of 5 runs on http got WebGL2).
 - The dropped folder keeps the source's basename: `drop-link dist t77` → `/t77/dist/`. Copy the build to a folder with the name you
   want first (`cp -r dist out/drop/<name> && drop-link out/drop/<name> t77`; the explainer starter's `tools/drop.sh` does this).
+- Hard links leak WIP: a later local build overwrites the live link in place (T1801). Deploy live builds by copy + `mv`;
+  preview WIP under `~/drop/T<n>/play`.
 - A web page: publish its **folder** (with `index.html`, link ends in `/`) or a single `.html`/`.htm` (opens as a page).
   Any other file is served with `Content-Disposition: attachment` and downloads.
 - Exit 1 = the link did not answer 200: read `tailscale serve status` (want `:8470 → http://<tailnet-ip>:8070`) and
