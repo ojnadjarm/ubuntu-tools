@@ -57,7 +57,7 @@ run_case() {
   tail -n1 "$WORK/pulse.log"
 }
 box() { fx tmux capture-pane -pt "=$FXS:" | awk '/^❯/{on=1} on&&/^─/{exit} on' | tr -d ' \n' | sed 's/^❯\xc2\xa0//'; }
-TURN='Discord escalation: /home/fx-user/agent-work/discord-liaison/escalations/20261111T214347Z-1570192187441025045.md (answer it). Pulse: go.'
+TURN='Discord escalation: /srv/fx-users/agent-work/discord-liaison/escalations/20261111T214347Z-1570192187441025045.md (answer it). Pulse: go.'
 
 out=$(PULSE_TURN=$TURN run_case)
 case "$out" in *" fired session="*) ok "turn wrapped mid-path is recognised and fired";; *) nok "turn wrapped mid-path is recognised and fired" "$out";; esac
