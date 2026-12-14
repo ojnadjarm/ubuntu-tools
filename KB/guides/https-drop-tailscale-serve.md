@@ -15,8 +15,8 @@ Ticket: T70 (set up by T70-godot-web; T65/T69 found the need) · Last verified: 
   `127.0.0.1` and `::1` only (`~/.config/drop/Caddyfile`, T1559); the tailnet gets it through `tailscale serve`. Every file URL not ending in `/`, `.html` or `.htm`
   gets `Content-Disposition: attachment` (forced download); `.html` pages open; folders get an index or a browse listing (T388).
 - https without certificates to manage: tailscaled terminates TLS with the tailnet cert and proxies to the http port.
-  `tailscale serve --bg --https=8470 http://127.0.0.1:8070` → `https://<tailnet-fqdn>:8470/`, tailnet only (the
-  operator user needs no sudo); `tailscale serve --bg --tcp=8070 tcp://127.0.0.1:8070` keeps `http://<tailnet-fqdn>:8070`.
+  `sudo -n tailscale serve --bg --https=8470 http://127.0.0.1:8070` → `https://<tailnet-fqdn>:8470/`, tailnet only (needs
+  sudo, see Pitfalls); `sudo -n tailscale serve --bg --tcp=8070 tcp://127.0.0.1:8070` keeps `http://<tailnet-fqdn>:8070`.
 - Why https: plain http on a non-localhost origin is not a secure context, so `navigator.gpu` is absent and three.js
   falls back to WebGL2 without a word. `http://localhost` is a secure context, which is why agents did not see it.
 - `bin/drop-link` (architecture: publish → url → check, one small bash file): hard-links a file (`ln`), or a folder
@@ -30,6 +30,7 @@ drop-link /path/to/video.mp4 t72                             # → https://…:8
 bash ~/agents/bin/tests/drop-link.test.sh                    # 7 checks, temp drop + loopback server, 0.4 s
 tailscale serve status                                       # want: :8470 → http://127.0.0.1:8070
 systemctl --user status drop.service                         # caddy up?
+sudo -n tailscale serve --bg --https=<port> http://127.0.0.1:<port>  # add a front (root)
 sudo tailscale serve --https=8470 off                        # undo (orchestrator's go only)
 ```
 Other https fronts on the same pattern: 8452 Moodle 5.2, 8453 Moodle 5.3, 8472 ailearning test site, 8498 dashboard (for the mic; :19998 itself answers loopback + tailnet only, the LAN gets 403, T1546-H3), 8499 netdata, 8644 Dark Eye page;
@@ -47,6 +48,10 @@ then `pc net listeners --check` must stay clean.
   127.0.0.1 was not bound before T388 (only `::1`): `curl 127.0.0.1:8070` got connection refused.
 - Symlinks do not work: caddy sees only the bind-mounted `~/drop`. Hard links do, but not from the scratchpad
   (`/tmp` is tmpfs, another filesystem: `ln` fails, so `drop-link` copies).
+- Hard links leak WIP: a later local build overwrites the live dropped copy in place (T1801 leaked WIP to T1785/play;
+  machine card ^m102). Deploy live builds by copy + `mv` into the drop; preview WIP under `~/drop/T<n>/play`.
+- `tailscale serve --bg` as the operator user gets `401 Unauthorized: must be root to serve a path or Unix socket`
+  (2026-12-04 T2301, 2026-12-10 T2524 handed back with no link): use `sudo -n tailscale serve`.
 - The first https setup (T69) was refused by the auto-mode permission check (`sudo tailscale serve`); it needs an
   explicit go from the orchestrator. T70-godot-web then set it up.
 - `~/drop` was emptied at 13:15 on 2026-09-23 by an unknown process (T56b saw t41–t55 vanish), and again at 16:21 on 2026-09-25
