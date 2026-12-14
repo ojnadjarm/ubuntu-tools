@@ -161,6 +161,10 @@ act=$(jq -r .actions <<<"$got")
 case "$act" in "http, A Dimensioned, http://127.0.0.1:"*"/fixture-picks, method=POST, body=fx:$pid:A, clear=true; http, B Plain, "*"body=fx:$pid:B, clear=true")
   ok 'po-push: two buttons POST to the reply topic';; *) nok 'po-push: buttons' "$act";; esac
 ev 'po-push: pick record' '[ "$(jq -r ".options.B" "$P/state/picks/$pid.json")" = Plain ] && [ "$(jq -r .answer "$P/state/picks/$pid.json")" = null ]'
+mkdir -p "$WORK/nofail"; printf '#!/bin/sh\nexit 2\n' >"$WORK/nofail/notify-owner"; chmod +x "$WORK/nofail/notify-owner"
+n=$(ls "$P/state/picks" | wc -l)
+PATH="$WORK/nofail:$PATH" po-push fx --pick 'A=x, y;B=z' "refused" >/dev/null 2>&1; is 'po-push: notify-owner fails: exit 1' "$?" 1
+is 'po-push: refused push leaves no pick record' "$(ls "$P/state/picks" | wc -l)" "$n"
 po-push fx "two" >/dev/null && po-push fx "three" >/dev/null; is 'po-push: 3 sent' "$?" 0
 po-push fx "four" >/dev/null 2>&1; is 'po-push: 4th refused (3/day)' "$?" 3
 is 'po-push: fake ntfy got 3 pushes' "$(grep -c '"body"' "$WORK/got.jsonl")" 3

@@ -38,7 +38,7 @@ if [ -n "$pick" ]; then
 fi
 args=(-t "$p")
 [ ${#acts[@]} -eq 0 ] || args+=(-a "$(IFS=';'; echo "${acts[*]}")")
-notify-owner "${args[@]}" "$msg" || { echo "po-push: notify-owner failed" >&2; exit 1; }
+notify-owner "${args[@]}" "$msg" || { [ -z "$pick" ] || rm -f "$dir/state/picks/$id.json"; echo "po-push: notify-owner failed" >&2; exit 1; }
 if [ -n "$pick" ]; then
   # The push's dashboard id (push_key of the notify.log line just written), so po-picks can resolve it on his tap.
   key=$(python3 - "$(dirname "$(readlink -f "$0")")/../dashboard" "${NTFY_LOG_FILE:-$HOME/agents/log/notify.log}" "$msg" <<'EOF'
