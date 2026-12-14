@@ -8,6 +8,7 @@ Not for other sessions (the work project, liaison jobs) or the auto-updater itse
 - `unghost` drops only dim (`\e[2m`) ghost text; grey truecolor text counts as typed (5 nights of `wait input line not empty`): read the logged `sgr=` before widening it.
 - An open escalation file blocks the restart with no time limit (two from 10-27/10-28 still open on 10-30).
 - `--continue` resumes the newest conversation in `~`: a newer session there gives a new id and a notify.
+- `/exit` can open a dialog instead of exiting (12-11: registry `waiting`, no `waitingFor`, 3 days stuck; T2580): on the timeout the script sends Escape on any non-idle status, then C-u. Answering again: one fail push with how to update by hand. Still stuck: `systemctl --user restart` the unit, read back, one push naming the fix (pending session tasks lost). Every push is cut to 200 characters.
 - `systemctl --user start` is a no-op while the tmux server holds another session; the read-back fails and sentinel-check repairs within 15 min.
 
 Pointer: `bin/orchestrator-update-restart`, `bin/orchlib.sh`
