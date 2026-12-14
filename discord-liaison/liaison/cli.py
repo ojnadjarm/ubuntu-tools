@@ -795,7 +795,7 @@ class App:
         """The worker's runner: hold the job lock, run the agent (a failed run is retried once), then start the next job.
         A message of the job that asks for an AI image goes in the job's grant file, from which agent-exec asks the image
         lease (T1634-V5); without it the worker has no route to the image model (no key file exists, T1634-V10).
-        Through the vault, the worker gets its own Discord lease for the job's time limit, revoked at the end (T1634-V8)."""
+        Through the vault, each attempt gets its own Discord lease for the job's time limit, revoked after it (T1634-V8)."""
         job = self.jobs.get(args[0]) if args else None
         if job is None or job['status'] not in ('queued', 'running'):
             print('refused: no queued or running job with that id')
@@ -817,8 +817,8 @@ class App:
                     f.write(route + '\n')
             asks = [m.get('content', '') for m in job.get('messages', [job['message']]) if GRANT.search(m.get('content', ''))]
             src = getattr(self.rest, 'lease', None)
-            worker = src.mint(job['id'], min(int(self.env.get('LIAISON_JOB_TIMEOUT', '1800')) + 600, 86400)) if src else None
             while True:
+                worker = src.mint(job['id'], min(int(self.env.get('LIAISON_JOB_TIMEOUT', '1800')) + 600, 86400)) if src else None
                 q = {k: shlex.quote(v) for k, v in {
                     'prompt': self.job_prompt(job), 'id': job['id'], 'home': self.home, 'model': model,
                     'timeout': self.env.get('LIAISON_JOB_TIMEOUT', '1800'), 'logs': logs,
@@ -829,18 +829,16 @@ class App:
                     '--name discord-liaison-job --timeout {timeout} --raw-out {logs}/{id}.json --meta-out {logs}/{id}.meta.json '
                     '--secrets-from {secrets} --ticket {id} >>{logs}/{id}.log 2>&1')).format(**q)
                 rc = subprocess.call(['/bin/sh', '-c', cmd], stdin=subprocess.DEVNULL, env=dict(os.environ, **({LEASE_ENV: worker} if worker else {}), LIAISON_JOB=job['id'], EFFORT=effort))
+                if worker:
+                    src.revoke(worker)
                 job = self.jobs.get(job['id'])
                 if job['status'] == 'superseded':
-                    if worker:
-                        src.revoke(worker)
                     print(f'job {job["id"]} superseded')
                     return 0
                 if rc == 0 or job.get('stale') or after_failure(job.get('attempt', 1)) == 'escalate':
                     break
                 job['attempt'] = job.get('attempt', 1) + 1
                 self.jobs.save(job)
-            if worker:
-                src.revoke(worker)
             if job.get('stale'):
                 self.jobs.finish(job, 'stale', 'a newer message came; result not posted')
             else:

@@ -99,6 +99,21 @@ class TestJobCli(JobBase):
             App(dict(env, LIAISON_JOB_TIMEOUT='100'), None).launch('j1')
         self.assertIn(f'--property=RuntimeMaxSec={MAX_ATTEMPTS * 100 + 300}', call.call_args[0][0])
 
+    async def test_retry_gets_a_fresh_discord_lease(self):
+        (a,) = await self.inbox('haz un PR')
+        await self.run_cli('job', a, 'PR on ten')
+        minted, revoked, seen = [], [], os.path.join(self.tmp.name, 'lease.seen')
+
+        def mint(jid, ttl):
+            minted.append(ttl)
+            return f'L{len(minted)}'
+        self.rest.lease = mock.Mock(mint=mint, revoke=revoked.append, base=lambda b: b)
+        await self.run_cli('job-run', self.launches()[0], env={
+            'LIAISON_JOB_TIMEOUT': '100', 'LIAISON_WORKER_CMD': f'echo $FLEET_LEASE_DISCORD_BOT_TOKEN >> {seen}; exit 7'})
+        with open(seen) as f:
+            self.assertEqual(f.read().split(), ['L1', 'L2'])
+        self.assertEqual((minted, revoked), ([700, 700], ['L1', 'L2']))
+
     async def test_job_from_inbox_starts_then_queues_over_the_cap(self):
         (a,) = await self.inbox('haz un PR con la voz')
         b = await self.other('y una imagen del héroe')
