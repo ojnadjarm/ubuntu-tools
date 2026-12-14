@@ -198,8 +198,10 @@ def serve_fronts():
 def declared_ports():
     """Ports something on this machine still declares: a compose file under ~/moodle-envs, or a host service of ours."""
     out = {p for p, (n, w, sc, ts, g) in SITES.items() if g == "mine" or g == "metrics"}
+    if os.environ.get("EYE_RETIRED") == "1":
+        out.discard(8644)
     for yml in glob.glob(os.path.join(HOME, "moodle-envs/*/docker-compose.yml")):
-        out.update(int(m) for m in re.findall(r'"(\d+):\d+"', open(yml).read()))
+        out.update(int(m) for m in re.findall(r'"(?:[\d.]+:)?(\d+):\d+"', open(yml).read()))
     return out
 
 

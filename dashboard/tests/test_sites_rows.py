@@ -7,14 +7,15 @@ from dash.services import sites as S
 HOST = S.PUBLIC_HOST
 
 
-def run(live, answers, containers=(), units=None, fronts=None, methods=None, loopback=()):
-    """sites() over fake listeners; answers maps (port, path) -> HTTP code, anything else does not answer; methods narrows the answering verbs; loopback ports bind 127.0.0.1 only."""
+def run(live, answers, containers=(), units=None, fronts=None, methods=None, loopback=(), link=""):
+    """sites() over fake listeners and an empty home; answers maps (port, path) -> HTTP code, anything else does not answer; methods narrows the answering verbs; loopback ports bind 127.0.0.1 only; link is what the secret CLI prints."""
     def code(url, method):
         if methods and method not in methods:
             return 501
         return answers.get((int(url.split(":")[-1].split("/")[0]), "/" + url.split("/", 3)[3]))
     units = units or {}
-    with mock.patch.object(S, "listeners", return_value={p: {"port": p, "pid": p if p in units else None, "proc": "caddy", "loopback": p in loopback} for p in live}), \
+    with tempfile.TemporaryDirectory() as home, mock.patch.object(S, "HOME", home), mock.patch.object(S, "run", return_value=link), \
+            mock.patch.object(S, "listeners", return_value={p: {"port": p, "pid": p if p in units else None, "proc": "caddy", "loopback": p in loopback} for p in live}), \
             mock.patch.object(S, "docker_ps", return_value=list(containers)), \
             mock.patch.object(S, "proc_unit", side_effect=lambda pid: units.get(pid, "")), \
             mock.patch.object(S, "proc_started", return_value=60), \
@@ -75,8 +76,7 @@ class OwnedListeners(unittest.TestCase):
         self.assertEqual((r["url"], r["tls"], r["state"]), ("https://%s:8446/" % HOST, True, "up"))
 
     def test_a_secret_page_backend_hides_with_its_front_and_a_self_front_stays(self):
-        with mock.patch.object(S, "run", return_value=LINK + "\n"):
-            rows = run([8475, 8644], {(8474, "/FAKESECRETTOKEN/"): 200, (8644, "/"): 200}, units={8475: "finance-web.service"}, fronts={8474: 8475, 8644: 8644})
+        rows = run([8475, 8644], {(8474, "/FAKESECRETTOKEN/"): 200, (8644, "/"): 200}, units={8475: "finance-web.service"}, fronts={8474: 8475, 8644: 8644}, link=LINK + "\n")
         self.assertEqual(sorted(r["port"] for r in rows if r["port"] in (8474, 8475, 8644)), [8474, 8644])
 
     def test_a_loopback_only_listener_gets_no_tailnet_http_link(self):
@@ -100,6 +100,12 @@ class OwnedListeners(unittest.TestCase):
         self.assertTrue(bad)
         self.assertEqual([r["name"] for r in bad if not r["why"]], [])
         self.assertIn("HTTP 404", [r["why"] for r in rows if r["name"] == "ailearning"][0])
+
+    def test_run_starts_no_process_and_reads_no_real_compose_file(self):
+        with mock.patch("subprocess.run", return_value=mock.Mock(stdout="")) as proc, mock.patch.object(S.glob, "glob", wraps=S.glob.glob) as found:
+            run([8072], {(8072, "/ailearning/"): 200})
+        self.assertEqual(proc.call_count, 0)
+        self.assertFalse([c for c in found.call_args_list if c.args[0].startswith(os.path.expanduser("~"))])
 
 
 SS_OUT = ('tcp LISTEN 0 4096 127.0.0.1:8070 0.0.0.0:* users:(("python3",pid=42,fd=3))\n'
@@ -165,8 +171,7 @@ class Fake:
 
 class FinanceTile(unittest.TestCase):
     def rows(self, answers):
-        with mock.patch.object(S, "run", return_value=LINK + "\n"):
-            return run([8474], answers)
+        return run([8474], answers, link=LINK + "\n")
 
     def test_tile_points_at_the_resolver_and_never_carries_the_token(self):
         rows = self.rows({(8474, "/FAKESECRETTOKEN/"): 200})
@@ -179,8 +184,7 @@ class FinanceTile(unittest.TestCase):
         self.assertEqual([(r["state"], r["why"]) for r in self.rows({}) if r["port"] == 8474], [("down", "no HTTP answer")])
 
     def test_tile_is_up_when_head_is_refused_but_get_answers(self):
-        with mock.patch.object(S, "run", return_value=LINK + "\n"):
-            rows = run([8474], {(8474, "/FAKESECRETTOKEN/"): 200}, methods={"GET"})
+        rows = run([8474], {(8474, "/FAKESECRETTOKEN/"): 200}, methods={"GET"}, link=LINK + "\n")
         self.assertEqual([(r["state"], r["why"]) for r in rows if r["port"] == 8474], [("up", None)])
 
     def test_tile_warn_says_the_http_code(self):
@@ -214,6 +218,25 @@ class FinanceTile(unittest.TestCase):
             S.secret_route(h, "/finance")
         self.assertEqual(h.code, 503)
 
+
+
+class DeclaredPorts(unittest.TestCase):
+    def test_compose_ports_with_a_host_ip_prefix_are_declared(self):
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, "moodle-envs/m53"))
+            with open(os.path.join(home, "moodle-envs/m53/docker-compose.yml"), "w") as f:
+                f.write('ports:\n  - "127.0.0.1:8053:80"\n  - "8045:80"\n')
+            with mock.patch.object(S, "HOME", home):
+                ports = S.declared_ports()
+        self.assertTrue({8053, 8045} <= ports, ports)
+
+    def test_retired_eye_is_no_down_row(self):
+        with mock.patch.dict(os.environ, {"EYE_RETIRED": "1"}):
+            rows = run([], {})
+        self.assertNotIn(8644, {r["port"] for r in rows})
+        with mock.patch.dict(os.environ, {"EYE_RETIRED": "0"}):
+            rows = run([], {})
+        self.assertIn((8644, "down"), {(r["port"], r["state"]) for r in rows})
 
 if __name__ == "__main__":
     unittest.main()
