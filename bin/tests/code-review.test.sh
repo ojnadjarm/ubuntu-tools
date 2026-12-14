@@ -679,13 +679,13 @@ AH="$WORK/amb"; python3 "$CR/selftest/build.py" "$AH" >/dev/null
 rm -f "$AH"/agents/bin/tests/*.test.sh; printf 'good\n' >"$AH/agents/bin/widget"; : >"$AH/agents/bin/tree-ok"
 cat >"$AH/agents/bin/tests/run.sh" <<'EOF'
 #!/usr/bin/env bash
-only='bin/tests/*.test.sh'; [ "${1:-}" = --only ] && only=$2
+only='*'; [ "${1:-}" = --only ] && only=$2
 cd "$(dirname "$0")/../.." || exit 2; bad=0
-for f in $only; do out="$(bash "$f" 2>&1)" && continue
+for f in bin/tests/*.test.sh; do [[ $f == $only ]] || continue; out="$(bash "$f" 2>&1)" && continue
   bad=1; echo "FAIL $f 0.1"; echo "--- $f (failure lines, then the last 8)"; sed 's/^/  | /' <<<"$out"; done
 exit $bad
 EOF
-echo '[ -f bin/tree-ok ] || { echo "FAIL tree broken by another agent"; exit 1; }' >"$AH/agents/bin/tests/tree.test.sh"
+echo '[ -f bin/tree-ok ] || { echo "FAIL tree broken by another agent"; exit 1; }  # also runs bin/widget' >"$AH/agents/bin/tests/tree.test.sh"
 echo 'grep -q good bin/widget || { echo "FAIL widget lost good"; exit 1; }' >"$AH/agents/bin/tests/usage.test.sh"
 ar() { CR_HOME="$AH" CR_RUN=2026-09-26-050000 cr "$@"; }
 AB="$AH/agent-work/backups/code-review/2026-09-26-050000"
@@ -721,6 +721,47 @@ exec 9>"$AB/FC/tests.before.lock"; flock 9
 out="$(ar tests FC before 9>&- 2>&1)"; rc=$?
 exec 9>&-
 { [ "$rc" = 6 ] && grep -q 'already running' <<<"$out" && [ ! -f "$AB/FC/tests.before.json" ]; } && ok || no "rc=$rc $out"
+
+# T2584: a fix gate runs the suite files that cover the touched files (run.sh --only), not the whole suite.
+SH="$WORK/sel"; python3 "$CR/selftest/build.py" "$SH" >/dev/null
+rm -f "$SH"/agents/bin/tests/*.test.sh; printf 'good\n' >"$SH/agents/bin/widget"; printf 'x\n' >"$SH/agents/bin/lonely"
+cat >"$SH/agents/bin/tests/run.sh" <<'EOF'
+#!/usr/bin/env bash
+only='*'; [ "${1:-}" = --only ] && only=$2
+cd "$(dirname "$0")/../.." || exit 2; ok=0 n=0
+for f in bin/tests/*.test.sh; do [[ $f == $only ]] || continue; n=$((n+1)); echo "$f" >>"$RAN"
+  if out="$(bash "$f" 2>&1)"; then ok=$((ok+1)); echo "ok $f 0.1"; else echo "FAIL $f 0.1"; echo "--- $f (failure lines, then the last 8)"; sed 's/^/  | /' <<<"$out"; fi; done
+[ $ok = $n ] && [ $n -gt 0 ] && { echo "PASS $ok/$n files in 0 s"; exit 0; }; echo "FAIL $ok/$n files in 0 s"; exit 1
+EOF
+echo 'grep -q good bin/widget || { echo "FAIL widget lost good"; exit 1; }' >"$SH/agents/bin/tests/widget.test.sh"
+echo '# reads bin/widget too
+grep -q o bin/widget || { echo "FAIL widget lost o"; exit 1; }' >"$SH/agents/bin/tests/usage.test.sh"
+echo 'grep -q good bin/widgets 2>/dev/null; exit 0' >"$SH/agents/bin/tests/widgets-sibling.test.sh"
+echo 'exit 0' >"$SH/agents/bin/tests/other.test.sh"
+sr() { CR_HOME="$SH" CR_RUN=2026-09-26-060000 RAN="$WORK/ran" cr "$@"; }
+SB="$SH/agent-work/backups/code-review/2026-09-26-060000"
+
+t "tests: a fix runs only the files that test or name what it touched"
+: >"$WORK/ran"; sr backup FS "$SH/agents/bin/widget" >/dev/null; out="$(sr tests FS before)"
+ran="$(sort "$WORK/ran" | tr '\n' ' ')"
+{ [ "$ran" = "bin/tests/usage.test.sh bin/tests/widget.test.sh " ] && [ "$(jq '.files' "$SB/FS/tests.before.json")" = 2 ] &&
+  grep -q '2 test file' <<<"$out"; } && ok || no "ran: $ran / $out"
+
+t "tests: a new failure in a selected file is still not verified (rc 5)"
+printf 'bad\n' >"$SH/agents/bin/widget"; out="$(sr tests FS after)"; rc=$?; printf 'good\n' >"$SH/agents/bin/widget"
+{ [ "$rc" = 5 ] && [ ! -f "$SB/FS/VERIFIED" ] && grep -q 'widget lost good' <<<"$out"; } && ok || no "rc=$rc $out"
+
+t "tests: a touched file no test names falls back to its area's whole suite"
+: >"$WORK/ran"; sr backup FL "$SH/agents/bin/lonely" >/dev/null; sr tests FL before >/dev/null
+{ [ "$(wc -l <"$WORK/ran")" = 4 ] && [ "$(jq -c '.cmds' "$SB/FL/tests.before.json")" = '["bash agents/bin/tests/run.sh"]' ] &&
+  [ "$(jq '.files' "$SB/FL/tests.before.json")" = 4 ]; } && ok || no "ran $(wc -l <"$WORK/ran"): $(cat "$SB/FL/tests.before.json")"
+
+t "finish: the report names how many test files each verified fix ran"
+sr tests FS after >/dev/null; RS="$SH/agent-work/code-review/runs/2026-09-26-060000"; mkdir -p "$RS"
+echo '{"found":1,"items":[{"id":"FS","title":"w","file":"agents/bin/widget","kind":"bug","verdict":"confirmed","status":"fixed"}]}' >"$RS/result.json"
+sr finish --run 2026-09-26-060000 >/dev/null
+line="$(grep '^test files per fix' "$SH/agents/code-review/REPORT.md")"
+[ "$line" = 'test files per fix: FS 2' ] && ok || no "$line / $(cat "$SH/agents/code-review/REPORT.md")"
 
 join netproxy_checks
 

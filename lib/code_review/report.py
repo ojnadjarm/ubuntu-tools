@@ -129,6 +129,14 @@ def cmd_finish(a):
     unver = sum(i.get('verdict') == 'unverified' for i in main)
     if unver:
         lines.append(f'unverified {unver} (refuters gave no answer; back next week)')
+    ran = []
+    for i in fixed:
+        try:
+            ran.append(f'{i.get("id")} {json.load(open(os.path.join(BACKUPS, run, str(i.get("id")), "tests.after.json")))["files"]}')
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    if ran:
+        lines.append('test files per fix: ' + ', '.join(ran))
     ambient = (read_or_none(os.path.join(rdir, 'ambient.txt')) or '').split()
     if ambient:
         lines.append('red in the tree (red without the fix too): ' + ', '.join(ambient))

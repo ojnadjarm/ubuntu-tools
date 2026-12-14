@@ -2,6 +2,7 @@
 import argparse
 import datetime as dt
 import fcntl
+import fnmatch
 import glob
 import json
 import os
@@ -36,6 +37,57 @@ def area_tests(keys):
         if key in keys:
             cmds += [t for t in tests if t not in cmds and test_exists(t)]
     return cmds
+
+
+SUITE = 'bash agents/bin/tests/run.sh'
+SELECTED = ('bin', 'plumbing', 'dashboard')  # areas whose files the fleet suite's homes test
+HOMES = ('bin/tests/*.test.sh', 'bin/tests/*.test.py', 'hooks/*.test.py', 'adapters/*/hooks/*.test.py',
+         'dashboard/tests/test_*.py', 'dashboard/tests/test_*.js')  # run.sh's list()
+
+
+def covering(p, suite):
+    """Suite files for agents-relative path P: itself if a suite file, those named after its stem, those naming it."""
+    if any(fnmatch.fnmatchcase(p, h) and p.count('/') == h.count('/') for h in HOMES):
+        return [p]
+    b = os.path.basename(p)
+    stem = b.split('.')[0]
+    name = b if os.path.dirname(p) in ('bin', 'hooks') else '/'.join(p.split('/')[-2:])  # a bare `run` or `state.py` names too much
+    rx = re.compile(r'(?<![\w.-])' + re.escape(name) + r'(?![\w-])')
+    own = re.compile(re.escape(stem) + r'[._-]')
+    return [t for t, text in suite.items()
+            if rx.search(text) or len(stem) >= 4 and own.match(re.sub(r'^test_', '', os.path.basename(t)))]
+
+
+def gate(rows):
+    """Test commands for a fix: run.sh --only on the suite files covering its touched files; a file none covers adds its area's tests."""
+    suite = {}
+    for h in HOMES:
+        for t in sorted(glob.glob(h, root_dir=AGENTS)):
+            suite[t] = open(os.path.join(AGENTS, t), errors='replace').read()
+    picked, keys = [], []
+    for _, r in rows:
+        k = areas_of([os.path.join(HOME, r)])
+        if not k:
+            continue
+        got = covering(r[len('agents/'):], suite) if k[0] in SELECTED else []
+        picked += [t for t in got if t not in picked]
+        if not got and k[0] not in keys:
+            keys.append(k[0])
+    cmds = area_tests(keys)
+    if picked and SUITE not in cmds and test_exists(SUITE):
+        pat = picked[0] if len(picked) == 1 else '@(' + '|'.join(picked) + ')'
+        cmds.insert(0, f'{SUITE} --only {shlex.quote(pat)}')
+    return cmds
+
+
+def files_run(out):
+    """Test files the commands ran: each run.sh summary's total, 1 per other test command, 0 for a lint."""
+    n = 0
+    for block in re.split(r'^\$ ', out, flags=re.M)[1:]:
+        cmd = block.split('\n', 1)[0]
+        m = re.findall(r'^(?:PASS|FAIL) \d+/(\d+) files in', block, re.M)
+        n += int(m[-1]) if m else 0 if 'run.sh' in cmd or 'code-review lint' in cmd else 1
+    return n
 
 
 def fail_lines(out):
@@ -150,13 +202,14 @@ def cmd_tests(a):
     except BlockingIOError:
         die(f'tests {a.id} {a.phase} is already running (an earlier call, maybe moved to the background): wait for that '
             f'call and read its output; a second call would run the whole suite again', 6)
-    cmds = area_tests(areas_of([os.path.join(HOME, r) for _, r in rows]))
+    cmds = gate(rows)
     rc, out = locked(os.path.join(STATE, 'tests'), lambda: run_tests(cmds))
     open(os.path.join(base, f'tests.{a.phase}.log'), 'w').write(out)
     fails = fail_lines(out)
-    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds}, open(os.path.join(base, f'tests.{a.phase}.json'), 'w'))
+    files = files_run(out)
+    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds, 'files': files}, open(os.path.join(base, f'tests.{a.phase}.json'), 'w'))
     if a.phase == 'before':
-        print(f'baseline: rc {rc}, {len(fails)} failing line(s) · {len(cmds)} command(s)')
+        print(f'baseline: rc {rc}, {len(fails)} failing line(s) · {files} test file(s) · {len(cmds)} command(s)')
         return
     try:
         before = json.load(open(os.path.join(base, 'tests.before.json')))
@@ -188,8 +241,8 @@ def cmd_tests(a):
     ambient = [f for f in new if file_of(f) in (red_without or []) and f not in flaky]
     new_real = [f for f in new if f not in flaky and f not in ambient]
     masked = sum(1 for f in fails if '/tmp/#' in f or 'tmp.#' in f or '--user-data-dir #' in f)
-    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds, 'new_real': new_real, 'flaky': flaky, 'ambient': ambient,
-               'masked': masked}, open(os.path.join(base, 'tests.after.json'), 'w'))
+    json.dump({'rc': rc, 'fails': fails, 'cmds': cmds, 'files': files, 'new_real': new_real, 'flaky': flaky,
+               'ambient': ambient, 'masked': masked}, open(os.path.join(base, 'tests.after.json'), 'w'))
     amb_files = sorted({file_of(f) for f in ambient})
     note = ''.join(f'\nflaky (green on one re-run): {f}' for f in flaky[:10]) + \
         ''.join(f'\nambient (red without the fix too): {f}' for f in amb_files)
@@ -208,7 +261,8 @@ def cmd_tests(a):
         print('NOT verified\n' + '\n'.join(why[:10]) + note)
         sys.exit(5)
     open(mark, 'w').write(f'{dt.datetime.now().isoformat(timespec="seconds")}\n')
-    print(f'verified: no new failures ({len(fails)} failing line(s) after, {len(flaky)} flaky, {len(amb_files)} ambient), '
+    print(f'verified: no new failures in {files} test file(s) ({len(fails)} failing line(s) after, {len(flaky)} flaky, '
+          f'{len(amb_files)} ambient), '
           f'nothing deleted outside code-review retire' + note)
 
 
