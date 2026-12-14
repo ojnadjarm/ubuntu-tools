@@ -487,6 +487,20 @@ t "fp fixture: mutation between reads diffs"
 eq dd "$(diff <(echo "$b") <(echo "$a") | grep -cE '^[<>] (docker|null_modules)')" '4'
 rm -rf "$FPF"
 
+# --- 3g. TSP-083: guard clearance by period vs run length (stub systemctl, fake HOME, fake clock) ---
+GT=$(mktemp -d); mkdir -p "$GT/stub" "$GT/home/agents"
+printf '#!/bin/sh\ncase "$*" in *list-timers*json*) cat "%s/timers.json";; esac\n' "$GT" > "$GT/stub/systemctl"; chmod +x "$GT/stub/systemctl"
+T0=1797140910  # 2026-12-13T06:48:30, the skipped weekly's start
+gt() { PATH="$GT/stub:/usr/bin:/bin" HOME="$GT/home" "$@"; }
+t "TSP-083 selftest: systemctl is the stub";      eq sc "$(gt sh -c 'command -v systemctl')" "$GT/stub/systemctl"
+# gcase <unit> <period µs>: the timer is due 120 s after the fake now; prints the guard's verdict.
+gcase() { echo "[{\"next\":$(( (T0 + 120) * 1000000 )),\"last\":$(( (T0 + 120) * 1000000 - $2 )),\"unit\":\"$1\",\"activates\":\"${1%.timer}.service\"}]" > "$GT/timers.json"
+  gt env PCBENCH_CLOCK_SHIFT=$(( T0 - $(date +%s) )) "$PB" guard 2>&1 | sed 's/fires in [0-9]*s/fires in Ns/'; }
+t "guard: 900.001 s tick due in 120 s: clear";    eq g1 "$(gcase sentinel-check.timer 900001000)" 'clear'
+t "guard: 3595 s tick due in 120 s is clear";     eq g2 "$(gcase cryptodesk-smcstudy.timer 3595000000)" 'clear'
+t "guard: daily timer due in 120 s refuses";      eq g3 "$(gcase fleet-ci-daily.timer 86400000000)" 'fleet-ci-daily.timer fires in Ns (need 600s clearance)'
+rm -rf "$GT"
+
 # --- 4. end to end with a fake claude --------------------------------------
 if command -v systemd-run >/dev/null && systemctl --user is-system-running >/dev/null 2>&1; then
   TMPBIN=$(mktemp -d)   # not under ~/agents/bin: the arm bind-mount would hide it

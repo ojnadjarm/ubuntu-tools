@@ -48,13 +48,15 @@ esac; done
 say() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG"; }
 if [ "$DRY" = 1 ]; then LOG=/dev/null; else mkdir -p "$STATE" "$(dirname "$LOG")"; fi
 
-# skip <why>: one line, counted; the owner is pushed once at three skips in a row.
+# skip <why>: one line, counted; the owner is pushed once at three skips in a row, at two when no start window
+# was clear (TSP-083: a window skip is a defect, an owner-away skip is normal).
 skip() {
   local n
   n=$(( $(cat "$STREAK" 2>/dev/null || echo 0) + 1 ))
   printf '%s\n' "$n" > "$STREAK"
   say "skipped: $1 — skip $n in a row"
-  [ "$n" = 3 ] && notify-owner -t pcbench "weekly bench skipped 3 weeks running, last: ${1:0:80}. Run it by hand: pcbench-weekly --force" || true
+  [ "$n" = 3 ] || { [ "$n" = 2 ] && [[ $1 == "no clear start window"* ]]; } &&
+    notify-owner -t pcbench "weekly bench skipped $n weeks running, last: ${1:0:80}. Run it by hand: pcbench-weekly --force" || true
   exit 0
 }
 

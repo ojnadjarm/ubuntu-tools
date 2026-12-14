@@ -47,7 +47,7 @@ case_ "sentinel-check due in 30 s refuses"   "sentinel-check.timer fires in *s (
 case_ "sentinel-check due in 120 s is clear" clear sentinel-check.timer 120 900
 case_ "15-min smchealth due in 51 s refuses"  "cryptodesk-smchealth.timer fires in *s (need 60s clearance)" cryptodesk-smchealth.timer 51 896
 case_ "15-min smchealth due in 70 s is clear" clear cryptodesk-smchealth.timer 70 896
-case_ "hourly timer due in 300 s refuses"    "cryptodesk-smcstudy.timer fires in *s (need 600s clearance)" cryptodesk-smcstudy.timer 300 3600
+case_ "hourly timer due in 30 s refuses"     "cryptodesk-smcstudy.timer fires in *s (need 60s clearance)" cryptodesk-smcstudy.timer 30 3600
 case_ "never-run timer due in 300 s refuses" "first.timer fires in *" first.timer 300 0
 case_ "pcbench timer is ignored"             clear pcbench-weekly.timer 30 604800
 

@@ -159,14 +159,23 @@ prun() { PATH="$P/bin:$FIX:$BIN:$PATH" PCFAKE_STATUS="$FIX/away.json" PCBENCH_WE
 
 t "no clear window in the bound: one skip line, exit 0, streak+1"
 rm -f "$P/calls"; mkdir -p "$P/state"; echo 0 >"$P/state/weekly-skips"
-PCBENCH_FAKE_TIMERS="cryptodesk-smcstudy.timer:3600:$(( ($(date +%s) + 300) % 3600 ))" PCBENCH_WEEKLY_WAIT_S=2 prun; rc=$?
+PCBENCH_FAKE_TIMERS="fleet-ci-daily.timer:86400:$(( ($(date +%s) + 300) % 86400 ))" PCBENCH_WEEKLY_WAIT_S=2 prun; rc=$?
 { [ "$rc" = 0 ] && [ "$(grep -c 'skipped:' "$W/o7")" = 1 ] &&
-  grep -q 'skipped: no clear start window in 2s: cryptodesk-smcstudy.timer fires in .* skip 1 in a row' "$W/o7" &&
+  grep -q 'skipped: no clear start window in 2s: fleet-ci-daily.timer fires in .* skip 1 in a row' "$W/o7" &&
+  ! grep -q 'notify-owner' "$W/o7" &&
   [ ! -e "$P/calls" ] && [ "$(cat "$P/state/weekly-skips")" = 1 ]; } && ok || no "rc=$rc $(cat "$W/o7")"
 
 t "a run the guard still refuses (exit 75) is a skip, exit 0"
 RUN_RC=75 PCBENCH_WEEKLY_WAIT_S=5 prun; rc=$?
-{ [ "$rc" = 0 ] && grep -q 'skipped: pcbench run refused the start (75): .* skip 2 in a row' "$W/o7"; } && ok || no "rc=$rc $(cat "$W/o7")"
+{ [ "$rc" = 0 ] && grep -q 'skipped: pcbench run refused the start (75): .* skip 2 in a row' "$W/o7" &&
+  ! grep -q 'notify-owner' "$W/o7"; } && ok || no "rc=$rc $(cat "$W/o7")"
+
+t "TSP-083: a 2nd window skip in a row pushes the owner"
+echo 1 >"$P/state/weekly-skips"
+PCBENCH_FAKE_TIMERS="fleet-ci-daily.timer:86400:$(( ($(date +%s) + 300) % 86400 ))" PCBENCH_WEEKLY_WAIT_S=2 prun; rc=$?
+{ [ "$rc" = 0 ] && grep -q 'skip 2 in a row' "$W/o7" &&
+  grep -q 'notify-owner (stubbed): -t pcbench weekly bench skipped 2 weeks running, last: no clear start window' "$W/o7"; } &&
+  ok || no "rc=$rc $(cat "$W/o7")"
 
 t "a real run failure (exit 3) stays red"
 RUN_RC=3 PCBENCH_WEEKLY_WAIT_S=5 prun; rc=$?

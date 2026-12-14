@@ -616,6 +616,9 @@ def selftest_ok(arms, verbose=False):
     return None
 
 
+RUN_PERIOD_US = 4500e6  # ticks faster than a run land inside it
+
+
 def guard_start(args):
     """Refuse to start: fleet agent running, a fleet timer about to fire, agents-stop, owner."""
     if os.path.exists(os.path.join(HOME, "agents", "STOP")):
@@ -640,9 +643,9 @@ def guard_start(args):
         if last > 0 and nxt - last <= 600e6:
             continue
         secs = int(max(0, nxt - now_us) / 1e6)
-        # 15-min ticks (sentinel-check, cryptodesk-smchealth: ~2 s CPU, no model) land inside every run
-        # anyway, so only the start keeps 60 s clear (T2351). Everything slower is a long job: keep 10 min.
-        limit = 60 if last > 0 and nxt - last <= 900e6 else 600
+        # Ticks up to the run's length (sentinel-check, cryptodesk hourlies) land inside every run anyway, so
+        # only the start keeps 60 s clear (T2351, TSP-083; 5 % for timer drift). Slower is a long job: 10 min.
+        limit = 60 if last > 0 and nxt - last <= RUN_PERIOD_US * 1.05 else 600
         if secs < limit:
             return "%s fires in %ds (need %ds clearance)" % (unit, secs, limit)
     return None
