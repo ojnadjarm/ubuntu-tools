@@ -116,10 +116,10 @@ async function fit(b, base, w, h) {
     assert.ok(r.x[0] >= 0 && r.x[1] <= h, `${w}x${h} ${id}: × in the window after scrolling (${Math.round(r.x[0])}-${Math.round(r.x[1])})`);
     assert.strictEqual(await p.evaluate(() => scrollY), page, `${w}x${h} ${id}: the page behind did not scroll`);
     if (box.over) {
-      await p.$eval("#office-card", (c) => { c.scrollTop = 0; c.focus(); });
+      await p.$eval("#office-card", (c) => { c.scrollTop = 0; c.focus(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
       await p.keyboard.press("End");
-      await p.waitForTimeout(150);
-      assert.ok(await p.$eval("#office-card", (c) => c.scrollTop >= c.scrollHeight - c.clientHeight - 2), `${w}x${h} ${id}: End scrolls the card to its last row`);
+      const atEnd = await p.waitForFunction(() => { const c = document.querySelector("#office-card"); return c.scrollTop >= c.scrollHeight - c.clientHeight - 2; }, null, { timeout: 3000 }).then(() => true, () => false);
+      assert.ok(atEnd, `${w}x${h} ${id}: End scrolls the card to its last row`);
     }
     out.push(id + (box.over ? " (scrolls)" : ""));
   }
