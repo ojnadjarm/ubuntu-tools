@@ -112,16 +112,15 @@ esac
 # One candidate per line: "<kind>\t<where>\t<text searched and shown>".
 candidates() {
   sed -n 's/^- \([a-z0-9-]*\) — /guide\t'"${GUIDES//\//\\/}"'\/\1.md\t/p' "$GUIDES/INDEX.md" 2>/dev/null
-  find -L "$SKILLS" -name SKILL.md 2>/dev/null | sort | while read -r s; do
-    awk -v p="${s%/SKILL.md}" '
-      NR == 1 && $0 != "---" { exit }
-      NR > 1 && $0 == "---" { exit }
-      fold && /^[ \t]/ { l = $0; sub(/^[ \t]+/, "", l); d = d (d == "" ? "" : " ") l; next }
-      { fold = 0 }
-      /^name:/ { n = $0; sub(/^name:[ \t]*/, "", n) }
-      /^description:/ { d = $0; sub(/^description:[ \t]*/, "", d); if (d ~ /^[>|][-+]?$/) { d = ""; fold = 1 } }
-      END { if (n != "") printf "skill\t%s\t/%s — %s\n", p, n, d }' "$s"
-  done | awk -F'\t' '!seen[$3]++'
+  find -L "$SKILLS" -name SKILL.md -print0 2>/dev/null | sort -z | xargs -0 -r awk '
+    function row() { if (n != "") printf "skill\t%s\t/%s — %s\n", p, n, d }
+    FNR == 1 { row(); n = d = ""; fold = 0; p = FILENAME; sub(/\/SKILL\.md$/, "", p); if ($0 != "---") nextfile; next }
+    $0 == "---" { nextfile }
+    fold && /^[ \t]/ { l = $0; sub(/^[ \t]+/, "", l); d = d (d == "" ? "" : " ") l; next }
+    { fold = 0 }
+    /^name:/ { n = $0; sub(/^name:[ \t]*/, "", n) }
+    /^description:/ { d = $0; sub(/^description:[ \t]*/, "", d); if (d ~ /^[>|][-+]?$/) { d = ""; fold = 1 } }
+    END { row() }' | awk -F'\t' '!seen[$3]++'
 }
 
 candidates | awk -F'\t' -v q="$*" '
@@ -139,12 +138,14 @@ candidates | awk -F'\t' -v q="$*" '
     return r ~ /^(|s|es|e|ed|d|er|ers|ing|ings|ion|ions|ation|ations|y|ies|ment|ments)$|^\./ }
   function has(a, n, t,   i) { for (i = 1; i <= n; i++) if (hit(a[i], t)) return 1; return 0 }
   BEGIN {
-    split("the and for with how what from into that this when use add new make seems small some our its", sw, " ")
+    split("the and for with how what from into that this when use add new make seems small some our its to of in on is it an at by be as or if so my me we us", sw, " ")
     for (i in sw) stop[sw[i]] = 1
     n = split(tolower(q), raw, /[^a-z0-9._]+/)
     for (i = 1; i <= n; i++) {
       x = raw[i]; gsub(/^[._]+|[._]+$/, "", x)
-      if (length(x) < 3 || x in stop) continue
+      if (length(x) < 2 || x in stop) continue
+      # a two-letter word (cv, po, ci) counts only where a slug part or trigger is that word
+      if (length(x) == 2) short[nw + 1] = 1
       # crude stem so "narrated" finds "narration" and "windows" finds "window"
       if (length(x) > 5 && x ~ /ing$/) x = substr(x, 1, length(x) - 3)
       else if (length(x) > 4 && x ~ /(ed|es|er)$/) x = substr(x, 1, length(x) - 2)
@@ -159,8 +160,9 @@ candidates | awk -F'\t' -v q="$*" '
     if (match(t, /triggers:[^·]*/)) title = title " " substr(t, RSTART + 9, RLENGTH - 9)
     split("", d); split("", h); len[N] = toks(t, d); hl = toks(title, h); total += len[N]
     for (j = 1; j <= nw; j++) {
-      c = 0; for (i = 1; i <= len[N]; i++) if (hit(d[i], w[j])) { c++; pos[N, j, i] = 1 }
-      tf[N, j] = c; ti[N, j] = has(h, hl, w[j]); if (c) df[j]++
+      c = 0; ti[N, j] = has(h, hl, w[j])
+      if (ti[N, j] || !(j in short)) for (i = 1; i <= len[N]; i++) if (hit(d[i], w[j])) { c++; pos[N, j, i] = 1 }
+      tf[N, j] = c; if (c) df[j]++
     }
     for (j = 1; j < nw; j++) for (i = 1; i < len[N]; i++) if ((N, j, i) in pos && (N, j + 1, i + 1) in pos) { pair[N, j] = 1; break }
   }

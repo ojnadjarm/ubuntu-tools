@@ -55,6 +55,15 @@ U="$WORK/u"; mkdir -p "$U/guides" "$U/skills"
   for i in 1 2 3 4; do printf -- '- h%s — other thing %s · verified 2026-10-20\n' "$i" "$i"; done; } >"$U/guides/INDEX.md"
 eq "an underscore name is one term: CI_UNITS finds its trigger" "guide" "$(GUIDES_DIR="$U/guides" SKILLS_DIR="$U/skills" "$G" CI_UNITS 2>/dev/null | grep '/ci-guard\.md' | cut -d' ' -f1)"
 eq "its parts still hit: gpu finds GAMEDEV_GPU_PIN" 1 "$(GUIDES_DIR="$U/guides" SKILLS_DIR="$U/skills" "$G" gpu 2>/dev/null | grep -c '/pin\.md')"
+printf -- '- cv — the CV in two languages · triggers: cv, resume · verified 2026-10-20\n- po-gate — ask a PO remotely · triggers: po-gate · verified 2026-10-20\n- h5 — go to the cv folder · verified 2026-10-20\n' >>"$U/guides/INDEX.md"
+eq "a two-letter trigger is searched: cv finds cv" "guide 1/1" "$(GUIDES_DIR="$U/guides" SKILLS_DIR="$U/skills" "$G" cv 2>/dev/null | grep '/cv\.md' | cut -d' ' -f1,2)"
+eq "a two-letter slug part is searched: po gate matches 2/2" "guide 2/2" "$(GUIDES_DIR="$U/guides" SKILLS_DIR="$U/skills" "$G" po gate 2>/dev/null | grep '/po-gate\.md' | cut -d' ' -f1,2)"
+eq "a two-letter word hits only a slug or trigger, not the text" 0 "$(GUIDES_DIR="$U/guides" SKILLS_DIR="$U/skills" "$G" cv 2>/dev/null | grep -c '/h5\.md')"
+for i in 1 2 3 4 5 6 7 8 9 10; do mkdir -p "$SKILLS_DIR/many$i"; printf -- '---\nname: many%s\ndescription: filler word%s\n---\n' "$i" "$i" >"$SKILLS_DIR/many$i/SKILL.md"; done
+mkdir -p "$WORK/shim"; printf '#!/bin/sh\necho x >>"%s"\nexec %s "$@"\n' "$WORK/awk.log" "$(command -v awk)" >"$WORK/shim/awk"; chmod +x "$WORK/shim/awk"
+PATH="$WORK/shim:$PATH" "$G" filler >/dev/null 2>&1
+eq "awk forks do not grow with the skill count" 1 "$([ "$(wc -l <"$WORK/awk.log")" -le 6 ] && echo 1 || wc -l <"$WORK/awk.log")"
+eq "every skill is still a candidate" 10 "$(for i in 1 2 3 4 5 6 7 8 9 10; do "$G" "word$i" 2>/dev/null | grep "^skill 1/1 $SKILLS_DIR/many$i " ; done | grep -c .)"
 
 lag=$(python3 - "$HOME/agents/KB/guides" <<'PY'
 import re, sys, glob, os
