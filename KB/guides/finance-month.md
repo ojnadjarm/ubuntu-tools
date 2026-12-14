@@ -64,7 +64,7 @@ python3 ~/.claude/skills/finance-month/tests/test_web.py
 - A card class must not reuse a hero class: `.big` (hero number) on the "biggest" card blew every row up to 6rem,
   `.trip` (card) also styled the `trip` badge. Card classes are now `biggest`, `card.trip`.
 - `pkill -f "http.server <port>"` inside the same bash command kills that shell (the pattern is in its own argv);
-  use `timeout 200 python3 -m http.server` so the server ends by itself.
+  use `timeout 200 python3 -m http.server <port> --bind 127.0.0.1 -d ~/finance/site` so the server ends by itself.
 - Screenshots: node Playwright from `~/.npm/_npx/*/node_modules/playwright` with `~/.nvm/versions/node/v24*/bin/node`
   (node is not on a non-login PATH), headless, `--mute-audio`, bound to 127.0.0.1.
 
