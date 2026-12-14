@@ -97,14 +97,14 @@ function said(code, j, name) {
 const answer = (r) => r.json().catch(() => ({})).then((j) => [r.status, j]);
 
 /* Uploads each chip once (an id survives a held post), then the post with their ids. */
-async function deliver(ch, text, re) {
-  for (const p of pend) {
+async function deliver(ch, text, re, list) {
+  for (const p of list) {
     if (p.id) continue;
     const [code, j] = await fetch("/api/chat/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(p.file.name) }, body: p.file }).then(answer);
     if (code !== 200) return [code, j, p.file.name];
     p.id = j.id;
   }
-  const body = { ch, text, ...(pend.length ? { files: pend.map((p) => p.id) } : {}), ...(re ? { re } : {}) };
+  const body = { ch, text, ...(list.length ? { files: list.map((p) => p.id) } : {}), ...(re ? { re } : {}) };
   return [...(await fetch("/api/chat/post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(answer)), ""];
 }
 
@@ -113,8 +113,14 @@ function send(f, done, name) {
   const box = f.querySelector("textarea"), text = box.value.trim();
   if ((!text && !pend.length) || sending) return;
   sending = true; f.querySelector("button[type=submit]").disabled = true;
-  deliver(f.dataset.to, text, reply && reply.id)
-    .then(([code, j, file]) => { note = (file ? file + ": " : "") + said(code, j, name); if (code === 200 && !file) { box.value = ""; typed = ""; keep(f.dataset.to, ""); reply = null; clear(); } }, (e) => { note = "Not sent: " + (e.message || "no answer") + "."; })
+  const ch = f.dataset.to;
+  deliver(ch, text, reply && reply.id, pend.slice())
+    .then(([code, j, file]) => {
+      note = (file ? file + ": " : "") + said(code, j, name);
+      if (code !== 200 || file) return;
+      keep(ch, "");
+      if (at === ch) { box.value = ""; typed = ""; reply = null; clear(); }
+    }, (e) => { note = "Not sent: " + (e.message || "no answer") + "."; })
     .finally(() => { sending = false; f.querySelector("button[type=submit]").disabled = false; done(); });
 }
 
