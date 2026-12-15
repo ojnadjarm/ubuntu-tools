@@ -80,7 +80,7 @@ Regenerate: `pc help --md > ~/agents/KB/pc-cli.md`. Never hand-edit.
 | `pc doctor` | PASS/FAIL for the whole pc family without opening a window, making a sound or touching the TV. | `pc doctor [--quick] [--json] [--brief]` | 1.20 s |
 | `pc explain` | ranked KB lookup: heading > bold lead > exact quoted token > partial quote/backtick > word > substring. | `pc explain <thing…> [-n 3] [--json] [--files]` | — |
 | `pc failures` | every failure of the window on one screen: units, agent runs, CI, creative CI, crashes, audit, needs, checks. | `pc failures [--since 24h] [--json] [--all]` | — |
-| `pc need` | the dashboard "need you" pushes; resolve one as a ledgered, undoable ack. | `pc need [list] [--json]` | — |
+| `pc need` | the dashboard "need you" pushes and failed agent runs; resolve one as a ledgered, undoable ack. | `pc need [list] [--json]` | — |
 | `pc undo` | the change ledger and its rollbacks. | `pc undo list [-n N] [--json]` | 0.02 s |
 
 ## Mutations, the ledger and `pc undo`
