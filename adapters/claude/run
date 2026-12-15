@@ -22,7 +22,7 @@ cmd=(claude -p "$(cat "$PROMPT_FILE")" --model "$MODEL" --permission-mode bypass
      "${mcp[@]}" --tools "${AGENT_TOOLS-Bash,Read,Edit,Write}"
      --settings "{\"claudeMdExcludes\":[\"$HOME/CLAUDE.md\"]}")
 [ -n "${AGENT_NAME:-}" ] && cmd+=(--name "agent-$AGENT_NAME")
-[ -n "${EFFORT:-}" ] && cmd+=(--effort "$EFFORT")
+cmd+=(--effort "${EFFORT:-high}")  # fleet runs stay at high when ~/.claude defaults change (T2629)
 sys=""
 [ -n "${SYSTEM_FILE:-}" ] && [ -r "$SYSTEM_FILE" ] && sys="$(cat "$SYSTEM_FILE")"
 # T1599: once `memory install` wrote the core line in ~/CLAUDE.md (or MEMORY_DOMAINS is set), the memory (core +
