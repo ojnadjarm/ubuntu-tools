@@ -75,6 +75,10 @@ class OwnedListeners(unittest.TestCase):
         r = [r for r in rows if r["port"] == 3001][0]
         self.assertEqual((r["url"], r["tls"], r["state"]), ("https://%s:8446/" % HOST, True, "up"))
 
+    def test_health_page_is_one_of_mine_with_its_tailnet_link(self):
+        r = [r for r in run([8481], {(8481, "/"): 200}, units={8481: "health-web.service"}, fronts={8480: 8481}, loopback=[8481]) if r["port"] == 8481][0]
+        self.assertEqual((r["name"], r["group"], r["state"], r["url"]), ("Health", "mine", "up", "https://%s:8480/" % HOST))
+
     def test_a_secret_page_backend_hides_with_its_front_and_a_self_front_stays(self):
         rows = run([8475, 8644], {(8474, "/FAKESECRETTOKEN/"): 200, (8644, "/"): 200}, units={8475: "finance-web.service"}, fronts={8474: 8475, 8644: 8644}, link=LINK + "\n")
         self.assertEqual(sorted(r["port"] for r in rows if r["port"] in (8474, 8475, 8644)), [8474, 8644])

@@ -11,6 +11,7 @@ SITES = {
     19998: ("Dashboard", "this page: the machine's control panel", "http", 8498, "mine"),
     8070: ("Drop folder", "files you asked for, pull them from the phone", "http", 8470, "mine"),
     8072: ("Local sites", "GitHub Pages mirror (sites.service)", "http", 8472, "mine"),
+    8481: ("Health", "your health page · private, tailnet only", "http", 8480, "mine"),
     8644: ("The Eye", "talk to the eye from the phone", "https", 8644, "mine"),
     8052: ("Moodle 5.2", "the dev site, 17 fixture charts", "http", 8452, "moodle"),
     8053: ("Moodle 5.3", "the 5.3 dev site", "http", 8453, "moodle"),
