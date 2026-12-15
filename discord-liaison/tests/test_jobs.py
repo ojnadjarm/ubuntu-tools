@@ -208,9 +208,9 @@ class TestJobCli(JobBase):
         with open(os.path.join(self.tmp.name, 'logs', 'jobs', f'{job["id"]}.log')) as f:
             self.assertIn(job['route'], f.read())
 
-    async def test_art_job_runs_on_the_requested_fable_high(self):
+    async def test_art_job_downgrades_a_fable_request_to_opus_xhigh(self):
         got, job = await self.routed('--class', 'art', env={'LIAISON_JOB_MODEL': 'claude-fable-5-2', 'LIAISON_JOB_EFFORT': 'high'})
-        self.assertEqual((got, job['class']), (['claude-fable-5-2', 'high'], 'art'))
+        self.assertEqual((got, job['class']), (['opus', 'xhigh'], 'art'))
 
     async def test_plan_job_without_a_request_runs_on_fable_high(self):
         got, _ = await self.routed('--class', 'plan')

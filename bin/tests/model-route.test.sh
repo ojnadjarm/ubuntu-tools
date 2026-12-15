@@ -11,7 +11,7 @@ is 'row touchup' "$(mr --class touchup)" 'touchup: opus high (itself)'
 is 'row build' "$(mr --class build)" 'build: opus high (itself)'
 is 'row review' "$(mr --class review)" 'review: opus high (itself)'
 is 'row plan' "$(mr --class plan)" 'plan: claude-fable-5-2 high (lead)'
-is 'row art' "$(mr --class art)" 'art: claude-fable-5-2 medium (itself)'
+is 'row art' "$(mr --class art)" 'art: opus xhigh (itself)'
 is 'no class is build' "$(mr)" 'build: opus high (itself)'
 
 is 'downgrade: Fable on fix gives opus high' "$(js '.model + " " + .effort + " " + (.downgraded|tostring)' --class fix --model claude-fable-5-2)" 'opus high true'
@@ -28,11 +28,15 @@ is 'empty owner-said does not win' "$(js .model --class fix --model claude-fable
 is 'Fable on a Fable row keeps the asked effort' "$(js '.model + " " + .effort' --class plan --model claude-fable-5-2 --effort medium)" 'claude-fable-5-2 medium'
 is 'asking Opus on a Fable row gives Opus' "$(mr --class plan --model opus)" 'plan: opus high (lead)'
 is 'asking Opus on art: no note' "$(js '.model + " " + .note' --class art --model opus)" 'opus '
-is 'Opus on art runs at high' "$(mr --class art --model opus)" 'art: opus high (itself)'
+is 'Opus on art runs at its row xhigh' "$(mr --class art --model opus)" 'art: opus xhigh (itself)'
+is 'Fable on art is downgraded to opus xhigh' "$(js '.model + " " + .effort + " " + (.downgraded|tostring)' --class art --model claude-fable-5-2)" 'opus xhigh true'
 is 'Opus on art keeps an asked effort' "$(mr --class art --model opus --effort medium)" 'art: opus medium (itself)'
 is 'owner-said Fable on fix runs at high' "$(js '.model + " " + .effort' --class fix --model claude-fable-5-2 --owner-said x)" 'claude-fable-5-2 high'
 
-is 'effort cap: max becomes high' "$(js .effort --class art --effort max)" high
+is 'effort cap: max becomes high' "$(js .effort --class build --effort max)" high
+is 'effort cap: xhigh on fix becomes high' "$(js .effort --class fix --effort xhigh)" high
+is 'effort cap: art lets its xhigh through' "$(js '.effort + " " + .note' --class art --effort xhigh)" 'xhigh '
+is 'effort cap: max on art becomes xhigh' "$(js .effort --class art --effort max)" xhigh
 ev 'effort cap: with a note' 'js .note --class plan --model claude-fable-5-2 --effort xhigh | grep -q "effort xhigh capped at high"'
 
 mr --class nonsense >/dev/null; is 'unknown class exits 2' "$?" 2

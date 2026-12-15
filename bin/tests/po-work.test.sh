@@ -221,7 +221,7 @@ is '(T1728) fix asked with Fable records opus high' "$(jm T501 '.class + " " + .
 ev '(T1728) the downgrade line is printed, ledgered and logged' 'printf "%s\n" "$out" | grep -q "^model-route: claude-fable-5-2 asked for fix, an Opus class: downgraded" && jm T501 .route | grep -q downgraded && grep -q "downgraded to opus" "$M/logs/work/T501.log"'
 ev '(T1728) the started line still follows' 'printf "%s\n" "$out" | tail -1 | grep -q "^started T501 (route1) as po-work-mg-T501"'
 PATH="$WORK/argstub:$PATH" po-work mg start T502 --brief "$AGENT_WORK/briefs/T502-mg-route2.md" --class art >/dev/null
-is '(T1728) art records Fable medium, no route note' "$(jm T502 '.model + " " + .effort + " " + (.route // "none")')" 'claude-fable-5-2 medium none'
+is '(T2629) art records opus xhigh, no route note' "$(jm T502 '.model + " " + .effort + " " + (.route // "none")')" 'opus xhigh none'
 PATH="$WORK/argstub:$PATH" po-work mg start T503 --brief "$AGENT_WORK/briefs/T503-mg-route3.md" --model claude-fable-5-2 --owner-said "use fable" >/dev/null
 is '(T1728) the owner'"'"'s words keep Fable on build' "$(jm T503 '.class + " " + .model')" 'build claude-fable-5-2'
 ev '(T1728) the route note carries his words' 'jm T503 .route | grep -q "\"use fable\""'

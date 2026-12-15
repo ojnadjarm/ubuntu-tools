@@ -6,7 +6,8 @@ usage: model-route --class <c> [--model M] [--effort E] [--owner-said "<q>"] [--
   Prints `<class>: <model> <effort> (<who works>)`, plus a note line when the request was changed or the owner's
   words decided. --json prints {class, model, effort, who, requested, downgraded, note}.
   No class is build. A Fable request (any model id containing "fable") on an Opus class becomes opus high
-  (downgraded); --owner-said "<his words>" with --model keeps the asked model and effort. Effort above high is high.
+  (downgraded); --owner-said "<his words>" with --model keeps the asked model and effort. Effort above high is high,
+  but a row's own xhigh (art) goes through.
   A model other than the row's runs at high unless --effort is asked.
   --table prints the rule; --classes the class names. No file, network or environment read.
 Exit: 0; 2 unknown class or bad usage.
@@ -24,15 +25,15 @@ TABLE = {
     'review': ('opus', 'high', 'itself', 'review, audit, research, a question'),
     'plan': ('claude-fable-5-2', 'high', 'lead',
              'a plan, an architecture, a ticket table, a hard design with no precedent'),
-    'art': ('claude-fable-5-2', 'medium', 'itself', 'an audiovisual piece whose look is the deliverable, new or restyled (a new '
+    'art': ('opus', 'xhigh', 'itself', 'an audiovisual piece whose look is the deliverable, new or restyled (a new '
             'face, proportions or style for an existing character or scene): art direction, mockups, character, scene, '
             'film, sound identity'),
 }
 RULES = '''1. No class is build. Unsure between two rows: take the Opus row.
 2. Lead: Fable writes the plan and one brief per piece, hands the pieces to Opus workers (its own `worker` sub-agents for up to 3 file-disjoint pieces, else the caller starts each as build), reviews their diffs and reports. It edits no product file.
-3. Fable does the work itself only for art: a look cannot be split. A restyle changes the look, so it is art; a touch-up keeps it (owner 2026-11-17). In a mixed job the art pieces are art; the code, encodes, tests and skill round them are build.
+3. Art runs on Opus xhigh and does the work itself (owner 2026-12-15, T2629): a look cannot be split. A restyle changes the look, so it is art; a touch-up keeps it (owner 2026-11-17). In a mixed job the art pieces are art; the code, encodes, tests and skill round them are build.
 4. A request for Fable on an Opus row is downgraded to Opus with one log line. The owner's own words naming a model win: --owner-said "<his words>".
-5. High is the top effort. No dollar caps.'''
+5. High is the top effort, but art runs on Opus xhigh (owner 2026-12-15). No dollar caps.'''
 EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 
@@ -58,9 +59,10 @@ def choose(cls, model=None, effort=None, owner_said=None):
         out_model, out_effort, down = row_model, row_effort, True
         notes.append(f'model-route: {model} asked for {cls}, an Opus class: downgraded to {row_model} {row_effort} '
                      f'(T1728 rule 4; his words naming a model win: --owner-said "<his words>")')
-    if EFFORTS.index(out_effort) > EFFORTS.index('high'):
-        notes.append(f'model-route: effort {out_effort} capped at high (high is the top effort)')
-        out_effort = 'high'
+    top = max('high', row_effort, key=EFFORTS.index)
+    if EFFORTS.index(out_effort) > EFFORTS.index(top):
+        notes.append(f'model-route: effort {out_effort} capped at {top} ({top} is the top effort)')
+        out_effort = top
     return {'class': cls, 'model': out_model, 'effort': out_effort, 'who': who,
             'requested': {'model': model, 'effort': effort}, 'downgraded': down, 'note': '; '.join(notes)}
 
