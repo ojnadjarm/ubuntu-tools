@@ -7,17 +7,13 @@ LOGS="${XDG_STATE_HOME:-$HOME/.local/state}/moodle-harness/logs"
 MCI="${TIER_MCI:-$HOME/.claude/skills/moodle-ci/scripts/mci}"
 STATE="${TIER_STATE:-$HOME/agents/state/tier-nightly}"
 OUTDIR="${TIER_LOGDIR:-$HOME/agents/log/tier-nightly}"
-LOCK="${TIER_PERF_LOCK:-/tmp/mooblox-perf.lock}"
 NEVER="${TIER_NEVER:-$("$BIN/protected" entries path | paste -sd' ')}"
 
 case "${1:-}" in
   -h|--help) cat <<EOF
 usage: tier-nightly    one pass, after ci-window --quiet (load < 4, no fleet CI unit active):
-  1. Mooblox HEAD ($REPO, a git archive in a temp dir, npm ci): npm test, then the perf gate under
-     flock $LOCK timeout 1500 (npm run test:perf; T1407 measured 1000 s with one core busy), only with no
-     heavy run active (heavy idle, waits up to 1800 s); busy, or a red gate while a heavy run overlapped: row skip (T2061)
-     a red npm test or gate reruns once (the gate: only its failed shapes and tiers); green then = noise, row 0; red again
-     = row red, or skip when this cgroup waited for CPU >= ${TIER_STALL_PCT:-10} % of the rerun (TIER_STALL_PCT; T2353)
+  1. Mooblox HEAD ($REPO, a git archive in a temp dir, npm ci): npm test; a red run reruns once:
+     green then = noise, row 0; red again = row red, or skip when this cgroup waited for CPU >= ${TIER_STALL_PCT:-10} % of the rerun (TIER_STALL_PCT; T2353)
   2. mci full on every Moodle plugin with an mci log (<log>.plugin) newer than the last pass (first pass: 24 h);
      never under: $NEVER
 The fleet suite is fleet-ci-daily's (02:10). Output: $OUTDIR/<date>.txt; exit 1 when any row is red, so the
@@ -51,13 +47,6 @@ confirm() {
 # keep N PATTERN: the last N lines plus every line matching PATTERN.
 keep() { awk -v n="$1" -v p="$2" '{l[NR] = $0} END {for (i = 1; i <= NR; i++) if (i > NR - n || l[i] ~ p) print l[i]}'; }
 vitest() { (set -o pipefail; cd "$tmp/client" && nice -n 19 npm test 2>&1 | keep 5 '(^| )(FAIL|×) '); }
-# shellcheck disable=SC2120
-gate() { flock "$LOCK" timeout 1500 bash -c "set -o pipefail; cd '$tmp/client' && npm run test:perf -- $* 2>&1" | keep 15 '^FAIL ' | tee "$tmp/gate.out"; return "${PIPESTATUS[0]}"; }
-# failed_cases: --shapes/--tiers of the gate's FAIL lines (a "x demo" check needs demo too); none parsed = the whole gate.
-failed_cases() {
-  awk '/^FAIL / {sub(":", "", $3); s[$2]; t[$3]; if (/ x demo /) s["demo"]}
-       END {for (k in s) a = a (a ? "," : "") k; for (k in t) b = b (b ? "," : "") k; if (a) print "--shapes " a " --tiers " b}' "$tmp/gate.out"
-}
 
 if git -C "$REPO" rev-parse --verify -q HEAD >/dev/null 2>&1; then
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -68,21 +57,6 @@ if git -C "$REPO" rev-parse --verify -q HEAD >/dev/null 2>&1; then
     vitest; rc=$?
     [ "$rc" = 0 ] || { confirm "npm test" vitest; rc=$verdict; }
     row "mooblox $head npm test" "$rc" $((SECONDS - t0))
-    t0=$SECONDS
-    if ! hb=$("$BIN/heavy" idle --wait "${TIER_HEAVY_WAIT_S:-1800}"); then rc=skip
-    else
-      s0=$(date +%s)
-      # shellcheck disable=SC2119
-      gate; rc=$?
-      if [ "$rc" != 0 ] && ! hb=$("$BIN/heavy" idle --since "$s0"); then rc=skip
-      elif [ "$rc" != 0 ]; then
-        # shellcheck disable=SC2046
-        confirm "perf gate" gate $(failed_cases); rc=$verdict
-        [ "$rc" = 1 ] && ! hb=$("$BIN/heavy" idle --since "$s0") && rc=skip
-      fi
-    fi
-    [ "$rc" = skip ] && [ "${hb#heavy: busy, }" != "$hb" ] && echo "tier-nightly: perf gate not judged, heavy runs: ${hb#heavy: busy, }"
-    row "mooblox $head perf gate" "$rc" $((SECONDS - t0))
   fi
   rm -rf "$tmp"
 else

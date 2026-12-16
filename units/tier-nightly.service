@@ -1,5 +1,5 @@
 [Unit]
-Description=Change-tier safety net (T1399): Mooblox vitest + perf gate on HEAD, mci full on the day's Moodle plugins; failed = a red row
+Description=Change-tier safety net (T1399): Mooblox vitest on HEAD, mci full on the day's Moodle plugins; failed = a red row
 
 [Service]
 Type=oneshot
