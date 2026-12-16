@@ -352,6 +352,14 @@ touch -d '1 hour ago' "$WORK/envs/fx/docker-compose.yml"; fr docker_expected 'fx
 has "--fresh serves docker_expected by TTL"     "$(st "$(ce)" docker fx)" "FAIL 0/1 up"
 fr docker_expected 'fx|app '; touch "$WORK/envs/fx/docker-compose.yml"
 has "an edited compose file re-reads docker_expected" "$(st "$(ce)" docker fx)" "FAIL 0/2 up"
+# T2649: a compose project in DOCKER_RETIRED is not expected, its folder kept.
+mkdir -p "$WORK/envs/gone"; printf 'name: gone\n' >"$WORK/envs/gone/docker-compose.yml"
+has "a kept compose folder is expected"          "$(st "$(DOCKER_RETIRED= ce)" docker gone)" "FAIL 0/2 up"
+touch "$WORK/envs/gone/docker-compose.yml"
+has "a retired compose project is not expected"  "$(jq -c '.sections.docker | has("gone")' <<<"$(DOCKER_RETIRED="x gone" ce)")" false
+printf 'DOCKER_RETIRED="gone"\n' >"$WORK/retired.env"; touch "$WORK/envs/gone/docker-compose.yml"
+has "a stale parent env reads DOCKER_RETIRED from config.env" \
+  "$(jq -c '.sections.docker | has("gone")' <<<"$(env -u DOCKER_RETIRED PATH="$WORK/cebin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK/fr" MOODLE_ENVS_DIR="$WORK/envs" HARNESS_CONFIG="$WORK/retired.env" "$PCS" --json --fresh)")" false
 
 # --- 12. T1046: systemd-oomd's monitored cgroups, WARN at 0 ---------------------
 has "oomd watching 1 cgroup is OK" "$(st "$(run_fixture --json)" host oomd_monitored)" "OK 1 (pressure 1, swap 0)"

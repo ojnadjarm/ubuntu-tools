@@ -113,6 +113,14 @@ mkdir -p "$TMP/badlr"; printf '#!/bin/sh\necho "error: fixture" >&2; exit 1\n' >
 out5="$(HOME="$FAKE_HOME" MOODLE_ENVS_DIR="$ENVS" PATH="$TMP/badlr:$AGENT_PATH" bash "$KEEP" 2>&1)"; rc5=$?
 { echo "$out5" | grep -q '^FAIL logrotate' && [ "$rc5" = 1 ]; } || { echo "FAIL: logrotate error not reported (rc=$rc5)"; pass=0; }
 
+# T2649: a compose project in DOCKER_RETIRED is never brought up again; its folder stays.
+out6="$(HOME="$FAKE_HOME" MOODLE_ENVS_DIR="$ENVS" PATH="$STUBS:$PATH" DOCKER_RETIRED="x v2" bash "$KEEP" 2>&1)"
+echo "$out6" | grep -A1 '^== v2$' | grep -q 'skipped: retired' || { echo "FAIL: retired v2 not skipped"; pass=0; }
+echo "$out6" | grep -A1 '^== v1$' | grep -q 'skipped' && { echo "FAIL: v1 skipped"; pass=0; }
+printf 'DOCKER_RETIRED="v2"\n' > "$TMP/retired.env"
+out7="$(env -u DOCKER_RETIRED HOME="$FAKE_HOME" MOODLE_ENVS_DIR="$ENVS" PATH="$STUBS:$PATH" HARNESS_CONFIG="$TMP/retired.env" bash "$KEEP" --dry-run 2>&1)"
+echo "$out7" | grep -A1 '^== v2$' | grep -q 'skipped: retired' || { echo "FAIL: DOCKER_RETIRED not read from config.env"; pass=0; }
+
 for real in "$HOME/agents/backups" "$REAL_AW/backups"; do
   [ -e "$real/moodle/v1" ] && { echo "FAIL: a fixture run leaked into real $real"; pass=0; }
 done

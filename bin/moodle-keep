@@ -9,6 +9,8 @@ case ":$PATH:" in *:/usr/sbin:*) ;; *) PATH="$PATH:/usr/sbin:/sbin" ;; esac
 # shellcheck source=/dev/null
 . "$(dirname "$(readlink -f "$0")")/moodlelib.sh"
 ROOT="$(moodle_envs_root)"
+# The weekly unit's login shell skips env.sh: read the key from config.env.
+[ -n "${DOCKER_RETIRED+x}" ] || eval "$(grep -E '^DOCKER_RETIRED=' "${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}" 2>/dev/null)"
 WEEKLY=0
 DRY=0
 REPORT=""
@@ -38,6 +40,7 @@ for d in "$ROOT"/*/; do
   cfg="$src/config.php"
 
   proj="$(moodle_project "$d")"
+  case " ${DOCKER_RETIRED:-} " in *" $proj "*) say "  skipped: retired (DOCKER_RETIRED)"; continue ;; esac
   if [ "$DRY" = 1 ]; then
     for stage in "compose up" "http check" "cron (if KEEP_CRON=1)" \
                  $([ "$WEEKLY" = 1 ] && echo "pull+upgrade+purge_caches"); do

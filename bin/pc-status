@@ -250,16 +250,19 @@ IFS=$'\t' read -r n_ts_state n_ts_ip < <(cached ts_pair 60 _ts_pair)
 _await docker
 d_line=$(cached docker 60 _dline)
 # Expected services per project (compose-services: profile-aware), from the compose files and the
-# containers seen, so a whole stack that was `down`ed is still missed.
+# containers seen, so a whole stack that was `down`ed is still missed; DOCKER_RETIRED projects are not.
 _dexp() {
   local p
   { sed -n 's/^name:[[:space:]]*//p' "$d_envs"/*/docker-compose.yml 2>/dev/null
     cut -d'|' -f1 <<<"$d_line"; } | sort -u | while read -r p; do
     [ -n "$p" ] && [ "$p" != "(no project)" ] || continue
+    case " ${DOCKER_RETIRED:-} " in *" $p "*) continue;; esac
     printf '%s|%s\n' "$p" "$("$BIN/compose-services" "$p" | tr '\n' ' ')"
   done
 }
 d_envs=${MOODLE_ENVS_DIR:-$HOME/moodle-envs}
+# A parent that loaded env.sh before T2649 lacks the key: read it from config.env.
+[ -n "${DOCKER_RETIRED+x}" ] || eval "$(grep -E '^DOCKER_RETIRED=' "${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}" 2>/dev/null)"
 # A compose file edited after the entry was written drops it, --fresh or not.
 for _f in "$d_envs"/*/docker-compose.yml; do [ "$_f" -nt "$CACHE/docker_expected" ] && rm -f "$CACHE/docker_expected" && break; done
 d_exp=$(slow docker_expected 86400 _dexp)
