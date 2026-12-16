@@ -15,6 +15,7 @@ SITES = {
     8644: ("The Eye", "talk to the eye from the phone", "https", 8644, "mine"),
     8052: ("Moodle 5.2", "the dev site, 17 fixture charts", "http", 8452, "moodle"),
     8053: ("Moodle 5.3", "the 5.3 dev site", "http", 8453, "moodle"),
+    8054: ("Moodle 5.2 sandbox", "the agents' copy of 5.2, free to break", "http", 8454, "moodle"),
     8025: ("MailHog", "every mail the Moodle sites send, caught here", "http", None, "moodle"),
     19999: ("Netdata", "live machine metrics, per second", "http", 8499, "metrics"),
     8642: ("Eye bridge", "the body's local API", None, None, None),
@@ -23,6 +24,7 @@ SITES = {
     1025: ("MailHog SMTP", "mail sink", None, None, None),
     5452: ("Moodle 5.2 DB", "postgres", None, None, None),
     5453: ("Moodle 5.3 DB", "postgres", None, None, None),
+    5454: ("Moodle 5.2 sandbox DB", "postgres", None, None, None),
     5900: ("Selenium VNC", "raw VNC", None, None, None),
     80: ("Moodle proxy", "shared nginx front", None, None, None),
 }
@@ -38,10 +40,11 @@ SECRETS = {
     "/finance": (["finance-month", "link"], "Finances", "your monthly money page · private, tailnet only"),
 }
 # port -> (user, config.env key holding its password): dev sites with a login
-LOGINS = {8052: ("admin", "MOODLE_ADMIN_PASSWORD"), 8053: ("admin", "MOODLE_ADMIN_PASSWORD")}
+LOGINS = {8052: ("admin", "MOODLE_ADMIN_PASSWORD"), 8053: ("admin", "MOODLE_ADMIN_PASSWORD"),
+          8054: ("admin", "MOODLE_ADMIN_PASSWORD")}
 TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
 # infrastructure that is never a "site": ssh, dns, cups, statsd, the tailscale serve https fronts
-SKIP_PORTS = {22, 53, 631, 8125, 8452, 8453, 8470, 8472, 8498, 8499}
+SKIP_PORTS = {22, 53, 631, 8125, 8452, 8453, 8454, 8470, 8472, 8498, 8499}
 
 
 SS = ["ss", "-Hltnup"]

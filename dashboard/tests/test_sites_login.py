@@ -32,8 +32,8 @@ class SiteLogin(unittest.TestCase):
         S.login_route(h, "/api/sites/login")
         return h
 
-    def test_moodle_52_and_53_answer_user_and_password_never_cached(self):
-        for port in (8052, 8053):
+    def test_moodle_52_53_and_sandbox_answer_user_and_password_never_cached(self):
+        for port in (8052, 8053, 8054):
             h = self.get(port)
             self.assertEqual((h.code, h.body, h.cache), (200, {"user": "admin", "password": "Fixture.1"}, "no-store"))
 
