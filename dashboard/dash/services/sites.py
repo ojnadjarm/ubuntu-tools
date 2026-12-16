@@ -1,7 +1,7 @@
 """Every listener worth a link: ss + docker ps + an HTTP probe per port."""
 import glob, ipaddress, json, os, re, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from dash.env import HOME, PUBLIC_HOST, run
 from dash.routes import route
 
@@ -39,6 +39,8 @@ TEST_SITE = (("/ailearning/", "index"), ("/ailearning/board/", "lesson board"))
 SECRETS = {
     "/finance": (["finance-month", "link"], "Finances", "your monthly money page · private, tailnet only"),
 }
+# port -> (user, config.env key holding its password): dev sites with a login; the protected 4.5 site never gets one
+LOGINS = {8052: ("admin", "MOODLE_ADMIN_PASSWORD")}
 TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
 # infrastructure that is never a "site": ssh, dns, cups, statsd, the tailscale serve https fronts
 SKIP_PORTS = {22, 53, 631, 8125, 8445, 8452, 8453, 8470, 8472, 8498, 8499}
@@ -260,6 +262,35 @@ for _p in SECRETS:
     route("GET", _p)(secret_route)
 
 
+def config_value(key):
+    """key's value in the harness config.env, read now; '' when absent."""
+    try:
+        with open(os.environ.get("HARNESS_CONFIG") or os.path.join(HOME, ".config", "pc-harness", "config.env")) as f:
+            for line in f:
+                k, eq, v = line.strip().partition("=")
+                if eq and k == key:
+                    return v.strip().strip("\"'")
+    except OSError:
+        pass
+    return ""
+
+
+def has_login(port):
+    """True when the site has a login and machine config holds its password."""
+    return port in LOGINS and bool(config_value(LOGINS[port][1]))
+
+
+@route("GET", "/api/sites/login")
+def login_route(h, path):
+    """User and password of one site with a login, from machine config at request time; never cached."""
+    port = parse_qs(h.path.partition("?")[2]).get("port", [""])[0]
+    login = LOGINS.get(int(port)) if port.isdigit() else None
+    pw = login and config_value(login[1])
+    if not pw:
+        return h.send(404, b'{"error": "no login"}', "application/json", cache="no-store")
+    h.send(200, json.dumps({"user": login[0], "password": pw}).encode(), "application/json", cache="no-store")
+
+
 def secret_rows():
     """One row per secret page: url is the dashboard resolver, host and state come from the live link."""
     rows = []
@@ -316,6 +347,8 @@ def sites():
                 r.update({"ms": None, "state": "down", "why": "nothing listening on :%d" % port, "unit": "", "pid": None, "uptime": "", "proc": "", "tls": False})
                 rows.append(r)
     rows += secret
+    for r in rows:
+        r["login"] = has_login(r["port"])
     order = list(SITES)
     rows.sort(key=lambda r: ({"stray": 0, "down": 1, "warn": 2, "up": 3}[r["state"]],
                              order.index(r["port"]) if r["port"] in order else 99))
