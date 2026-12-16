@@ -234,6 +234,12 @@ class DeclaredPorts(unittest.TestCase):
                 ports = S.declared_ports()
         self.assertTrue({8053, 8045} <= ports, ports)
 
+    def test_deleted_moodle_45_is_no_row_even_when_its_folder_declares_it(self):
+        with mock.patch.object(S, "declared_ports", return_value={8045, 5445, 8052}):
+            rows = run([], {})
+        self.assertFalse({8045, 8445, 5445} & {r["port"] for r in rows})
+        self.assertIn(8052, {r["port"] for r in rows})
+
     def test_retired_eye_is_no_down_row(self):
         with mock.patch.dict(os.environ, {"EYE_RETIRED": "1"}):
             rows = run([], {})

@@ -32,9 +32,10 @@ class SiteLogin(unittest.TestCase):
         S.login_route(h, "/api/sites/login")
         return h
 
-    def test_moodle_52_answers_user_and_password_never_cached(self):
-        h = self.get(8052)
-        self.assertEqual((h.code, h.body, h.cache), (200, {"user": "admin", "password": "Fixture.1"}, "no-store"))
+    def test_moodle_52_and_53_answer_user_and_password_never_cached(self):
+        for port in (8052, 8053):
+            h = self.get(port)
+            self.assertEqual((h.code, h.body, h.cache), (200, {"user": "admin", "password": "Fixture.1"}, "no-store"))
 
     def test_protected_45_and_unknown_ports_have_no_login(self):
         for port in (8045, 8072, "x"):
