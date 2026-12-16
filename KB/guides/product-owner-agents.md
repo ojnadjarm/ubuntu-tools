@@ -48,7 +48,8 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   measure (one opus run each, "is anything running?"): reply 20.1 s -> 4.4 s, tool calls 5 -> 2; what is left is the
   CLI cold start and the first model turn (~3 s). Evidence: `$AGENT_WORK/evidence/T2270/`.
 - No plan-usage stop (owner ruling 2, T1754): po-run reads no plan usage; a stop or a burn is his call. `po-status`
-  shows `ESCALATE:` lines to the orchestrator.
+  shows `ESCALATE:` lines to the orchestrator. A PO without `PARENT` (not a Discord project: mooblox, discord, fourd, …)
+  gets each new `ESCALATE:` line posted once by po-run to `chat post @orchestrator --needs` (T2646; `state/escalated`).
 - Owner pushes: `po-push` (≤ 3/day, `[<p>]` prefix) via `notify-owner -a`; pick buttons are ntfy `http` actions that POST
   `<p>:<pick-id>:<key>` to the reply topic (`NTFY_REPLY_TOPIC`, else `<topic>-picks`). `po-picks.service` streams that
   topic and files a tap that matches an unanswered `state/picks/<id>.json` as `po-ask <p> --from pick`; anything else dropped.

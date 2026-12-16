@@ -5,7 +5,8 @@
 # No plan-usage stop (owner ruling 2, T1754): a stop or a burn is his call. PO_RUN=<p> makes agent-run drop the Agent
 # tool and bin/guards/agent-exec refuse inside the run: workers start with `po-work <p> start` (P016). CHAT_SEAT=<p> lets the run post with `chat` (a manager only in its direct message with the owner, T1515 P34). For a
 # manager (PARENT=<seat> in agent.env, T1515 P31) each new REPORT.md `ESCALATE:` line goes to its parent with
-# `po-ask <seat> --from manager` once: state/escalated keeps a sha1 per sent line (newest 50). A manager's run is
+# `po-ask <seat> --from manager` once; a PO without PARENT (not a Discord project, T2646) posts it once to the
+# orchestrator with `chat post @orchestrator --needs`. state/escalated keeps a sha1 per sent line (newest 50). A manager's run is
 # wrapped by `po-context repo <p>` before (state/REPO.md) and `po-context check <p>` after: each miss becomes one
 # `context: ...` line at the end of REPORT.md, which the next run reads and fixes first (T1557-C3).
 # Workers run detached (`po-work`, T1626): each po-run starts with `po-work <p> reap`, which files a dead worker's end once.
@@ -30,7 +31,8 @@ escalate() {
   for line in "${lines[@]}"; do
     h=$(printf '%s' "$line" | sha1sum | cut -c1-40)
     grep -qx "$h" "$mark" 2>/dev/null && continue
-    po-ask "$parent" --from manager --copy "$name: $line" >/dev/null 2>&1 || break
+    if [ -n "$parent" ]; then po-ask "$parent" --from manager --copy "$name: $line" >/dev/null 2>&1 || break
+    else CHAT_SEAT="$1" chat post @orchestrator --needs "$line" >/dev/null 2>&1 9>&- || break; fi
     echo "$h" >>"$mark"
   done
   [ -e "$mark" ] && tail -n 50 "$mark" >"$mark.tmp" && mv "$mark.tmp" "$mark"
@@ -98,7 +100,8 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   PO_RUN="$1" CHAT_SEAT="$1" AGENT_PROMPT_APPEND="$dir/state/pack.md" agent-run "$name" 9>&-; rc=$?
   chmod -R u+w "$dir/current"
   after "$1"
-  [ -z "$parent" ] || { escalate; context "$1"; }
+  escalate "$1"
+  [ -z "$parent" ] || context "$1"
   for f in "$dir"/current/*.md; do
     printf '\noutcome: left in current/ by the run (agent-run exit %s); see REPORT.md\n' "$rc" >>"$f"
     mv -n "$f" "$done_dir/"

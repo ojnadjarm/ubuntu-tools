@@ -33,7 +33,8 @@ cat "$WORK/report" 2>/dev/null >"$d/REPORT.md" || echo "ESCALATE: fx decision" >
 rmdir "$WORK/running"; echo end >>"$WORK/runs.log"
 STUB
 printf '#!/bin/sh\nexit $(cat "$WORK/plan.rc" 2>/dev/null || echo 0)\n' >"$WORK/stubs/plan-usage"
-chmod +x "$WORK/stubs/agent-run" "$WORK/stubs/plan-usage"
+printf '#!/bin/sh\necho "$CHAT_SEAT|$*" >>"$WORK/chat.log"\n' >"$WORK/stubs/chat"
+chmod +x "$WORK/stubs/agent-run" "$WORK/stubs/plan-usage" "$WORK/stubs/chat"
 export PATH="$WORK/stubs:$BIN:$PATH" WORK
 
 python3 - "$WORK/port" "$WORK/got.jsonl" "$WORK/stream.jsonl" <<'PY' &
@@ -228,6 +229,12 @@ rm -f "$WORK/report"; po-ask mgr --from liaison "d" >/dev/null; po-run mgr >/dev
 is 'manager: a run without ESCALATE does not make an old line new again' "$(grep -l '^from: manager' "$P"/inbox/*.md | wc -l)" 2
 for i in $(seq 60); do echo "ESCALATE: n$i"; done >"$WORK/report"; po-ask mgr --from liaison "e" >/dev/null; po-run mgr >/dev/null 2>&1; rm -f "$WORK/report"
 is 'manager: state/escalated keeps the newest 50 hashes' "$(wc -l <"$M/state/escalated") $(grep -cvx '[0-9a-f]\{40\}' "$M/state/escalated")" '50 0'
+
+# T2646: a PO without PARENT (not a Discord project) sends each new ESCALATE line to the orchestrator chat, once
+is 'escalate (T2646): a PO without PARENT posts its ESCALATE line to @orchestrator once, as its own seat' \
+  "$(grep -c '^fx|post @orchestrator --needs ESCALATE: fx decision$' "$WORK/chat.log" 2>/dev/null) $(grep -vc '^fx|' "$WORK/chat.log" 2>/dev/null)" '1 0'
+echo "ESCALATE: repo create a public GitHub repo" >"$WORK/report"; po-ask fx "r" >/dev/null; po-run fx >/dev/null 2>&1; rm -f "$WORK/report"
+is 'escalate (T2646): a new ESCALATE line is a second post' "$(grep -c '^fx|post @orchestrator --needs ESCALATE: repo create a public GitHub repo$' "$WORK/chat.log")" 1
 
 # T1557-C3: a manager's run is wrapped by `po-context repo` before and `po-context check` after; misses -> REPORT.md
 touch "$AGENT_WORK/decisions/mgr.md"; po-ask mgr --from liaison "f" >/dev/null; po-run mgr >/dev/null 2>&1
