@@ -55,7 +55,7 @@ through `outbox-post`, not a post of your own.
 ## Project
 - Repo `~/projects/personal/mooblox` (`moodle/local/mooblox` + `client/`), personal (contract §5.1). Live env: Moodle 5.2 `~/moodle-envs/5.2` (shared with aicharts: `deploy-lock 5.2`).
 - Common rules for every brief: `~/agent-work/briefs/T1276-mooblox-common.md`. Spec: `~/agent-work/research/2026-10-24/T1276/PLAN.md` (ticket table, Verify column).
-- Tier: `change-class --repo ~/projects/personal/mooblox`; content/art/UI tweaks skip the perf gate.
+- Tier: `change-class --repo ~/projects/personal/mooblox` (no frame/fps gate, T2651; memory MB may be measured).
 - Play-test rounds: log each item to `FLAWS<n>.md` (`~/agent-work/research/<date>/playtest/`) as he sends it, his words
   marked *copy*/*intent*; close an item only on his word; one lane per file area, each fixing the class with a validator
   (`guide owner-playtest-rounds`).
