@@ -1,6 +1,6 @@
 # Game capture video: frame-exact gameplay plates from a browser game, cut with Moodle screens, VO and captions
 
-Index: gameplay/demo video of a browser game: frame-exact 1080p60 plates via mooblox capture.mjs --shots (rig, keys, each, writes+teardown), RENAME of fixture names, Moodle stills, Kokoro VO, Remotion split screen Moodle → game, −16 LUFS mix (T1404, T1408) · triggers: gameplay video, game capture, capture plates, trailer, demo video, mooblox video, showcase, split screen, moodle screenshots, frame-exact, 60 fps capture, headless capture, three.js recording, webgl recording · skill /motion-video · verified 2026-10-27
+Index: gameplay/demo video of a browser game: frame-exact 1080p60 plates via mooblox capture.mjs --shots (rig, keys, each, writes+teardown), RENAME of fixture names, Moodle stills, Kokoro VO, Remotion split screen Moodle → game, −16 LUFS mix (T1404, T1408) · triggers: gameplay video, game capture, capture plates, trailer, demo video, mooblox video, showcase, split screen, moodle screenshots, moodle screencast, plugin demo video, testing walkthrough, frame-exact, 60 fps capture, headless capture, three.js recording, webgl recording · skill /motion-video · verified 2026-10-27
 
 Not for desktop screen recordings (`desktop` skill) or pure motion graphics (`/motion-video` alone).
 Reference project: `~/agent-work/motion/T1408` (`build.sh`: timeline → VO → mv-mix → Remotion → mux → mv-review).
@@ -26,5 +26,36 @@ Shot fields (url, until, settle, frames, setup, rig, keys, each, writes, teardow
 - High-DPR web captures (T1414) drop tiles in headless software raster (every 2nd-3rd frame); DPR 1 was clean. Fix:
   `--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --force-gpu-mem-available-mb=4096 --enable-gpu-rasterization`;
   check ffprobe signalstats YAVG outliers. Apps that pause CSS animations while the camera moves need still-camera shots.
+
+## Moodle UI screencasts (T2656, reference `~/agent-work/motion/T2656`: `capture/engine.mjs`, `tools/timeline.py`)
+- Headed Chromium in Xvfb started with `-displayfd 3` (a fixed `:97` was another agent's display) + ffmpeg x11grab 60 fps
+  lossless; push the toolbar off-screen with CDP `Browser.setWindowBounds` (top = -toolbar height, from a viewport:null probe).
+- Chromium in Xvfb presents only ~25-30 fps at any DSF or GL flag: draw cursor, clicks and taps in the edit from logged
+  positions; a magenta flash frame syncs node `Date.now()` to plate frames.
+- The status bubble prints the env URL (private host) on hover, on a focused link and during loads: lift `href` on
+  mouseover, navigate real links from script on click, never give `#`/`javascript:` links their href back; `tools/bubble.py`.
+- Tidy CSS or renames run at DOMContentLoaded flash during loads (site name "moodle52", badges): `document.adoptedStyleSheets`
+  plus a MutationObserver on `document` from the init script; OCR the top bar (`tools/ocrscan.py`, tesseract).
+- Moodle's `#page` scrolls smooth: set `scrollBehavior='auto'` before scripted scrolls; wait for enabled before a click.
+- Phone view: windows are ≥ 500 DIP wide: emulate 400x800 (isMobile, hasTouch) in a 520-wide window, grab that region,
+  tap with `touchscreen.tap`.
+- Login race: `networkidle`, check both field values, retry ×3. Tours: fulfil their fetch with `[{"error":false,"data":{}}]`
+  (an abort opens a Moodle exception dialog). Typing at 22 ms/char into a debounced search lost the results: 35 ms.
+- VO-first beats: log each `at(mark)` (wanted vs real) so the edit squeezes the page load that made a mark late (never below
+  the VO length), fast-forwards overflow at 5× with a chip, and holds the last drawn frame over blank loads.
+- Native `title` tooltips draw as a separate X window at a wrong offset (mid-canvas, far from the cursor): lift `title` on
+  mouseover like `href`; find them with `tools/tooltip.py`, cover a static area from a clean frame (`tools/proxy.sh` PATCH).
+- A spotlight ring drawn from a logged rect drifts off its target when the next action scrolls, and outlives a modal that a key
+  (Esc) closes: end it before the next move or key.
+- Remotion's OffthreadVideo cache defaults to half the free RAM (16 GB RSS with 2880x1620 plates on a shared box): cap it
+  with `Config.setOffthreadVideoCacheSizeInBytes(4 * 1024 ** 3)`.
+- Test accounts (`agent-*`) read as "Agent Student" on screen: rename display names, emails, initials and alt/title text in
+  the tidy MutationObserver (one MAP), never by editing the users (T2693 `capture/engine.mjs`).
+- Every take that creates a record (local_flow "New path") leaves it behind when it aborts: drop those rows before each
+  retake, or the next take films them in the list (T2693 `fixture/setup.php droppaths`).
+- Completion tweaks through the DB need `showcompletionconditions=1`, `rebuild_course_cache` and a
+  `changesincourse` cache purge, or "Mark as done" never shows. Validation alerts that appear only after Next: click it in the take.
+- A flaw in a few seconds of a long render: `remotion render --frames=a-b` just that span, then splice it in the final encode
+  (`trim=end_frame=a`, patch, `trim=start_frame=b+1`, `concat`): minutes instead of a 40 min re-render (T2693).
 
 Guides: `guide motion-video`, `guide kokoro-narration-word-timings`.
