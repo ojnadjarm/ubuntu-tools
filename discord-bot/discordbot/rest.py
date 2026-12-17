@@ -73,20 +73,22 @@ class Rest:
         return await self.call('GET', f'/channels/{cid}/messages', params={'limit': str(limit)})
 
     @staticmethod
-    def _body(content, reply):
+    def _body(content, reply, users=()):
         body = {'content': content, 'allowed_mentions': {'parse': []}}
+        if users:
+            body['allowed_mentions']['users'] = list(users)[:100]
         if reply:
             body['message_reference'] = {'message_id': reply, 'fail_if_not_exists': False}
         return body
 
-    async def send(self, cid, content, reply=''):
-        return await self.call('POST', f'/channels/{cid}/messages', json=self._body(content, reply))
+    async def send(self, cid, content, reply='', users=()):
+        return await self.call('POST', f'/channels/{cid}/messages', json=self._body(content, reply, users))
 
-    async def send_file(self, cid, content, path, reply=''):
-        """One message with one file attachment (multipart upload), mentions disabled; `reply` = message id to answer."""
+    async def send_file(self, cid, content, path, reply='', users=()):
+        """One message with one file attachment (multipart upload), mentions disabled but `users`; `reply` = message id to answer."""
         def form():
             f = aiohttp.FormData()
-            f.add_field('payload_json', jsonlib.dumps(self._body(content, reply)),
+            f.add_field('payload_json', jsonlib.dumps(self._body(content, reply, users)),
                         content_type='application/json')
             f.add_field('files[0]', open(path, 'rb').read(), filename=os.path.basename(path))
             return f

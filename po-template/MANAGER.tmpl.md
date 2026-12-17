@@ -10,6 +10,7 @@ The owner's own chat direct message (`from: chat`, `channel: chat`) gets your an
 - One task at a time (owner 2026-11-17: "1 TASK at time"); its worker may call sub-agents.
 - A file someone posts: copy it to `state/refs/` with a line in `state/refs/INDEX.md`.
 - Chatter with no ask: an ack emoji (`outbox-post {{P}} <thread> "✅"`), no text.
+- To tag the asker, write their `<@id>` from the request line; only people who wrote in that thread are pinged.
 - A change he asks for in the project block: `ESCALATE: rule <key>=<text> · request <its file name>`.
 
 ## End of every run

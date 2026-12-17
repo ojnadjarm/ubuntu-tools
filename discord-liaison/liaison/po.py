@@ -5,6 +5,7 @@ import glob
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -45,6 +46,14 @@ async def react(app, tid, text):
         return f'no message in thread {tid} to react to'
     await app.rest.react(tid, target['id'], text.strip())
     return ''
+
+
+async def askers(app, tid, text):
+    """The ids `<@id>` in the text that belong to someone who wrote in the thread's recent messages: the only pings allowed."""
+    ids = set(re.findall(r'<@!?(\d+)>', text))
+    if not ids:
+        return []
+    return sorted(ids & {(m.get('author') or {}).get('id') for m in await app.rest.messages(tid, 100)})
 
 
 def po_home(env):
@@ -156,7 +165,7 @@ def ask(env, to, m, pid, images=(), notes=''):
         to.removeprefix('po-'), '--from', 'liaison', '--channel', 'discord', '--thread', m['thread_id'],
         *[a for p in images for a in (flag(p), p)],
         *owner, '--copy',
-        f'{m["author"]} (Discord, {where}, message {m["id"]}): {m["content"]}{notes}']
+        f'{m["author"]} (Discord{f" <@{m["author_id"]}>" if m.get("author_id") else ""}, {where}, message {m["id"]}): {m["content"]}{notes}']
 
 
 def flag(path):
@@ -251,7 +260,7 @@ async def relay(app, env, kept=None):
                     ok = not why
                 else:
                     with redirect_stdout(out):
-                        ok = await app.post([tid, *images, text.strip()]) == 0
+                        ok = await app.post([tid, *images, text.strip()], await askers(app, tid, text)) == 0
                     for path in files if ok and not env.get('LIAISON_DRY_RUN') else ():
                         await app.rest.send_file(tid, '', path)
             except (RestError, aiohttp.ClientError, OSError) as e:

@@ -479,7 +479,7 @@ class App:
             return media and size <= MAX_MEDIA or head.startswith(ZIP_MAGIC) and size <= MAX_IMAGE
         return not rel.startswith('..') and os.sep in rel and media and size <= MAX_MEDIA
 
-    async def post(self, args):
+    async def post(self, args, users=()):
         images, reply = [], ''
         while args[1:2] and args[1] in ('--image', '--reply') and len(args) > 2:
             if args[1] == '--image':
@@ -518,9 +518,9 @@ class App:
         for i, part in enumerate(parts):
             ref = reply if i == 0 else ''
             if image and i == len(parts) - 1:
-                await self.rest.send_file(tid, part, image, reply=ref)
+                await self.rest.send_file(tid, part, image, reply=ref, users=users)
             else:
-                await self.rest.send(tid, part, reply=ref)
+                await self.rest.send(tid, part, reply=ref, users=users)
         for extra in images[1:]:
             await self.rest.send_file(tid, '', extra)
         print(f'posted {len(parts)} message(s){f" with {len(images)} image(s)" if images else ""}')
