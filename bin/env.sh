@@ -1,7 +1,7 @@
 # Harness environment: config values first, then the session variables desktop scripts need.
 HARNESS_CONFIG="${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}"
 # Variables already exported by the caller win over config.env (one-off overrides on the command line).
-_harness_pre="$(export -p | grep -E '(HARNESS_|NTFY_|ORCHESTRATOR_|AGENT_SCRATCH_GLOBS|MOODLE_ENVS_DIR|AGENT_WORK|MAINT_|EYE_|OPENCODE_|PROTECTED_|WORK_REPO_ROOTS|FLEET_BACKUPS_DIR|CLAIMS_SNAP|TOOLSMITH_PAPERS|DASH_PLANS_DIR|LIAISON_PAPERS|BENCH_PAPERS|PO_PAPERS|ASR_CORPUS|IMPROVE_PAPERS|CODE_REVIEW_PAPERS|GAMEDEV_PERF_DIR|MEMORY_HOME)' || true)"
+_harness_pre="$(export -p | grep -E '(HARNESS_|NTFY_|ORCHESTRATOR_|AGENT_SCRATCH_GLOBS|MOODLE_ENVS_DIR|AGENT_WORK|MAINT_|EYE_|OPENCODE_|PROTECTED_|WORK_REPO_ROOTS|FLEET_BACKUPS_DIR|CLAIMS_SNAP|TOOLSMITH_PAPERS|DASH_PLANS_DIR|LIAISON_PAPERS|BENCH_PAPERS|PO_PAPERS|ASR_CORPUS|IMPROVE_PAPERS|CODE_REVIEW_PAPERS|GAMEDEV_PERF_DIR|MEMORY_HOME|DOCKER_RETIRED)' || true)"
 # Every config.env key is exported: child scripts skip this file (HARNESS_ENV_LOADED) and read them from the environment (T116).
 set -a
 # shellcheck source=/dev/null

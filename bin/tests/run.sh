@@ -387,7 +387,7 @@ owner=$(cat "$logs/ownerdata" 2>/dev/null | wc -l)
 for f in "${all[@]}"; do
   [[ -e "$logs/${f//\//__}.ok" ]] && continue
   echo "--- $f (failure lines, then the last 8)"
-  ex=$({ grep -E '\bFAIL|^not ok|Error|Traceback' "$logs/${f//\//__}.log" | head -n 10; tail -n 8 "$logs/${f//\//__}.log"; } | awk '!seen[$0]++' | head -n 40)
+  ex=$({ grep -E '\bFAIL|^not ok|Error|Traceback' "$logs/${f//\//__}.log" | grep -v '^ok ' | head -n 10; tail -n 8 "$logs/${f//\//__}.log"; } | awk '!seen[$0]++' | head -n 40)
   [[ -n $ex ]] && sed 's/^/  | /' <<<"$ex"
   [[ -f $logs/${f//\//__}.log ]] && save_fail "$f" "$ex"
 done
