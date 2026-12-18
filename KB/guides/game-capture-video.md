@@ -58,4 +58,24 @@ Shot fields (url, until, settle, frames, setup, rig, keys, each, writes, teardow
 - A flaw in a few seconds of a long render: `remotion render --frames=a-b` just that span, then splice it in the final encode
   (`trim=end_frame=a`, patch, `trim=start_frame=b+1`, `concat`): minutes instead of a 40 min re-render (T2693).
 
+## Mooblox walkthrough takes (T2790, reference `~/agent-work/motion/T2790`: `capture/engine.mjs`, `capture/takes.mjs`)
+- `hooks.js` `__trailer.install()` throws on `view.quality.dynamic.scale` (quality carries only `tier` since the tiers
+  rework): set `q.dynamic ??= {scale:1}` and `q.apply ??= () => {}` first (`rigInstall()`).
+- A section unlock reloads the page mid-take (course-place restart): wrap every `page.evaluate` in a retry on
+  "context was destroyed" and re-arm `holdTimers()` from an init script on `/local/mooblox/`, or the take dies or panels
+  run on real time. Virtual time squeezes the reload to ~0.5 s with one white frame.
+- Escape does not close the World chart: click `button[aria-label="Close the chart"]`, else it stays over the whole sail.
+- The unlock and Sail on cards auto-hide at 9 s (`TIME.show`): hold them < 8 s before Map / Go there.
+- A hidden `.mooblox-prompt` stays in the DOM: test `offsetParent` before waiting on its text.
+- Continue / Go there run a 20-25 s autopilot (walk, board, cast, sail, dock): fit it to its VO line with a fast-forward chip,
+  and hold W at the helm for the arch crossing (the autopilot stops short of the arch).
+- Rig stills at t=0 show the previous camera: take them at 0.1 s. A face shot must be computed from the NPC's world
+  quaternion, not from the hub constants.
+- local_flow's course flow page takes `?id=`, not `courseid=`; its course index drawer covers the graph: `[data-action="closedrawer"]`.
+- The autopilot camera clips through the keeper's umbrella at an island port gate (0.4 s) and the lighthouse top while
+  casting off (0.1-0.2 s): step every take's walk-to-boat at 10-15 fps with a timestamp (`drawtext=%{pts\:flt}`) and cut
+  the span out inside the cast swoop (the game cuts there too); merge back-to-back fast-forward chips into one.
+- Small panels (Book, activity) read at 1.3-1.55× zoom; a panel wider than the zoom window gets an animated
+  transform-origin pan that follows the cursor to its button (T2790 `Main.tsx` Plate `origin: [from, to], pan`).
+
 Guides: `guide motion-video`, `guide kokoro-narration-word-timings`.
