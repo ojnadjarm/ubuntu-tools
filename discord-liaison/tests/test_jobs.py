@@ -212,9 +212,9 @@ class TestJobCli(JobBase):
         got, job = await self.routed('--class', 'art', env={'LIAISON_JOB_MODEL': 'claude-fable-5-2', 'LIAISON_JOB_EFFORT': 'high'})
         self.assertEqual((got, job['class']), (['opus', 'xhigh'], 'art'))
 
-    async def test_plan_job_without_a_request_runs_on_fable_high(self):
+    async def test_plan_job_without_a_request_runs_on_opus_xhigh(self):
         got, _ = await self.routed('--class', 'plan')
-        self.assertEqual(got, ['claude-fable-5-2', 'high'])
+        self.assertEqual(got, ['opus', 'xhigh'])
 
     async def test_unknown_class_is_refused_with_the_usage_and_makes_no_job(self):
         (a,) = await self.inbox('haz algo')
