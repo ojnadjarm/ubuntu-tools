@@ -58,6 +58,21 @@ for (const p of drills)
   }
 
 fs.mkdirSync(OUT, { recursive: true });
+const TEXTS = path.join(OUT, "texts.json");
+let texts = {};
+if (fs.existsSync(TEXTS)) {
+  try {
+    texts = JSON.parse(fs.readFileSync(TEXTS, "utf8"));
+  } catch (e) {
+    texts = {};
+  }
+}
+
+const todo = jobs.filter((j) => force || !fs.existsSync(path.join(OUT, j.file)) || texts[j.file] !== j.text);
+if (!todo.length) {
+  console.log(jobs.length + " wavs, 0 generated");
+  process.exit(0);
+}
 const tts = new sherpa.OfflineTts({
   model: {
     kokoro: {
@@ -75,21 +90,10 @@ const tts = new sherpa.OfflineTts({
   maxNumSentences: 1,
 });
 
-const TEXTS = path.join(OUT, "texts.json");
-let texts = {};
-if (fs.existsSync(TEXTS)) {
-  try {
-    texts = JSON.parse(fs.readFileSync(TEXTS, "utf8"));
-  } catch (e) {
-    texts = {};
-  }
-}
-
 const t0 = Date.now();
 let made = 0;
-for (const j of jobs) {
+for (const j of todo) {
   const full = path.join(OUT, j.file);
-  if (!force && fs.existsSync(full) && texts[j.file] === j.text) continue;
   const audio = tts.generate({ text: j.text, sid: SID, speed: SPEED, enableExternalBuffer: false });
   fs.writeFileSync(full, wav(new Float32Array(audio.samples), audio.sampleRate));
   texts[j.file] = j.text;
