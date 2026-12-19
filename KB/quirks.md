@@ -127,6 +127,9 @@
   `<profile>/Default/Sessions` before launch — cookies still restore, tabs do not. (verified 2026-10-20: wrapper removes Default/Sessions before launch)
 - Outputs (screenshots, downloads, traces) go to `~/agents/browser/out`; viewport 1280x720. Every session
   writes a console log and a page dump there, so the wrapper deletes files older than 7 days at start. (verified 2026-10-20: config outputDir, 1280x720; wrapper find -mtime +7)
+- **A project's own Playwright below 1.61 cannot install a browser here:** `npx playwright install chromium` stops with
+  `ERROR: Playwright does not support chromium on ubuntu2…` (microsoft/playwright#40117). Use the global `playwright-core`
+  with `executablePath` = the headless shell: `pc explain browser`. (verified 2026-12-19: refusal in a worker's row 12-07, T2488; global install 1.64, headless shell 1247 launches)
 - One session per profile: a second
   Chrome on a profile another Chrome holds exits 21 at once ("Failed to create a ProcessSingleton"), so the session
   that launches second fails its first browser_* call. The wrapper sees a live `SingletonLock` (host-pid) or another

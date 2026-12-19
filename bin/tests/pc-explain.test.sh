@@ -76,4 +76,11 @@ drift=$(awk '/^```/{f=!f; next} f && /^pc [a-z0-9-]+/' "$HOME/agents/skills/desk
 done)
 is 'desktop SKILL.md pc usage lines match KB/pc-cli.md' "$drift" ""
 
+# 9. pc explain browser: the global playwright-core dir and the newest headless shell exist; no browser is launched.
+out=$("$BIN/pc-explain" browser); rc=$?
+is 'browser exits 0' "$rc" 0
+pw=$(sed -n 's/^playwright-core: //p' <<<"$out"); shell=$(sed -n 's/^headless shell: //p' <<<"$out")
+[ -n "$pw" ] && [ -f "$pw/package.json" ] && ok "browser prints the playwright-core dir ($pw)" || nok 'browser prints the playwright-core dir' "${out:0:200}"
+[ -n "$shell" ] && [ -x "$shell" ] && ok "browser prints the headless shell ($shell)" || nok 'browser prints the headless shell' "${out:0:200}"
+
 exit $bad

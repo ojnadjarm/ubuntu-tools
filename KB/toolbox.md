@@ -23,6 +23,8 @@ Read before building anything. Usage: `<cli> --help`, `pc help`, `KB/pc-cli.md` 
   the app's CLI) before any of them.
 - Sinks are targeted by name, never by index; one `pactl move-sink-input` pins later `pw-cat` playback
   (`quirks.md` "PipeWire / WirePlumber stream memory (E23)").
+- A web page shot or layout check: `resp-check <url|file> --sheet out.jpg` (headless, muted); a script of your own:
+  `pc explain browser` (the global `playwright-core` + the headless shell), never `playwright install`.
 
 ### Every other CLI in `~/agents/bin` (one line each; `<cli> --help` for usage)
 

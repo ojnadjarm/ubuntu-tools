@@ -20,6 +20,7 @@ quirks, README-pc-control, RUNBOOK*, machine, everything else.
   -n N       number of results (default 3)
   --json     array of {file,line,heading,text}
   --files    one "file:line" per result, nothing else
+  browser    (the whole query) the global playwright-core, the headless shell and launch snippets
 
 Exit 1 and the closest three headings (stderr) when nothing matches.' "$@"
 
@@ -28,6 +29,34 @@ pc_opt "$@"; ARGS=("${PC_ARGS[@]}")
 N=${PC_OPT[-n]-3}; FILES_ONLY=${PC_OPT[--files]-0}
 QUERY="${ARGS[*]:-}"
 [ -n "$QUERY" ] || { echo "usage: pc explain <thing…> [-n 3] [--json] [--files]" >&2; exit 2; }
+
+# `pc explain browser`: the box's own Playwright for a worker's script, read live from the install.
+if [ "$QUERY" = browser ]; then
+  node=$(command -v node || ls -d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -1)
+  lib="$(dirname "$(dirname "$(readlink -f "$node")")")/lib/node_modules"
+  pw=""; for d in "$lib/@playwright/mcp/node_modules/playwright-core" "$lib/playwright-core" "$lib/playwright"; do
+    [ -f "$d/package.json" ] && { pw=$d; break; }; done
+  shell=$(ls -d "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1)
+  [ -n "$pw" ] && [ -n "$shell" ] || { echo "pc explain browser: playwright-core (${pw:-missing}) or headless shell (${shell:-missing}) not found" >&2; exit 1; }
+  cat <<EOF
+playwright-core: $pw
+headless shell: $shell
+A page shot or layout check: resp-check <url|file> --sheet out.jpg. Never \`playwright install\`: it fails on this Ubuntu below Playwright 1.61.
+
+Node (script.mjs):
+  import { createRequire } from 'node:module';
+  const { chromium } = createRequire('$pw/package.json')('$pw');
+  const b = await chromium.launch({ headless: true, executablePath: '$shell', args: ['--mute-audio'] });
+  const p = await b.newPage(); await p.goto(process.argv[2]); await p.screenshot({ path: 'out.png' }); await b.close();
+
+Python (only a venv with the playwright package; none system-wide, else use the Node one):
+  import sys; from playwright.sync_api import sync_playwright
+  with sync_playwright() as pw:
+      b = pw.chromium.launch(headless=True, executable_path='$shell', args=['--mute-audio'])
+      p = b.new_page(); p.goto(sys.argv[1]); p.screenshot(path='out.png'); b.close()
+EOF
+  exit 0
+fi
 
 CORPUS=(
   "$HOME/agents/KB/toolbox.md"
