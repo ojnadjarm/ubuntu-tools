@@ -17,17 +17,21 @@ kcount=$(jq -r '[.[]|select(.unit=="kernel")][0].count // 0' <<<"$out")
 [ "${kcount:-0}" -ge 1 ] 2>/dev/null && ok 'digest has a kernel row with count>=1' \
   || nok 'digest has a kernel row with count>=1' "$kcount"
 
-# The busiest user service in the newest 200 lines, so the unit always has 5 entries.
-u=$(journalctl --user -n 200 -o json -q | jq -r '._SYSTEMD_USER_UNIT // empty' | grep '\.service$' | sort | uniq -c | sort -rn | awk 'NR==1{print $2}')
+# The busiest user service with >= 5 of the newest 5000 lines; skipped when there is none.
+u=$(journalctl --user -n 5000 -o json -q | jq -r '._SYSTEMD_USER_UNIT // empty' | grep '\.service$' | sort | uniq -c | sort -rn | awk '$1>=5{print $2; exit}')
 u=${u%.service}
-t0=$(date +%s.%N)
-n=$("$J" unit "$u" -n 5 | wc -l)
-t1=$(date +%s.%N)
-is "unit $u -n 5 prints 5 lines" "$n" 5
-bud=$(budget 0.3)
-awk -v a="$t0" -v b="$t1" -v m="$bud" 'BEGIN{exit !(b-a<=m)}' \
-  && ok "unit $u -n 5 runs in <= $bud s budget" \
-  || nok "unit $u -n 5 runs in <= $bud s budget" "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')"
+if [ -z "$u" ]; then
+  echo 'skip unit -n 5: no user service has 5 lines in the newest 5000'
+else
+  t0=$(date +%s.%N)
+  n=$("$J" unit "$u" -n 5 | wc -l)
+  t1=$(date +%s.%N)
+  is "unit $u -n 5 prints 5 lines" "$n" 5
+  bud=$(budget 0.3)
+  awk -v a="$t0" -v b="$t1" -v m="$bud" 'BEGIN{exit !(b-a<=m)}' \
+    && ok "unit $u -n 5 runs in <= $bud s budget" \
+    || nok "unit $u -n 5 runs in <= $bud s budget" "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')"
+fi
 
 "$J" boots --json | jq -e 'type=="array" and length>=1' >/dev/null
 is 'boots --json lists at least one boot' "$?" 0
