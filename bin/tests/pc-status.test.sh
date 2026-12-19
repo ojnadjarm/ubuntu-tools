@@ -360,6 +360,12 @@ has "a retired compose project is not expected"  "$(jq -c '.sections.docker | ha
 printf 'DOCKER_RETIRED="gone"\n' >"$WORK/retired.env"; touch "$WORK/envs/gone/docker-compose.yml"
 has "a stale parent env reads DOCKER_RETIRED from config.env" \
   "$(jq -c '.sections.docker | has("gone")' <<<"$(env -u DOCKER_RETIRED PATH="$WORK/cebin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK/fr" MOODLE_ENVS_DIR="$WORK/envs" HARNESS_CONFIG="$WORK/retired.env" "$PCS" --json --fresh)")" false
+printf 'DOCKER_RETIRED="gone x"\n' >"$WORK/retired.env"; touch -d '1 hour ago' "$WORK"/envs/*/docker-compose.yml
+fr docker_expected "$(printf 'fx|app web \ngone|app web ')"; touch -d '1 minute ago' "$WORK/fr/pc-status/docker_expected" "$WORK/retired.env"
+has "a config.env older than docker_expected keeps it" "$(st "$(env -u DOCKER_RETIRED PATH="$WORK/cebin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK/fr" MOODLE_ENVS_DIR="$WORK/envs" HARNESS_CONFIG="$WORK/retired.env" "$PCS" --json --fresh)" docker gone)" "FAIL 0/2 up"
+touch "$WORK/retired.env"
+has "an edited config.env re-reads docker_expected" \
+  "$(jq -c '.sections.docker | has("gone")' <<<"$(env -u DOCKER_RETIRED PATH="$WORK/cebin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK/fr" MOODLE_ENVS_DIR="$WORK/envs" HARNESS_CONFIG="$WORK/retired.env" "$PCS" --json --fresh)")" false
 
 # --- 12. T1046: systemd-oomd's monitored cgroups, WARN at 0 ---------------------
 has "oomd watching 1 cgroup is OK" "$(st "$(run_fixture --json)" host oomd_monitored)" "OK 1 (pressure 1, swap 0)"

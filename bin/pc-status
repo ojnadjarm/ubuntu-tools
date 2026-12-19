@@ -263,8 +263,8 @@ _dexp() {
 d_envs=${MOODLE_ENVS_DIR:-$HOME/moodle-envs}
 # A parent that loaded env.sh before T2649 lacks the key: read it from config.env.
 [ -n "${DOCKER_RETIRED+x}" ] || eval "$(grep -E '^DOCKER_RETIRED=' "${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}" 2>/dev/null)"
-# A compose file edited after the entry was written drops it, --fresh or not.
-for _f in "$d_envs"/*/docker-compose.yml; do [ "$_f" -nt "$CACHE/docker_expected" ] && rm -f "$CACHE/docker_expected" && break; done
+# A compose file or config.env (DOCKER_RETIRED) edited after the entry was written drops it, --fresh or not.
+for _f in "$d_envs"/*/docker-compose.yml "${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}"; do [ "$_f" -nt "$CACHE/docker_expected" ] && rm -f "$CACHE/docker_expected" && break; done
 d_exp=$(slow docker_expected 86400 _dexp)
 # run/tot/ports per project: tot is the expected service count when known; other services' containers are
 # skipped. A bare number in d_exp is the older count-only cache line.
