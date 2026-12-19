@@ -76,6 +76,19 @@ fx() { env -i PATH="$PATH" HOME="$H" USER="$USER" XDG_RUNTIME_DIR="$WORK" HARNES
 # Static: one lexical expansion rule, the one in bin/protected.
 ok "protected: paths come from protected words path, no own expansion loop" 'grep -q "protected\" words path" "$FB" && ! grep -q _protected_words "$FB"'
 
+# F05: the tier-2 allowance is 60 % of the budget in repo bytes, at last-ok's repo-to-raw ratio clamped to 1/4..1.
+B="$WORK/b"; mkdir -p "$B/agents/state/fleet-backup" "$B/finance"; truncate -s 1M "$B/finance/a"; printf 'FLEET_BACKUP_BUDGET_MB=10\n' >"$WORK/b.env"
+for i in $(seq 10 25); do mkdir -p "$B/agent-work/T$i"; truncate -s 2M "$B/agent-work/T$i/f"; done
+picked() {  # picked [<raw MB> <repo MB>] — tier-2 entries chosen (16 x 2 MB) after a last run with that ratio
+  rm -f "$B/agents/state/fleet-backup/last-ok"; [ $# = 0 ] || echo "1 x 0 $1 0 0 $2" >"$B/agents/state/fleet-backup/last-ok"
+  env -i PATH="$PATH" HOME="$B" USER="$USER" XDG_RUNTIME_DIR="$WORK" HARNESS_CONFIG="$WORK/b.env" HARNESS_HOME="$B/agents" \
+    AGENT_WORK="$B/agent-work" HARNESS_CONTEXT_DIR="$B/.claude" bash -c '. "$0" >/dev/null; select_paths >/dev/null; wc -l <"$W/t2"' "$FB"
+}
+ok "F05 budget: no last run = raw 60 % (2 of 16)" '[ "$(picked)" = 2 ]'
+ok "F05 budget: repo half the raw size doubles the allowance (5 of 16)" '[ "$(picked 8 4)" = 5 ]'
+ok "F05 budget: repo over raw never shrinks below raw 60 % (2 of 16)" '[ "$(picked 4 12)" = 2 ]'
+ok "F05 budget: a tiny ratio is floored at 1/4 (11 of 16)" '[ "$(picked 1000 10)" = 11 ]'
+
 stick "$LBL" 64; M="$MP"
 # Selftest: the fixture stick is a loop device under our label, HOME and the password live in the fixture.
 ok "selftest: fake stick is a loop device" '[ -n "$M" ] && findmnt -n -o SOURCE "$M" | grep -q "^/dev/loop"'

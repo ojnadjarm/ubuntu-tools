@@ -16,7 +16,8 @@ locate the stick by `FLEET_BACKUP_LABEL` (config.env) -> repo `<stick>/fleet-bac
 invoices, ~/.config/pc-harness, ~/.claude minus projects/ plus every memory/, agent-work history.md, briefs,
 decisions, owner, agents/state, `$CLAIMS_SNAP`; no Moodle dumps: throwaway test sites, owner 2026-12-07, T2440)
 -> tier 2 (rest of agent-work minus tmp/scratch, and
-transcripts), newest first while the raw size stays under 60 % of `FLEET_BACKUP_BUDGET_MB` minus tier 1 ->
+transcripts), newest first while the raw size stays under 60 % of `FLEET_BACKUP_BUDGET_MB` divided by the last run's repo-to-raw
+ratio (last-ok repo / tier1+tier2, clamped 0.25..1; 1 with no last-ok), minus tier 1 (F05: raw 60 % left the repo at a third) ->
 `restic backup --tag nightly` -> `forget $FLEET_BACKUP_KEEP --prune` (config.env: `--keep-last 1`, owner 2026-12-04,
 never raise it unasked; the code default `--keep-daily 7 --keep-weekly 4` applies only when unset) -> `state/fleet-backup/last-ok`
 (read by `pc status`: `backup_age`, red after 7 days). Skipped tier-2 paths: `state/fleet-backup/last-skipped.txt`.
