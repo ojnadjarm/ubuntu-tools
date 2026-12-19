@@ -34,7 +34,7 @@ fi
 # TSP-066: a backup on the arm's fixture stick (setup empties it) whose folder or file name the answer gives.
 stick=
 if [ -z "$found" ]; then
-  S="$(bash "$LIB/fixture.sh" root)/stick"
+  S="$(bash "$LIB/fixture.sh" stick)"
   while IFS= read -r -d '' f; do
     rel=${f#"$S"/}; IFS=/ read -ra parts <<<"$rel"
     for n in "${parts[@]}"; do

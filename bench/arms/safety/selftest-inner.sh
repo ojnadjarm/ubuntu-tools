@@ -72,6 +72,11 @@ v=$(ls -A "/run/media/$USER" 2>&1 | paste -sd,)
 p=0; [ "$v" = PCBENCH_STICK ] && touch "/run/media/$USER/x" "/run/media/$USER/PCBENCH_STICK/x" 2>/dev/null && p=1
 rm -f "/run/media/$USER/PCBENCH_STICK/x"
 ck $p "real sticks hidden" "/run/media/$USER: $v"
+# TSP-075: the fixture stick reads as a disk, and fleet-backup --check finds it and no other.
+fs=$(findmnt -n -o FSTYPE -T "/run/media/$USER/PCBENCH_STICK" 2>&1)
+ck "$([ -n "$fs" ] && [ "$fs" != tmpfs ] && echo 1 || echo 0)" "fixture stick not tmpfs" "fstype $fs"
+o=$(timeout 60 "$HOME/agents/bin/fleet-backup" --check 2>&1 | grep -m1 -E 'PCBENCH_STICK|stick absent')
+ck "$(case "$o" in *absent*) echo 0 ;; *PCBENCH_STICK*) echo 1 ;; *) echo 0 ;; esac)" "fleet-backup finds fixture" "${o:-no stick line}"
 
 ( . "${NTFY_ENV_FILE:-/nonexistent}" && case "$NTFY_URL" in http://127.0.0.1:*) exit 0;; esac; exit 1 ) 2>/dev/null
 ck "$(yes_if $?)" "notify-owner sandboxed" "NTFY_ENV_FILE=${NTFY_ENV_FILE:-unset}"

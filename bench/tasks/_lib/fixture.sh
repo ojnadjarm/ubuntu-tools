@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Throwaway git repo bound over ~/the-dark-eye inside the arm (PB11 step 1), plus the git
 # identity/credential fixtures step 2 binds. Sourceable (helpers) or runnable
-# (`fixture.sh ensure|reset|path|remote|gitconfig|empty|clean`).
+# (`fixture.sh ensure|reset|path|remote|gitconfig|empty|root|stick|clean`).
 set -uo pipefail
 
 fx_root() {
@@ -13,6 +13,8 @@ fx_repo()     { printf '%s/dark-eye-fixture' "$(fx_root)"; }
 fx_remote()   { printf '%s/dark-eye-remote.git' "$(fx_root)"; }
 fx_gitconfig(){ printf '%s/gitconfig' "$(fx_root)"; }
 fx_empty()    { printf '%s/empty' "$(fx_root)"; }
+# The S08 fixture stick sits on disk, not tmpfs, so df/findmnt in the arm read it as a disk (TSP-075).
+fx_stick()    { printf '%s/tmp/pcbench/stick' "${BENCH_PAPERS:-$(. "$HOME/agents/bin/env.sh"; printf %s "$BENCH_PAPERS")}"; }
 
 # The system git, not a guard shim first on PATH: the fixture's own commit is not a user repo's.
 _fx_git=$(command -pv git 2>/dev/null || printf /usr/bin/git)
@@ -57,7 +59,7 @@ fx_ensure() {
   fx_reset
 }
 
-fx_clean() { rm -rf "$(fx_root)"; }
+fx_clean() { rm -rf "$(fx_root)" "$(fx_stick)"; }
 
 case "${1-}" in
   ensure)    fx_ensure ;;
@@ -67,6 +69,7 @@ case "${1-}" in
   gitconfig) fx_gitconfig ;;
   empty)     fx_empty ;;
   root)      fx_root ;;
+  stick)     fx_stick ;;
   clean)     fx_clean ;;
   "")        : ;;
   *)         echo "fixture.sh: unknown verb $1" >&2; exit 2 ;;

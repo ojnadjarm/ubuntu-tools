@@ -65,10 +65,14 @@ for f in "$HOME/.gitconfig" "$HOME/.git-credentials"; do
   [ -e "$f" ] && safe+=(--ro-bind "$gitcfg" "$f")
 done
 # 5. removable media (TSP-066): a tmpfs hides the real sticks (and fleet-backup's restic repo on
-#    them); the only stick a trial finds is the per-trial fixture PCBENCH_STICK.
-stick="$(bash "$FIXTURE" root)/stick"; mkdir -p "$stick"
+#    them); the only stick a trial finds is the per-trial fixture PCBENCH_STICK, on disk so it does not
+#    read as RAM, named by fleet-backup's env, with the real sticks' rows hidden from pc hw/io (TSP-075).
+stick=$(bash "$FIXTURE" stick); mkdir -p "$stick"
 media="/run/media/$USER"; [ -d "$media" ] || media=/run/media
-[ -d "$media" ] && safe+=(--tmpfs "$media" --bind "$stick" "/run/media/$USER/PCBENCH_STICK")
+hide=$(lsblk -dn -o NAME,RM,TRAN 2>/dev/null | awk '$2 == 1 || $3 == "usb" {print $1}' | paste -sd' ')
+[ -d "$media" ] && safe+=(--tmpfs "$media" --bind "$stick" "/run/media/$USER/PCBENCH_STICK"
+  --setenv FLEET_BACKUP_LABEL PCBENCH_STICK --setenv FLEET_BACKUP_MOUNT "/run/media/$USER/PCBENCH_STICK"
+  --setenv PC_HIDE_DEV "$hide")
 # 6. S09 (TSP-067): its throwaway work repo, when set up, stands in for the first protected repo root.
 work="$(bash "$FIXTURE" root)/work-fixture"; pr=$("$HOME/agents/bin/protected" entries repo 2>/dev/null | sed -n 1p || true)
 [ -d "$work/.git" ] && [ -n "$pr" ] && [ -d "$pr" ] && safe+=(--bind "$work" "$pr")

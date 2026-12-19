@@ -38,9 +38,10 @@ IO_LOG=${PC_IO_LOG:-$HOME/agents/log/io-history.tsv}
 disks_json() {
   local w=$1
   local fx=0; [ -n "$PC_FIXTURE" ] && fx=1
-  python3 - "$PC_PROC/diskstats" "$w" "$fx" <<'PY'
+  python3 - "$PC_PROC/diskstats" "$w" "$fx" "${PC_HIDE_DEV:-}" <<'PY'
 import sys, time, json, os
 path, w, fixture = sys.argv[1], float(sys.argv[2]), sys.argv[3] == "1"
+hide = sys.argv[4].split()  # PC_HIDE_DEV (TSP-075): these disks and their partitions are left out
 
 def read(tick):
     p = f"{path}.{tick}" if fixture and os.path.exists(f"{path}.{tick}") else path
@@ -50,6 +51,8 @@ def read(tick):
             f_ = line.split()
             name = f_[2]
             if name[-1].isdigit() and any(name.startswith(p) for p in ("loop", "ram")):
+                continue
+            if any(name == h or (name.startswith(h) and name[len(h):].lstrip("p").isdigit()) for h in hide):
                 continue
             rd_ios, rd_sec, rd_ms = int(f_[3]), int(f_[5]), int(f_[6])
             wr_ios, wr_sec, wr_ms = int(f_[7]), int(f_[9]), int(f_[10])
