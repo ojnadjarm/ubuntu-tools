@@ -47,6 +47,16 @@ for s in G1 G5 P21a tools-whole-review report t3-verdict common; do echo "# T48 
 out=$(tid check T48); is "lane, report and part briefs beside one job: one owner" "$?:$(tail -1 <<<"$out")" "0:T48: 7 uses, one owner (brief:tools)"
 for s in mooblox mooblox-phase-A; do echo "# T49 — $s" >"$B/T49-$s.md"; done
 out=$(tid check T49); is "same first slug word: one owner" "$?:$(tail -1 <<<"$out")" "0:T49: 2 uses, one owner (brief:mooblox)"
+opened=$(AGENT_WORK="$AW" python3 -c 'import runpy, sys
+seen = []
+sys.addaudithook(lambda e, a: seen.append(str(a[0])) if e == "open" and "/briefs/" in str(a[0]) else None)
+sys.argv = [sys.argv[1], "check", "T48"]
+try:
+    runpy.run_path(sys.argv[0], run_name="__main__")
+except SystemExit:
+    pass
+print(sum("/briefs/T48-" not in p for p in seen), file=sys.stderr)' "$TI" 2>&1 >/dev/null)
+is "check reads only the briefs of its id" "$opened" 0
 is "dups lists only the double uses" "$(tid dups | sed -E 's/ +/ /g' | tr '\n' '|')" "T11 T5#2, brief:client|T47 brief:auto, brief:tiny|T61 T60#1, brief|"
 
 r=$(tid next -n 2 --reserve wave9 | tr '\n' ' ')

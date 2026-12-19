@@ -56,17 +56,19 @@ def backlogs():
             yield os.path.basename(os.path.dirname(f)), f, fh.read()
 
 
-def collect():
-    """{id: [(kind, where, owner)]} over every source; owner None = a use that claims no subject."""
+def collect(only=None):
+    """{id: [(kind, where, owner)]} over every source (only one id's files when `only` is set); owner None = a use that claims no subject."""
     uses, waves = {}, {}
-    add = lambda n, *u: uses.setdefault(int(n), []).append(u)
+    add = lambda n, *u: uses.setdefault(int(n), []).append(u) if only is None or int(n) == only else None
+    ids = lambda d: sorted(glob.glob(os.path.join(AW, *d, 'T*' if only is None else f'T{only}'))
+                           + ([] if only is None else glob.glob(os.path.join(AW, *d, f'T{only}[!0-9]*'))))
     for planner, f, text in backlogs():
         w = re.search(r'wave[- ](\d+)', text.split('\n', 1)[0])
         if w:
             waves.setdefault(w.group(1), []).append(planner)
         for k, n in HEAD.findall(text):
             add(n, 'backlog', _short(f), f'{planner}#{k}' if k else f'{planner}:T{n}')
-    for p in sorted(glob.glob(os.path.join(AW, 'briefs', 'T*'))):
+    for p in ids(['briefs']):
         m = re.match(r'T(\d+)(?!\d)', os.path.basename(p))
         if not m:
             continue
@@ -86,11 +88,11 @@ def collect():
                 planners = waves.get(t.group(2), []) if t and t.group(1) == s.group(1) else []
                 owner = f'{planners[0]}#{t.group(3)}' if len(planners) == 1 else None
                 add(s.group(1), 'history', f'{_short(hist)}:{i}', owner)
-    for p in sorted(glob.glob(os.path.join(AW, 'evidence', 'T*'))):
+    for p in ids(['evidence']):
         m = re.match(r'T(\d+)(?!\d)', os.path.basename(p))
         if m:
             add(m.group(1), 'evidence', _short(p), None)
-    for p in sorted(glob.glob(os.path.join(AW, 'research', '*', 'T*'))):
+    for p in ids(['research', '*']):
         m = re.match(r'T(\d+)(?!\d)', os.path.basename(p))
         if m:
             add(m.group(1), 'research', _short(p), None)
@@ -151,7 +153,7 @@ def cmd_check(a):
     if not m:
         print(f'ticket-id: want T<n>, got {a.id!r}', file=sys.stderr)
         return 2
-    us = collect().get(int(m.group(1)), [])
+    us = collect(int(m.group(1))).get(int(m.group(1)), [])
     for kind, where, owner in us:
         print(f'{kind:9} {owner or "-":12} {where}')
     own = owners(us)
