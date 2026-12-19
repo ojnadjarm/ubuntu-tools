@@ -160,9 +160,12 @@ def check_warns(text):
     cmds = CHECK_LINE.findall(text)
     out = [f'{len(cmds)} CHECK lines; only the first runs, chain with &&'] if len(cmds) > 1 else []
     if cmds:
-        cmd = re.sub(r"'[^']*'|\"[^\"]*\"", '', cmds[0].strip('`'))
+        cmd = re.sub(r"'[^']*'|\"[^\"]*\"", '', re.sub(r'^`([^`]*)`.*', r'\1', cmds[0]).strip('`'))
         if not re.match(r'\s*cd\s+[~/$]', cmd):
-            rel = [t for t in re.split(r'[\s;&|()<>`]+', cmd) if '/' in t and not re.match(r'[~/$\d]|\w+://', t)]
+            toks = re.split(r'[\s;&|()<>`]+', cmd)
+            rel = [t for i, t in enumerate(toks) if '/' in t and not re.match(r'[~/$\d]|\w+://|refs/|origin/|[A-Z_]+=|--(?:repo|head|base)=', t)
+                   and not (i and toks[i - 1] in ('-R', '--repo', '--head', '--base'))
+                   and not (i > 2 and toks[i - 3:i - 1] == ['gh', 'pr'])]  # git refs, gh repo slugs and branches
             if rel:
                 out.append(f'CHECK names relative path {rel[0]}; it runs in the caller\'s cwd, use an absolute path')
     return out

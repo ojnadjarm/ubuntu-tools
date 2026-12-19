@@ -6,7 +6,7 @@ Not a test runner: the CHECK line names the real test or probe. Brief shape: `~/
 
 ## Pitfalls
 - Only the first `CHECK:` line runs (or the one under `## T<n>` with `--ticket`): chain more with `&&`.
-- The CHECK runs in the caller's cwd: use absolute paths.
+- The CHECK runs in the caller's cwd: use absolute paths (brief-lint warns on a relative one; git refs, `-R`/`--head` values and prose after a backticked command are not paths).
 - The Stop gate blocks once only: on the retry a CHECK the agent cannot make green still hands back; report it red.
 - The gate takes the ticket from the brief path, not `--ticket`: `agent-verify --ticket X` under another name is not seen.
 - A CHECK timeout kills the whole process group (rc 124): backgrounded suites and browsers die too; a child that calls `setsid` escapes.

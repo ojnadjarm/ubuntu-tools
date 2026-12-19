@@ -47,6 +47,10 @@ out=$(mk T959-relpath 's#^CHECK: .*#CHECK: bash bin/tests/x.test.sh 2>/dev/null 
   && [ "$(grep -c WARN <<<"$out")" = 1 ] && ok 'relative path in CHECK warns once, rc 0' || nok 'relpath' "rc=$rc $out"
 out=$(mk T960-cd 's#^CHECK: .*#CHECK: cd ~/x \&\& bash bin/t.sh#'); rc=$?
 [ "$rc" = 0 ] && ! grep -q WARN <<<"$out" && ok 'CHECK after cd to an absolute path is quiet' || nok 'cd' "rc=$rc $out"
+out=$(mk T965-refs 's#^CHECK: .*#CHECK: gh pr list -R o/r --head feat/x | gh pr view fix/y --repo o/r \&\& git -C ~/x log origin/master refs/remotes/origin/main \&\& TZ=Europe/Madrid date#'); rc=$?
+[ "$rc" = 0 ] && ! grep -q WARN <<<"$out" && ok 'git refs, branches and owner/repo slugs in CHECK are quiet' || nok 'refs' "rc=$rc $out"
+out=$(mk T966-prose 's#^CHECK: .*#CHECK: `gh pr view 1 --json state` OPEN, base dev (or feat/y if stacked) in ES/CA#'); rc=$?
+[ "$rc" = 0 ] && ! grep -q WARN <<<"$out" && ok 'prose after a backticked CHECK command is quiet' || nok 'prose' "rc=$rc $out"
 
 # ticket-id check: an id two briefs own fails.
 printf '# T961 other\n' >"$WORK/briefs/T961-other.md"
