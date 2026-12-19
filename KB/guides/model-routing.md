@@ -1,6 +1,6 @@
 # Which model runs a task: model routing by class (fix, touchup, build, review, plan, art)
 
-Index: which model runs a task: by class, not topic; `model-route --table` (fix, touchup, build, review on Opus; art on Opus xhigh (T2629); plan leads Opus workers on Fable), `--class` on `po-work … start` and `discord-liaison job`, a Fable ask on an Opus class downgraded with one log line, `--owner-said` for his named model; 14-day baseline (T1728) · triggers: model, which model, Fable, Opus, routing, model routing, worker-max, planner, class, --class, model-route, downgrade, owner-said · skill: CLI model-route · verified 2026-12-15
+Index: which model runs a task: by class, not topic; `model-route --table` (every class on Opus since T2728: fix, touchup, build, review at high; plan leads Opus workers and art works itself, both at xhigh; Fable only through `--owner-said`), `--class` on `po-work … start` and `discord-liaison job`, a Fable ask on an Opus class downgraded with one log line, `--owner-said` for his named model; 14-day baseline (T1728) · triggers: model, which model, Fable, Opus, routing, model routing, worker-max, planner, class, --class, model-route, downgrade, owner-said · skill: CLI model-route · verified 2026-12-19
 Not for: test tiers of a finished diff (`change-class`, guide `change-tiers`).
 
 ## Pitfalls
