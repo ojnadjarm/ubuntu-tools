@@ -1,6 +1,6 @@
 # Dashboard office: add a team, a member, a name; the 3D Org page (`staff.json`, `/api/office`)
 
-Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat in org.json, new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); CPU gate tools/office-measure.mjs, GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu · verified 2026-11-18
+Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat or machine floor in org.local.json (never tracked org.json), new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); CPU gate tools/office-measure.mjs, GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu · verified 2026-11-18
 
 Ticket: T1601, T1658, T1666, T1687, T1755-T1759, T1767 · Last verified: 2026-11-18 (T1767 tests, shots `~/drop/T1767/`)
 
@@ -11,7 +11,9 @@ Not for chat rules or seats' wakes (guide `agent-chat`) or the dashboard eye (gu
 - Owner's pick: mockup A2 (`~/drop/T1596/A2/`), ported, not redesigned. Plan and decisions:
   `~/agent-work/research/2026-11-10/T1601/{PLAN,PARITY,DECISIONS}.md`.
 - Content is data, no restart: teams, members, names, ranks, floors in `~/agents/staff.json` (read on every `/api/office`
-  build, 3 s cache); seats in `~/agents/org.json`. A rostered agent not named in `staff.json` lands in "Unassigned".
+  build, 3 s cache); seats and machine floors in `org.local.json` beside the harness config (T2526,
+  guide `product-owner-agents` §Seats); tracked `org.json` keeps only `owner` and `orchestrator`.
+  A rostered agent not named in `staff.json` lands in "Unassigned".
 - Avatar-only (owner, T1601-17): every Org, Court and Roster field lives on a card a click opens. Owner rejected (2026-11-10)
   name tags over the scene, room names on the floor and boards beside the scene: do not bring them back.
 - Floors (T1755-T1759): `staff.json` `floors`, bottom floor first; the line holding `orchestrator` is the CEO's floor and the
@@ -24,8 +26,8 @@ Not for chat rules or seats' wakes (guide `agent-chat`) or the dashboard eye (gu
 ```bash
 cd ~/agents
 # staff.json: team {"id","name","members":[{"id","name","rank"}]}; "unit" only for a member with no ~/agents/<id>; "hidden": ["<id>"]
-# floor line {"id","name","teams":[<org.json head seat>|<staff team>], "head"?, "rest"?: ["po"]|["team"], "deck"?: false}
-# section status on an org.json seat or staff team: "status": {"id": "paused|vacation", "since", "note"?}; ids in lib/section_status.py
+# floor line {"id","name","teams":[<head seat>|<staff team>], "head"?, "rest"?: ["po"]|["team"], "deck"?: false}
+# section status on a seat or staff team: "status": {"id": "paused|vacation", "since", "note"?}; ids in lib/section_status.py
 python3 -c 'import sys; sys.path.insert(0, "lib"); import staff; d = staff.load(); print(len(d["teams"]), "teams ok")'   # ValueError names the problem
 curl -s http://127.0.0.1:19998/api/office | python3 -c 'import sys,json; d=json.load(sys.stdin); print([(t["id"], len(t["members"])) for t in d["staff"]], d.get("error"))'
 cd dashboard
