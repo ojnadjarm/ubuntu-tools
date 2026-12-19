@@ -170,7 +170,7 @@ for j in ${JOBS:+"$JOBS"/*/job.json}; do
 done
 
 for c in "$PC_PROC"/[0-9]*/comm; do
-  [ "$(cat "$c" 2>/dev/null)" = watchman ] || continue
+  read -r comm 2>/dev/null <"$c" && [ "$comm" = watchman ] || continue
   d=${c%/comm}; t=$(tr '\0' '\n' <"$d/environ" 2>/dev/null | sed -n 's/^TMPDIR=//p' | head -1); t=${t%/}
   case $t in "$ROOT"/?*) ;; *) continue;; esac
   mb=$(awk '/^VmRSS:/ {print int($2 / 1024)}' "$d/status" 2>/dev/null)

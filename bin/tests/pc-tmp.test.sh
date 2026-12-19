@@ -159,5 +159,11 @@ if [ -r "$L/d" ]; then ok 'skip: chmod 000 is readable (root), rm failure not te
   is 'stderr names the failed path' "$(cat "$R/err")" "pc tmp: still present after rm -rf: $L"
 fi
 
+# F10: the watchman scan reads each /proc/<pid>/comm without a fork, so execve calls stay flat as pids grow.
+execs() { local n=$1 i P="$R/proc$1"; for i in $(seq "$n"); do mkdir -p "$P/$i"; echo bash >"$P/$i/comm"; done
+  PC_PROC="$P" PC_TMP_ROOT="$R/proot" strace -f -qq -e trace=execve -o "$R/ex$n" "$BIN/pc-tmp" >/dev/null 2>&1; grep -c 'execve(' "$R/ex$n"; }
+mkdir -p "$R/proot"; few=$(execs 20); many=$(execs 500)
+is 'proc scan: execve count flat from 20 to 500 pids' "$many" "$few"
+
 PC_TMP_ROOT=/usr "$BIN/pc-tmp" >/dev/null 2>&1; is 'root outside /tmp refused' "$?" 2
 exit $bad
