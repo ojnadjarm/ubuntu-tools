@@ -51,6 +51,9 @@ python3 ~/.claude/skills/finance-month/tests/test_web.py
   text ("-1.999,00€"), dates dd/mm/yyyy, newest row first. Parsed with zipfile + ElementTree (no openpyxl here).
 - Header "Saldo" is the balance at download time, not after the last listed row: September differed by -157,39 €
   (movements after 30/09 or card holds). The CLI reports it; the running-balance chain inside the file had 0 gaps.
+- The import also compares the export's opening balance (first row's balance minus amount) with the ledger's last
+  bank balance before it (`ops.link_gap`, CR F48): the 2026-11 export opened 93,98 € off October's close (two 31/10
+  rows re-listed on 02/11, kept twice since the dedup key holds the date) while the page said OK.
 - Identical twin movements exist (two 39,99 € on 01/09): the dedup key includes the balance, so both are kept.
 - Concepts carry the full card number on "COMPRA … TARJETA" rows: masked to ****last4 at import, before the ledger.
 - Playwright MCP writes a page snapshot (.yml) of every page it opens into `~/agents/browser/out/`: delete them after
