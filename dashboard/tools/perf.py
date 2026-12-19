@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time every dashboard GET endpoint and page on localhost, sequentially."""
+"""Time the main dashboard GET endpoints and pages on localhost, sequentially."""
 import argparse
 import http.client
 import os
@@ -17,6 +17,10 @@ PATHS = [
     "/api/seen",
     "/",
     "/api/agents",
+    "/api/office",
+    "/api/org",
+    "/api/chat?recent=1",
+    "/api/memory",
     "/classic",
     "/static/eye.css",
     "/static/machine.html",

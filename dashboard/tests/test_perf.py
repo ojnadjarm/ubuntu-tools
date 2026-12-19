@@ -20,6 +20,10 @@ class Perf(unittest.TestCase):
         for path in ("/api/agents", "/classic"):
             self.assertIn(path, perf.PATHS)
 
+    def test_polled_screen_reads_are_timed(self):
+        for path in ("/api/office", "/api/org", "/api/chat?recent=1", "/api/memory"):
+            self.assertIn(path, perf.PATHS)
+
     def test_cold_times_each_block_compute_without_cache(self):
         import time
         slept = []
