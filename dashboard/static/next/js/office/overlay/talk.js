@@ -5,7 +5,7 @@ import { getJSON, postJSON } from "/static/js/core/api.js";
 import { familiar } from "../../familiars/alive.js";
 import { sync } from "../../ui/sync.js";
 import { store } from "../../store.js";
-import { seatState } from "../../seats.js";
+import { seatState, dmOther } from "../../seats.js";
 import { rows, thinking, busyLine } from "../../screens/chat-thread.js";
 import { composer, bind, forget } from "../../screens/chat-compose.js";
 import { bindActions } from "../../screens/chat-actions.js";
@@ -30,7 +30,7 @@ const name = (id) => (id === "owner" ? "You" : (seat(id) || {}).name || id);
 const stateOf = (id) => { const s = seat(id); return s ? seatState(s, O.sessions || []) : ""; };
 const roleOf = (id) => (seat(id) || {}).role || "worker";
 const view = () => ({ ch, q: "", name, stateOf, roleOf, label: (c) => "# " + c });
-const other = () => ch.slice(3).split("--").find((s) => s !== "owner") || "";
+const other = () => dmOther(ch);
 const atEnd = (box) => !box.clientHeight || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
 
 /* The one dialog, made on first use: ×, a click outside it, Esc (the dialog's own cancel) and Open in Chat close it; from 900 px its header moves it, to the spot kept for the page's life. */

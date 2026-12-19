@@ -15,3 +15,9 @@ export const titled = (s) => (s.rank ? s.name + " · " + s.rank : s.name);
 
 /* The owner's direct message with seat `id`, as Chat names it. */
 export const dmOf = (id) => "dm-" + ["owner", id].sort().join("--");
+
+/* The two seat ids of DM channel `ch`, as dmOf joined them. */
+export const dmPair = (ch) => ch.slice(3).split("--");
+
+/* The seat on the owner's far side of DM channel `ch`, or "". */
+export const dmOther = (ch) => dmPair(ch).find((s) => s !== "owner") || "";

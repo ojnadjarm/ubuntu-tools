@@ -4,6 +4,7 @@
 import { esc } from "/static/js/core/fmt.js";
 import { size } from "./chat-files.js";
 import { listbox, boxAttrs, update, key, reset, load, wakesIn, bindMention } from "./chat-mention.js";
+import { dmPair } from "../seats.js";
 
 const HINT = "Put @ and a name to wake that agent now. Without a name, agents read it on their next run.";
 const MAX_BYTES = 10 * 1024 * 1024, MAX_FILES = 5;
@@ -35,7 +36,7 @@ function chip(p, i) {
 /* The line under the box: the last send's outcome, else who a send of the typed text wakes. */
 function hintOf(ch, label) {
   if (note) return note;
-  const dm = ch.startsWith("dm-"), w = wakesIn(typed).filter((s) => !(dm && ch.slice(3).split("--").includes(s.id))).map((s) => s.name || s.id);
+  const dm = ch.startsWith("dm-"), w = wakesIn(typed).filter((s) => !(dm && dmPair(ch).includes(s.id))).map((s) => s.name || s.id);
   if (dm) return "A direct message wakes " + label + " now." + (w.length ? " Also wakes " + w.join(", ") + "." : "");
   return w.length ? "Wakes " + w.join(", ") + "." : HINT;
 }

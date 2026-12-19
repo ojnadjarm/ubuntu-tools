@@ -33,6 +33,14 @@ const ok = (name, fn) => { fn(); n++; console.log("ok " + n + " " + name); };
     assert.strictEqual(S.seatState({ id: "workproj" }, P.sessions), "yours");
   });
 
+  ok("seats.js parses a DM channel back to its seats (dmPair, dmOther); chat, compose and talk hold no copy", () => {
+    assert.deepStrictEqual(S.dmPair(S.dmOf("workproj")), ["owner", "workproj"]);
+    assert.strictEqual(S.dmOther(S.dmOf("workproj")), "workproj");
+    for (const f of ["screens/chat.js", "screens/chat-compose.js", "office/overlay/talk.js"]) {
+      assert.ok(!fs.readFileSync(path.join(JS, f), "utf8").includes('slice(3).split("--")'), f + " holds no DM parse");
+    }
+  });
+
   ok("ago, until, progress, took", () => {
     assert.strictEqual(T.ago(NOW / 1000 - 300, NOW), "5 min");
     assert.strictEqual(T.ago("2026-11-10T12:00:00Z", NOW), "3.0 h");

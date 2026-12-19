@@ -9,6 +9,7 @@ import { fitEye } from "../gl/cam.js";
 import { sync } from "../ui/sync.js";
 import { plural } from "../summary.js";
 import { seatState, dmOf } from "./org.js";
+import { dmPair, dmOther } from "../seats.js";
 import { composer, bind, forget } from "./chat-compose.js";
 import { store } from "../store.js";
 import { note, seed, lastIn, byActivity, peek, when } from "./chat-list.js";
@@ -201,7 +202,6 @@ export function enter() { stack(false); }
 
 const names = () => Object.fromEntries(((O && O.seats) || []).map((s) => [s.id, s.name]));
 const nameOf = (id, N) => (id === "owner" ? "You" : N[id] || id);
-const pair = (c) => c.slice(3).split("--");
 /* Every channel he can open: the rooms and a direct message per seat even before a first message, then the agents' own direct messages. */
 function listed() {
   const seats = ((O && O.seats) || []).filter((s) => s.role !== "owner"), have = (id) => C.find((c) => c.ch === id) || { ch: id, unread: 0 };
@@ -212,7 +212,7 @@ function listed() {
 function label(c, N, bare) {
   if (!c) return "Recent";
   if (!c.startsWith("dm-")) return "# " + c;
-  const [a, b] = pair(c);
+  const [a, b] = dmPair(c);
   const one = bare ? nameOf : ranked;
   return a === "owner" ? one(b, N) : b === "owner" ? one(a, N) : nameOf(a, N) + " · " + nameOf(b, N);
 }
@@ -247,7 +247,7 @@ function stream(N) {
 }
 
 function chanLink(c, N) {
-  const who = c.ch.startsWith("dm-") ? pair(c.ch).find((s) => s !== "owner") || "" : "", st = who ? stateOf(who) : "";
+  const who = c.ch.startsWith("dm-") ? dmOther(c.ch) : "", st = who ? stateOf(who) : "";
   const think = T.filter((t) => t.ch === c.ch).map((t) => `<span class="think" title="${busyLine(t, view(N))}"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></span>`).join("");
   const tail = c.unread ? `<span class="unread" title="${plural(c.unread, "unread message")}">${c.unread}</span>` : st && !think ? `<span class="pill ${PILL[st] || "idle"}">${esc(st)}</span>` : "";
   const m = lastIn(c.ch), dm = c.ch.startsWith("dm-"), glyph = who ? "" : `<span class="glyph" aria-hidden="true">${c.ch ? "#" : "◆"}</span>`;
@@ -256,7 +256,7 @@ function chanLink(c, N) {
 }
 /* Who is in the open view: the direct message's pair, else the senders of its messages (of the results in a search). */
 function members(N) {
-  const ids = ch.startsWith("dm-") ? pair(ch) : [...new Set((q ? hits || [] : msgs).filter((m) => m.kind !== "system").map((m) => m.from))];
+  const ids = ch.startsWith("dm-") ? dmPair(ch) : [...new Set((q ? hits || [] : msgs).filter((m) => m.kind !== "system").map((m) => m.from))];
   const rows = ids.filter((id) => id !== "owner").map((id) => {
     const st = stateOf(id);
     return `<div class="mem"><span class="av" aria-hidden="true">${familiar(id, st, roleOf(id))}</span><div><b>${esc(ranked(id, N))}</b><span>${esc(LINE[st] || "not a seat of the org")}</span></div></div>`;
@@ -277,9 +277,9 @@ function head(N) {
   const back = `<a class="back" href="#chat" data-back aria-label="Back to the conversations"><span aria-hidden="true">←</span></a>`;
   if (q) return `<header class="find">${back}${box(q, "cq2")}<h2>${esc(serr ? "Search failed" : hits ? plural(hits.length, "result") + " for " + q.trim() : "Searching for " + q.trim() + "…")}</h2></header>`;
   if (!ch) return `<header>${back}<span class="hav"><span class="glyph" aria-hidden="true">◆</span></span><h2>Recent</h2><p class="desc">The newest messages of every channel, newest at the bottom. Open a channel to write.</p><p class="st">Every channel, read only</p></header>`;
-  const dm = ch.startsWith("dm-"), who = dm ? pair(ch).find((s) => s !== "owner") || "" : "", st = who ? stateOf(who) : "";
+  const dm = ch.startsWith("dm-"), who = dm ? dmOther(ch) : "", st = who ? stateOf(who) : "";
   const area = who && (((O && O.seats) || []).find((s) => s.id === who) || {}).area;
-  const desc = dm ? "Direct messages between " + pair(ch).map((s) => nameOf(s, N)).join(" and ") + "." + (area ? " " + nameOf(who, N) + " works on " + area + "." : "") : DESC[ch] || (N[ch] ? N[ch] + "'s channel." : "");
+  const desc = dm ? "Direct messages between " + dmPair(ch).map((s) => nameOf(s, N)).join(" and ") + "." + (area ? " " + nameOf(who, N) + " works on " + area + "." : "") : DESC[ch] || (N[ch] ? N[ch] + "'s channel." : "");
   const busyNow = T.filter((t) => t.ch === ch), av = who ? familiar(who, st, roleOf(who)) : `<span class="glyph" aria-hidden="true">#</span>`;
   const line = busyNow.length ? busyNow.map((t) => busyLine(t, view(N))).join(", ") + `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>` : esc(who ? LINE[st] || "" : desc);
   return `<header>${back}<span class="hav" aria-hidden="true">${av}</span><h2>${esc(label(ch, N))}</h2>${desc ? `<p class="desc">${esc(desc)}</p>` : ""}<p class="st">${line}</p></header>`;
