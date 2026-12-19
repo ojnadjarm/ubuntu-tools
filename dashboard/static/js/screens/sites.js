@@ -1,4 +1,4 @@
-/* Sites screen: the project tiles, then every web site on this machine, grouped mine / moodle / metrics / other units. */
+/* Sites screen: every web site on this machine, grouped mine / moodle / metrics / other units. */
 import {esc,pill,cell,table,stat,when,ago} from "../core/fmt.js";
 import {getJSON} from "../core/api.js";
 import {copyText} from "../ui/copy.js";
@@ -7,7 +7,6 @@ function name(s){var n=s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noop
   return s.login?'<span class="sn">'+n+'<button class="skey" type="button" data-login="'+s.port+'" data-site="'+esc(s.name)+'" title="See test user credentials" aria-label="See test user credentials">Test login</button></span>':n;}
 export function render(grid,D){
   var sites=D.sites||[],groups=[["mine","wide"],["moodle","half roomy"],["metrics","half roomy"],["other","wide","other units"]],i=0,h="";
-  (D.projects||[]).forEach(function(p){h+=project(p,i++);});
   groups.forEach(function(g){
     var list=sites.filter(function(s){return s.group===g[0];});
     if(g[0]==="mine"&&D.voice_url){var dash=sites.filter(function(s){return s.port===19998;})[0]||{};list=list.concat([{name:"Voice training",what:"read prompts aloud so the Eye learns your voice · open the https link, the mic needs it",url:D.voice_url,state:dash.state||"up",uptime:"",tls:true}]);}
