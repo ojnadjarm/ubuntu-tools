@@ -93,6 +93,15 @@ class Live(unittest.TestCase):
         jl(self.parent, [note("fff", "completed", n)], "a")
         self.assertEqual(self.states()["T75 later"], "done")
 
+    def test_waiting_on_background_work_stays_working(self):
+        n = self.now
+        self.agent("wbg", "T2421 waits", [tool("Bash", n - 600, description="bg job")], 600)
+        wait = "<task-notification>\n<task-id>wbg</task-id>\n<status>completed</status>\n<summary>Agent \"T2421 waits\" is waiting on its own background work</summary>\n</task-notification>"
+        jl(self.parent, [{"type": "user", "timestamp": iso(n - 590), "message": {"content": wait}}])
+        self.assertEqual(self.states(), {"T2421 waits": "working"})
+        jl(self.parent, [note("wbg", "completed", n)], "a")
+        self.assertEqual(self.states(), {"T2421 waits": "done"})
+
     def test_handback_then_kill_stays_done(self):
         n = self.now
         self.agent("hbk", "T158 handed", [tool("SubagentHandback", n - 25, message="1. done")], 20)

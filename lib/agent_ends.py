@@ -2,7 +2,7 @@
 import json, os, re
 from datetime import datetime
 
-NOTE = re.compile(r"<task-id>([\w-]+)</task-id>.*?<status>(completed|failed|killed|stopped)</status>")
+NOTE = re.compile(r"<task-id>([\w-]+)</task-id>.*?<status>(completed|failed|killed|stopped)</status>(?:(?:\\n|\s)*<summary>[^<]*?(is waiting on its own background work))?")
 STOP = re.compile(r'"name": ?"TaskStop", ?"input": ?\{"task_id": ?"(\w+)"')
 LAUNCH = re.compile(r'"taskId": ?"(\w+)", ?"taskType": ?"local_workflow", ?"workflowName": ?"([^"]*)", ?"runId": ?"([^"]+)"')
 NOTE_STATE = {"completed": "done", "failed": "error", "killed": "stale", "stopped": "stale"}
@@ -57,8 +57,8 @@ def fold(raw, m):
             t = iso_s(json.loads(line).get("timestamp", ""))
         except (ValueError, AttributeError):
             continue
-        for tid, status in notes:
-            if t >= m[1].get(tid, (0,))[0]:
+        for tid, status, waiting in notes:
+            if not waiting and t >= m[1].get(tid, (0,))[0]:
                 m[1][tid] = (t, NOTE_STATE[status])
         for tid in stops:
             m[1].setdefault(tid, (t, "stale"))

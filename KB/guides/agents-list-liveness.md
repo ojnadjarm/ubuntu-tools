@@ -8,6 +8,7 @@ Reuse `dash/services/agents.py` and `lib/agent_ends.py` (shared with `orbit-hook
 - A missing end event is normal (stop, kill, interrupt, context loss): never require a handback to call an agent done.
 - The orchestrator stops agents 4-5 s after they hand back: a handback within 60 s before a stopped note wins (F21).
 - A workflow journal `failed` row is an end event; ignoring it showed a failed agent as `stale` (F30).
+- A `completed` note whose summary says "is waiting on its own background work" is not an end: `agent_ends.fold` skips it; counting it showed a waiting agent `done` for 85 min (F19).
 - Never window the feed by bytes: reading the last 1 MiB of `actions.jsonl` lost `done` events in a busy hour (F21).
 - An incremental reader on the threaded server must advance its offset under a lock: two polls skipped lines (F24).
 - Workflow agents sit one folder deeper than one-offs: glob every depth under `subagents/` (the same miss broke `orbit-hook`, T68).
