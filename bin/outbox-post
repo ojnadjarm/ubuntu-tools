@@ -3,12 +3,14 @@
 Writes `.<utc>-<thread>.tmp`, then links it to `<utc>-<thread>.md` (`_002`... on a same-second clash; the relay posts
 it within seconds): the line `thread: <thread>`, one `image: <path>` line per --image, one `file: <path>` line per
 --file (an existing .md or .txt), then the text. Exit 3 (nothing written) when the text or an attached file holds a
-secret, a home path, the host or tailnet name, or the owner's name or e-mail (lib/chat_guard.py outward); size and
-count caps stay in the liaison, which refuses the whole reply. Exit 2 on bad usage."""
+secret, a home path, the host or tailnet name, or the owner's name or e-mail (lib/chat_guard.py outward), or when an
+attachment fails the liaison's own roots, magic, size and count checks (TSP-086; the relay still refuses as a backstop).
+Exit 2 on bad usage."""
 import argparse
 import os
 import sys
 import time
+import types
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import chat_guard  # noqa: E402
@@ -22,6 +24,36 @@ def po_dir(p):
         print(f"outbox-post: no PO '{p}' ({d})", file=sys.stderr)
         sys.exit(2)
     return d
+
+
+def attach_breach(p, images, files):
+    """Why the relay would refuse these attachments, by the liaison's own media_roots, image_ok, file_breach and caps, or ''."""
+    me = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    sys.path[:0] = [os.path.join(me, "discord-liaison"), os.path.join(me, "discord-bot")]
+    from liaison import cli, po
+    from liaison.registry import Registry
+    env, papers = os.environ, cli.liaison_papers()
+    app = types.SimpleNamespace(registry=Registry(env.get("LIAISON_REGISTRY", os.path.join(cli.ME, "projects.json"))),
+                                art_dir=os.path.join(papers, "art"), jobs=types.SimpleNamespace(dir=os.path.join(papers, "jobs")))
+    app.media_roots = po.media_roots(app, env, f"po-{p}")
+    cap = int(env.get("LIAISON_UPLOAD_MAX") or po.UPLOAD_MAX)
+    if len(images) > cli.MAX_FILES:
+        return f"refused: at most {cli.MAX_FILES} --image"
+    for i in images:
+        real = os.path.realpath(i)
+        inside = os.path.dirname(real) == os.path.realpath(app.art_dir) or any(
+            real.startswith(os.path.realpath(r) + os.sep) for r in [*app.media_roots, app.jobs.dir])
+        if not os.path.isfile(real):
+            return f"refused --image {i}: no such file"
+        if not inside:
+            return (f"refused --image {i}: not under {' or '.join(r + '/' for r in app.media_roots)}; copy it there "
+                    "(e.g. state/shots/) and post again")
+        if not cli.App.image_ok(app, i):
+            return f"refused --image {i}: not a PNG/JPEG/GIF/WebP/MP4/PDF (max 25 MB) or a ZIP (max 10 MB)"
+        if os.path.getsize(real) > cap:
+            return f"refused --image {i}: over LIAISON_UPLOAD_MAX ({cap} bytes)"
+    why = po.file_breach(files, app.media_roots)
+    return f"refused --file: {why}" if why else ""
 
 
 def main():
@@ -52,6 +84,10 @@ def main():
             print(f"outbox-post: refused ({rule}) in {p}: {chat_guard.FIX.get(rule, 'reword it')}; nothing was written",
                   file=sys.stderr)
             return 3
+    why = (args.image or args.file) and attach_breach(args.p, args.image, args.file)
+    if why:
+        print(f"outbox-post: {why}; nothing was written", file=sys.stderr)
+        return 3
     os.makedirs(out, exist_ok=True)
     images = "".join(f"image: {os.path.abspath(p)}\n" for p in args.image)
     images += "".join(f"file: {os.path.abspath(p)}\n" for p in args.file)

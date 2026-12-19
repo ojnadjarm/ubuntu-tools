@@ -9,7 +9,11 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 export HARNESS_HOME="$W/agents" HARNESS_CONFIG=/nonexistent HARNESS_OWNER_NAME='Ann Example Smithers' \
        HARNESS_OWNER_EMAIL=ann@example.org HARNESS_HOST=boxy HARNESS_TAILNET_FQDN=boxy.tail1234.ts.net
 P="$HARNESS_HOME/po-fx"; O="$P/outbox/discord"
-mkdir -p "$P/inbox"; : >"$P/BRIEF.md"
+mkdir -p "$P/inbox" "$P/state" "$W/clone" "$W/drop/T1"; : >"$P/BRIEF.md"
+# TSP-086: a fixture registry maps po-fx to a fixture clone; the liaison's papers (art, jobs) are a fixture too
+export LIAISON_REGISTRY="$W/projects.json" LIAISON_PAPERS="$W/papers"
+printf '{"router": "po-router", "projects": [{"id": "fx", "po": "po-fx", "clone": "%s"}]}\n' "$W/clone" >"$LIAISON_REGISTRY"
+png() { printf '\x89PNG\r\n\x1a\n0000' >"$1"; }
 post() { "$BIN/outbox-post" "$@"; }
 
 case "$HARNESS_HOME" in "$W"/*) ok 'selftest: HARNESS_HOME is the fixture';; *) nok 'selftest' "$HARNESS_HOME";; esac
@@ -19,10 +23,10 @@ case "$f" in "$O"/*T*Z-123.md) ok 'named <utc>-<thread>.md in outbox/discord';; 
 is 'file: thread line, then the text' "$(cat "$f")" "$(printf 'thread: 123\nListo: el mapa nuevo está en el hilo.')"
 is 'no tmp file left' "$(ls -A "$O" | grep -c '\.tmp$')" 0
 
-touch "$W/shot.png"
-f=$(cd "$W" && post fx 123 --image shot.png --image "$W/shot.png" 'two shots'); is 'images: exit 0' "$?" 0
+png "$P/state/shot.png"
+f=$(cd "$P/state" && post fx 123 --image shot.png --image "$P/state/shot.png" 'two shots'); is 'images: exit 0' "$?" 0
 is 'images: one absolute image line each, before the text' "$(cat "$f")" \
-   "$(printf 'thread: 123\nimage: %s\nimage: %s\ntwo shots' "$W/shot.png" "$W/shot.png")"
+   "$(printf 'thread: 123\nimage: %s\nimage: %s\ntwo shots' "$P/state/shot.png" "$P/state/shot.png")"
 ev 'a second reply to the thread: a second file, not an overwrite' '[ "$(ls "$O"/*-123*.md | wc -l)" = 2 ]'
 f=$(printf 'from\nstdin\n' | post fx 7 -); is 'stdin text kept' "$(tail -n +2 "$f")" "$(printf 'from\nstdin')"
 
@@ -49,10 +53,10 @@ is 'refused: nothing written' "$(ls -A "$O" | wc -l)" "$n0"
 post fx 123 'Ann lo revisa' >/dev/null; is 'a first name alone passes' "$?" 0
 
 # T2528: --file attaches a .md/.txt; one absolute `file:` line each, after the image lines, before the text
-printf '# Plan\nstep 1\n' >"$W/PLAN.md"; printf 'notes\n' >"$W/notes.txt"
-f=$(cd "$W" && post fx 123 --image shot.png --file PLAN.md --file "$W/notes.txt" 'the plan'); is 'files: exit 0' "$?" 0
+printf '# Plan\nstep 1\n' >"$P/state/PLAN.md"; printf 'notes\n' >"$W/clone/notes.txt"
+f=$(cd "$P/state" && post fx 123 --image shot.png --file PLAN.md --file "$W/clone/notes.txt" 'the plan'); is 'files: exit 0' "$?" 0
 is 'files: absolute file lines after the image lines, before the text' "$(cat "$f")" \
-   "$(printf 'thread: 123\nimage: %s\nfile: %s\nfile: %s\nthe plan' "$W/shot.png" "$W/PLAN.md" "$W/notes.txt")"
+   "$(printf 'thread: 123\nimage: %s\nfile: %s\nfile: %s\nthe plan' "$P/state/shot.png" "$P/state/PLAN.md" "$W/clone/notes.txt")"
 n0=$(ls -A "$O" | wc -l)
 mkdir -p "$W/dir.md"
 for bad_ in "$W/missing.md" "$W/shot.png" "$W/dir.md"; do
@@ -63,6 +67,26 @@ o=$(post fx 123 --file "$W/leak.md" 'clean text' 2>&1); r=$?
 is 'file content guarded: exit 3, names the file, not the value' "$r $o" \
    "3 outbox-post: refused (home path) in $W/leak.md: name the file without its folder; nothing was written"
 is 'refused files: nothing written' "$(ls -A "$O" | wc -l)" "$n0"
+
+# TSP-086: an attachment the relay would refuse is refused here, exit 3, nothing written
+png "$W/clone/c.png"; f=$(post fx 123 --image "$W/clone/c.png" 'from the clone'); is 'image in the clone: exit 0' "$?" 0
+n0=$(ls -A "$O" | wc -l)
+png "$W/drop/T1/d.png"
+o=$(post fx 123 --image "$W/drop/T1/d.png" 'x' 2>&1); r=$?
+is 'image outside the roots: exit 3, names the path and the roots' "$r $o" \
+   "3 outbox-post: refused --image $W/drop/T1/d.png: not under $P/ or $W/clone/; copy it there (e.g. state/shots/) and post again; nothing was written"
+printf 'not an image\n' >"$P/state/fake.png"
+o=$(post fx 123 --image "$P/state/fake.png" 'x' 2>&1); r=$?
+is 'text renamed .png: exit 3' "$r $o" \
+   "3 outbox-post: refused --image $P/state/fake.png: not a PNG/JPEG/GIF/WebP/MP4/PDF (max 25 MB) or a ZIP (max 10 MB); nothing was written"
+eleven_=(); for i in $(seq 11); do eleven_+=(--image "$P/state/shot.png"); done
+o=$(post fx 123 "${eleven_[@]}" 'x' 2>&1); r=$?
+is '11 images: exit 3' "$r $o" "3 outbox-post: refused: at most 10 --image; nothing was written"
+printf 'notes\n' >"$W/drop/T1/out.md"
+o=$(post fx 123 --file "$W/drop/T1/out.md" 'x' 2>&1); r=$?
+is '--file outside the roots: exit 3' "$r $o" \
+   "3 outbox-post: refused --file: file outside your folder or clone: $W/drop/T1/out.md; nothing was written"
+is 'refused attachments: nothing written' "$(ls -A "$O" | wc -l)" "$n0"
 
 post fx abc 'x' >/dev/null 2>&1; is 'thread not a number: exit 2' "$?" 2
 post fx 123 '' >/dev/null 2>&1; is 'empty text: exit 2' "$?" 2

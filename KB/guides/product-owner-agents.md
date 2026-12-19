@@ -64,7 +64,8 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   project or a message naming a 2nd project goes to the router; #general, a project without `po` and a failed `po-ask`
   stay with the liaison triage (fallback, jobs). `tick` first posts every `outbox/discord/*.md` of managers and router:
   `thread: <id>`, then `image: <path>` lines (P36: <= 10, PNG/JPEG/GIF/WebP/MP4 <= 25 MB, only from the agent's own
-  folder or its project clone, else the file goes to `refused/` unposted), then the text. A manager posts only in threads
+  folder or its project clone, else the file goes to `refused/` unposted; `outbox-post` refuses such a path at post
+  time, exit 3, TSP-086), then the text. A manager posts only in threads
   mapped to a project whose `po` it is (T1546-L3); a reply for another project's thread or #general goes to `refused/`
   with a `.why` line; the router may post in any forum thread or #general.
 - Owner marker (T1546-L2): `po-ask` writes `owner: true|false` in the front matter (`--owner`, which the liaison passes
