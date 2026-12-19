@@ -13,7 +13,7 @@ case "${1:-}" in
   -h|--help) cat <<EOF
 usage: tier-nightly    one pass, after ci-window --quiet (load < 4, no fleet CI unit active):
   1. Mooblox HEAD ($REPO, a git archive in a temp dir, npm ci): npm test; a red run reruns once:
-     green then = noise, row 0; red again = row red, or skip when this cgroup waited for CPU >= ${TIER_STALL_PCT:-10} % of the rerun (TIER_STALL_PCT; T2353)
+     green then = noise, row 0; red again = row red, or skip when other cgroups kept this one off the CPU >= ${TIER_STALL_PCT:-10} % of the rerun (PSI full, TIER_STALL_PCT; T2353)
   2. mci full on every Moodle plugin with an mci log (<log>.plugin) newer than the last pass (first pass: 24 h);
      never under: $NEVER
 The fleet suite is fleet-ci-daily's (02:10). Output: $OUTDIR/<date>.txt; exit 1 when any row is red, so the
@@ -32,8 +32,8 @@ PSI="${TIER_PSI:-/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cpu.pressure}" S
 rows=() red=0
 row() { rows+=("$(printf '%-44s %-4s %5s s' "$1" "$2" "$3")"); [ "$2" = 0 ] || [ "$2" = skip ] || red=$((red + 1)); }
 timed() { local t0=$SECONDS; "${@:2}"; local rc=$?; row "$1" "$rc" $((SECONDS - t0)); return "$rc"; }
-cpu_waited() { awk '/^some/ {sub("total=", "", $5); print $5; f = 1} END {if (!f) print 0}' "$PSI" 2>/dev/null || echo 0; }
-# confirm NAME CMD...: a red row reruns once (T2353); verdict 0 = green again (noise), skip = red again while this cgroup waited for CPU >= STALL % of the rerun, else 1.
+cpu_waited() { awk '/^full/ {sub("total=", "", $5); print $5; f = 1} END {if (!f) print 0}' "$PSI" 2>/dev/null || echo 0; }
+# confirm NAME CMD...: a red row reruns once (T2353); verdict 0 = green again (noise), skip = red again while other cgroups held all its tasks off the CPU (PSI full, not its own pool) >= STALL % of the rerun, else 1.
 confirm() {
   local w0 t0 rc pct
   echo "tier-nightly: $1 red, rerun to confirm"
