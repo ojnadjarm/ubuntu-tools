@@ -1,6 +1,6 @@
 # Push the owner when the orchestrator loses its Claude login or Remote Control
 
-Index: 5-min timer pushes the owner (notify-owner -p high, once per incident, again after 6 h) when the orchestrator loses its Claude login: `claude auth status` loggedIn false or the pane scrollback (whole, since T1437) ends on "run /login", "OAuth token unavailable", "Remote Control disconnected", "API Error: 401"; read only, `--dry-run` (T1436) · triggers: login, /login, logged out, oauth token, token unavailable, remote control disconnected, remote control dropped, 401, auth status, signed out, orchestrator login, push on login loss · skill: CLI orchestrator-login-watch · verified 2026-11-01
+Index: 5-min timer pushes the owner (notify-owner -p high, once per incident, again after 6 h) when the orchestrator loses its Claude login: `claude auth status` loggedIn false, or the newest styled notice in the pane scrollback (whole, since T1437) is "● Remote Control disconnected" (cleared by "/remote-control is active" or a /login "Login successful"); a pane "API Error: 401" or "run /login" alone does not push; read only, `--dry-run` (T1436) · triggers: login, /login, logged out, oauth token, token unavailable, remote control disconnected, remote control dropped, 401, auth status, signed out, orchestrator login, push on login loss · skill: CLI orchestrator-login-watch · verified 2026-12-19
 
 Not for plan limits (`plan-usage`) or a dead pane (`sentinel-check`, `pc status orch=`). Owner fix: SSH → `tmux attach -t claude` → `/login`.
 
