@@ -31,6 +31,13 @@ class HumanCal(unittest.TestCase):
     def test_several_schedules(self):
         self.assertEqual(self.cal("*-*-* 03:30 + hourly"), "daily 03:30 + hourly")
 
+    def test_short_forms_ranges_and_monthly(self):
+        self.assertEqual(self.cal("Mon,Thu 09:30 + *-*-01 09:07"), "Mon + Thu 09:30 + monthly on 01 09:07")
+        self.assertEqual(self.cal("*:0/5"), "every 5 min")
+        self.assertEqual(self.cal("Mon..Fri 07..22:*:15"), "Mon-Fri every minute 07-22")
+        self.assertEqual(self.cal("Mon..Fri 08..21:06:00"), "Mon-Fri hourly at :06 08-21")
+        self.assertEqual(self.cal("Mon..Fri 22:12:00"), "Mon-Fri 22:12")
+
     def test_unknown_stays_raw(self):
         self.assertEqual(self.cal("weekly"), "weekly")
 

@@ -230,15 +230,25 @@ def human_cal(cal):
         if n == 1:
             return "every " + {"min": "minute", "h": "hour", "s": "second", "d": "day"}[u]
         return "every %d %s" % (n, u)
-    m = re.match(r"^(?:([A-Za-z,]+) )?\*-\*-\* (\d\d:\d\d)(?::\d\d)?$", cal)
+    m = re.match(r"^(?:([A-Za-z]+(?:(?:,|\.\.)[A-Za-z]+)*) )?(?:\*-\*-(\*|\d\d) )?(\*|\d\d|\d\d\.\.\d\d):(\*|\d\d|\d+/\d+)(?::[\d*]+)?$", cal)
     if m:
-        days = m.group(1)
-        if not days:
-            return "daily " + m.group(2)
-        return " + ".join(d[:3] for d in days.split(",")) + " " + m.group(2)
-    m = re.match(r"^\*-\*-\* \*:(\d\d)(?::\d\d)?$", cal)
-    if m:
-        return "hourly at :" + m.group(1)
+        days, dom, h, mi = m.groups()
+        if "/" in mi:
+            a, n = mi.split("/")
+            when = "every %s min" % n + (" from :%02d" % int(a) if int(a) else "")
+        elif mi == "*":
+            when = "every minute"
+        elif not h.isdigit():
+            when = "hourly at :" + mi
+        else:
+            when = h + ":" + mi
+        if ".." in h:
+            when += " " + h.replace("..", "-")
+        if dom and dom != "*":
+            return "monthly on %s %s" % (dom, when)
+        if days:
+            return re.sub(r"[A-Za-z]+", lambda d: d.group()[:3], days).replace(",", " + ").replace("..", "-") + " " + when
+        return "daily " + when if h.isdigit() and mi.isdigit() else when
     m = re.match(r"^(\d{4}-\d\d-\d\d) (\d\d:\d\d)(?::\d\d)?$", cal)
     if m:
         when = datetime.strptime(m.group(1) + " " + m.group(2), "%Y-%m-%d %H:%M")
