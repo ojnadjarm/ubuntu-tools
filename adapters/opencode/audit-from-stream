@@ -38,8 +38,10 @@ for line in sys.stdin:
         if 'filePath' in args:
             args.setdefault('file_path', args['filePath'])
         name = part.get('tool') or '?'
+        ok = state['status'] == 'completed'
         core.record(NAMES.get(name, name), args,
                     args.get('workdir') or CWD,
-                    (ev.get('sessionID') or SESSION).removeprefix('ses_'), AGENT)
+                    (ev.get('sessionID') or SESSION).removeprefix('ses_'), AGENT,
+                    ok=ok, error='' if ok else state.get('error') or '')
     except Exception:
         continue

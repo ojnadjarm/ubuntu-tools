@@ -129,5 +129,14 @@ ap=$!; sleep 1; kill -TERM "$ap"; wait "$ap" 2>/dev/null; sleep 0.3
 left="$(pgrep -f '[s]leep 47473')"
 [ -z "$left" ] && truthy "SIGTERM stops opencode" 1 || { truthy "SIGTERM stops opencode ($left left)" 0; kill $left; }
 
+# F36: a tool error is audited ok:false with its message, a completed call ok:true.
+for st in completed error; do
+  printf '{"type":"tool_use","part":{"type":"tool","tool":"bash","state":{"status":"%s","input":{"command":"x"},"error":"boom"}}}\n' "$st" \
+    | HARNESS_HOME="$tmp/f36" "$A/audit-from-stream" >/dev/null 2>&1
+done
+[ "$(jq -c '[.ok, .error]' "$tmp/f36/log/actions.jsonl" 2>/dev/null | tr '\n' ' ')" = '[true,null] [false,"boom"] ' ] \
+  && truthy "opencode rows carry ok, and error rows their message" 1 \
+  || truthy "opencode rows carry ok, and error rows their message" 0
+
 [ "$bad" = 0 ] && echo "all opencode-adapter cases pass"
 exit $bad
