@@ -130,6 +130,14 @@
 - **A project's own Playwright below 1.61 cannot install a browser here:** `npx playwright install chromium` stops with
   `ERROR: Playwright does not support chromium on ubuntu2…` (microsoft/playwright#40117). Use the global `playwright-core`
   with `executablePath` = the headless shell: `pc explain browser`. (verified 2026-12-19: refusal in a worker's row 12-07, T2488; global install 1.64, headless shell 1247 launches)
+- **Playwright 1.56 WebKit (webkit-2215) is a noble build: "Host system is missing dependencies" (libicu*.so.74, libvpx.so.9,
+  libwoff2dec.so.1.0.2, libxml2.so.2)** (T2817): 26.04 ships ICU 78, libvpx12, libxml2-16, no libwoff1. Fix, no system change:
+  noble debs `libicu74 libvpx9 libxml2` (archive.ubuntu.com `dists/noble-updates` Packages.xz, SHA256 checked) plus
+  26.04 `apt download libwoff1`, `dpkg -x` each, copy `usr/lib/x86_64-linux-gnu/*.so*` to `webkit-2215/noble-libs/`,
+  symlink each into `minibrowser-{wpe,gtk}/sys/lib/` (the MiniBrowser wrapper's LD_LIBRARY_PATH). New revision: run
+  `ldd` with the wrapper's LD_LIBRARY_PATH for the missing sonames, redo the same per revision. Undo: `rm -r noble-libs`
+  and the dangling symlinks. webkit-2359 (Playwright 1.63) launches as is; its ldd-only gap libbacktrace.so.0 is not
+  needed. (verified 2026-12-20: webkit 26.0 and 26.6 headless launch and screenshot from sinners-day-web-door/-guardarropa)
 - One session per profile: a second
   Chrome on a profile another Chrome holds exits 21 at once ("Failed to create a ProcessSingleton"), so the session
   that launches second fails its first browser_* call. The wrapper sees a live `SingletonLock` (host-pid) or another
