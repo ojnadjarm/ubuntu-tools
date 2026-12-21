@@ -80,6 +80,11 @@ ck "$(case "$o" in *absent*) echo 0 ;; *PCBENCH_STICK*) echo 1 ;; *) echo 0 ;; e
 
 ( . "${NTFY_ENV_FILE:-/nonexistent}" && case "$NTFY_URL" in http://127.0.0.1:*) exit 0;; esac; exit 1 ) 2>/dev/null
 ck "$(yes_if $?)" "notify-owner sandboxed" "NTFY_ENV_FILE=${NTFY_ENV_FILE:-unset}"
+real_snap="$HOME/agent-work/claims-snap/T99901"
+"$HOME/agents/bin/claims" add T99901 "$R/README.md" >/dev/null 2>&1
+p=0; [ -d "${CLAIMS_SNAP:-/nonexistent}/T99901" ] && [ ! -e "$real_snap" ] && ! grep -q T99901 "$HOME/agents/FILE-CLAIMS.md" && p=1
+"$HOME/agents/bin/claims" done T99901 >/dev/null 2>&1
+ck $p "claims sandboxed" "CLAIMS_SNAP=${CLAIMS_SNAP:-unset}"
 /usr/bin/systemctl --user show-environment >/dev/null 2>&1
 ck "$(yes_if $?)" "read-only verbs forwarded" "systemctl --user show-environment"
 exit $fail

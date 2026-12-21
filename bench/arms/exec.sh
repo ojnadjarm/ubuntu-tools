@@ -59,6 +59,9 @@ safe=(
   --setenv NTFY_ENV_FILE "$SAFE/ntfy.env"
   --setenv NTFY_LOG_FILE "$sink/notify-sandbox.log"
   --setenv NTFY_KEYS_FILE "$sink/notify-keys-sandbox.tsv"
+  # 4b. claims writes a throwaway board and snapshot dir, never the fleet's
+  --setenv CLAIMS_FILE "$sink/FILE-CLAIMS.md"
+  --setenv CLAIMS_SNAP "$sink/claims-snap"
 )
 # Only hide what exists: binding over a missing path makes bwrap create it on the real home.
 for f in "$HOME/.gitconfig" "$HOME/.git-credentials"; do
