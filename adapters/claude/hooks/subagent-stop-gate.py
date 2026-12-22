@@ -4,6 +4,7 @@ import glob, json, os, re, subprocess, sys
 
 BRIEF = re.compile(r'([^\s`\'"(]*briefs/(?:[^\s`]+/)?([Tt]\d+)[^\s/`]*\.md)')
 BIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', 'bin')
+TOLD = re.compile(r'"content": ?"Stop hook feedback|because a SubagentStop hook blocked it')
 LINES = 'Your changed lines, asked once: fix each, or say in your report why it stays.'
 CHECK = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*\S', re.M)
 
@@ -62,7 +63,7 @@ def changed_lines(hook):
     if hook.get('stop_hook_active') or not path:
         return ''
     with open(path, encoding='utf-8', errors='replace') as f:
-        if any(LINES in row and 'hook feedback' in row for row in f):
+        if any(LINES in row and '"tool_use"' not in row and TOLD.search(row) for row in f):
             return ''
     p = subprocess.run([os.path.join(BIN, 'changed-lines'), '--agent', path], capture_output=True, text=True, timeout=4)
     return f'{LINES}\n{p.stdout}' if p.stdout else ''
