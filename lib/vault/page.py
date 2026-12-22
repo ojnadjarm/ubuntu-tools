@@ -11,9 +11,11 @@ import threading
 import time
 import urllib.parse
 
-from . import registry, wire
+from . import look, registry, wire
 
 PREFIX = "/vault"
+BACK = "/#vault"
+NEW = {"base": PREFIX + "/new", "back": "/new/vault"}   # the new dashboard's look: same page, other sheet and links
 MAX_FORM = 80 * 1024
 CSP = "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 CLASSES = {"free": "any agent may use it; every use is logged",
@@ -122,12 +124,13 @@ def ago(ts, now):
     return f"{int(s // 86400)} d" if s >= 86400 else f"{int(s // 3600)} h" if s >= 3600 else f"{int(s // 60)} min"
 
 
-def shell(title, body):
+def shell(title, body, base=PREFIX, back=BACK):
     """One page: dashboard look, no script."""
+    bar, word = (look.BAR, "Back to the vault") if base != PREFIX else ("", "← vault")
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, '
             f'initial-scale=1"><meta name="referrer" content="same-origin"><title>{e(title)} · Vault</title>'
-            f'<link rel="stylesheet" href="{PREFIX}/page.css"></head><body><main class="v">'
-            f'<a class="back" href="/#vault">← vault</a>{body}</main></body></html>')
+            f'<link rel="stylesheet" href="{base}/page.css"></head><body>{bar}<main class="v">'
+            f'<a class="back" href="{back}">{word}</a>{body}</main></body></html>')
 
 
 def head(kicker, title, sub):
@@ -144,7 +147,7 @@ def value_field():
             'never shown again, to you or to an agent; spaces around it are dropped</small></label>')
 
 
-def add_form(f=None, error=""):
+def add_form(f=None, error="", base=PREFIX, back=BACK):
     """The Add form; f holds the fields to keep after an error (never the value)."""
     f = f or {}
     cls = f.get("class") or "critical"
@@ -153,7 +156,7 @@ def add_form(f=None, error=""):
         f'<b>{c}</b><small>{e(why)}</small></label>' for c, why in CLASSES.items())
     return (head("vault · add", "Add a secret", "a name, where it is used, who may use it, then the value") +
             (notice(error) if error else "") +
-            f'<form method="post" action="{PREFIX}/put" autocomplete="off"><input type="hidden" name="mode" value="add">'
+            f'<form method="post" action="{base}/put" autocomplete="off"><input type="hidden" name="mode" value="add">'
             f'<label class="f"><span>name</span><input name="name" required pattern="[a-z0-9][a-z0-9\\-]{{0,62}}" '
             f'maxlength="63" autocapitalize="off" spellcheck="false" value="{e(f.get("name"))}" '
             f'placeholder="e.g. salesforce-sandbox"><small>lowercase letters, digits and -</small></label>'
@@ -163,10 +166,10 @@ def add_form(f=None, error=""):
             f'<label class="f rules"><span>rules (class ruled)</span><textarea name="rules" rows="2" maxlength="400" '
             f'placeholder="when an agent may use it without asking">{e(f.get("rules"))}</textarea></label>'
             f'{value_field()}<div class="go"><button type="submit">seal it</button>'
-            f'<a class="btn ghost" href="/#vault">cancel</a></div></form>')
+            f'<a class="btn ghost" href="{back}">cancel</a></div></form>')
 
 
-def replace_form(row, now, error=""):
+def replace_form(row, now, error="", base=PREFIX, back=BACK):
     """The Replace (or first value) form for one known name."""
     sealed = row["sealed"]
     mode = "replace" if sealed else "add"
@@ -179,10 +182,10 @@ def replace_form(row, now, error=""):
                  "the old value is never shown; the new one takes over at once" if sealed else
                  "the first sealed value for this name") + facts + link +
             (notice(error) if error else "") +
-            f'<form method="post" action="{PREFIX}/put" autocomplete="off"><input type="hidden" name="mode" value="{mode}">'
+            f'<form method="post" action="{base}/put" autocomplete="off"><input type="hidden" name="mode" value="{mode}">'
             f'<input type="hidden" name="name" value="{e(row["name"])}">{value_field()}'
             f'<div class="go"><button type="submit">{"replace it" if sealed else "seal it"}</button>'
-            f'<a class="btn ghost" href="/#vault">cancel</a></div></form>')
+            f'<a class="btn ghost" href="{back}">cancel</a></div></form>')
 
 
 class PageServer(socketserver.UnixStreamServer):
@@ -220,12 +223,13 @@ def make_handler(admin, owner_login, peers, local=is_local, clock=time.time):
                 self.wfile.write(data)
 
         def _page(self, status, title, body):
-            self._send(status, shell(title, body))
+            self._send(status, shell(title, body, **self.look))
 
         def _path(self):
             u = urllib.parse.urlsplit(self.path)
             p = u.path[len(PREFIX):] if u.path == PREFIX or u.path.startswith(PREFIX + "/") else u.path
-            return p, urllib.parse.parse_qs(u.query)
+            self.look = NEW if p == "/new" or p.startswith("/new/") else {"base": PREFIX, "back": BACK}
+            return p[4:] if self.look is NEW else p, urllib.parse.parse_qs(u.query)
 
         def _rows(self):
             return {r["name"]: r for r in admin.handle({"op": "list"}, self.peer_uid)["secrets"]}
@@ -233,27 +237,27 @@ def make_handler(admin, owner_login, peers, local=is_local, clock=time.time):
         def do_GET(self):
             p, q = self._path()
             if p == "/page.css":
-                return self._send(200, CSS, "text/css; charset=utf-8", {"Cache-Control": "max-age=300"})
+                return self._send(200, look.CSS if self.look is NEW else CSS, "text/css; charset=utf-8", {"Cache-Control": "max-age=300"})
             why = refusal(self.peer_uid, self.headers, owner_login, peers, local)
             if why and why[0] != "here":
                 return self._page(why[0], "refused", head("vault", "Refused", e(why[1])))
             here = notice(why[1]) if why else ""
             if p in ("", "/"):
-                return self._send(303, "", extra={"Location": PREFIX + "/add"})
+                return self._send(303, "", extra={"Location": self.look["base"] + "/add"})
             if p == "/add":
-                return self._page(200, "add", head("vault · add", "Add a secret", "") + here if here else add_form())
+                return self._page(200, "add", head("vault · add", "Add a secret", "") + here if here else add_form(**self.look))
             if p == "/replace":
                 name = (q.get("name") or [""])[0]
                 row = self._rows().get(name) if registry.NAME.match(name) else None
                 if row is None:
                     return self._page(404, "unknown", head("vault", "Not in the vault", e(name) or "no name given"))
                 return self._page(200, name, head("vault · replace", name, "") + here if here else
-                                  replace_form(row, clock()))
+                                  replace_form(row, clock(), **self.look))
             if p == "/done":
                 name, ev = (q.get("name") or [""])[0], (q.get("event") or [""])[0]
                 return self._page(200, "sealed", head("vault · " + ("replaced" if ev == "replace" else "added"),
                                   f"{name} is sealed", "the value is never shown again; agents use it only through "
-                                  "the broker, under its class") + '<p class="go"><a class="btn" href="/#vault">back to the vault</a></p>')
+                                  "the broker, under its class") + '<p class="go"><a class="btn" href="' + self.look["back"] + '">back to the vault</a></p>')
             return self._page(404, "not found", head("vault", "Not found", ""))
 
         do_HEAD = do_GET
@@ -292,10 +296,11 @@ def make_handler(admin, owner_login, peers, local=is_local, clock=time.time):
             r = admin.handle(req, self.peer_uid)
             del req
             if r.get("ok"):
-                loc = f"{PREFIX}/done?" + urllib.parse.urlencode({"name": r["name"], "event": r["event"]})
+                loc = f"{self.look['base']}/done?" + urllib.parse.urlencode({"name": r["name"], "event": r["event"]})
                 return self._send(303, "", extra={"Location": loc})
             row = self._rows().get(name) if f.get("class") is None and registry.NAME.match(name or "-") else None
-            body = replace_form(row, clock(), r.get("error", "refused")) if row else add_form(f, r.get("error", "refused"))
+            body = (replace_form(row, clock(), r.get("error", "refused"), **self.look) if row
+                    else add_form(f, r.get("error", "refused"), **self.look))
             return self._page(400, "not sealed", body)
 
     return Handler

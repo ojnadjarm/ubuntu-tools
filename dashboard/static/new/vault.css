@@ -1,0 +1,10 @@
+/* Vault: the secrets by who may use them; a row opens to its facts and its two doors. */
+section>p{color:var(--low);margin-top:4px}
+#list details{margin:0;border-top:1px solid rgb(200 220 240/.07)}
+#list summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:max(16px,40*var(--p));align-items:baseline;width:auto;padding:max(10px,14*var(--p)) 0;color:var(--in)}
+#list b{font-weight:560}#list summary:hover b{color:var(--cy)}
+#list summary span{display:block;font-size:max(13px,16*var(--p));color:var(--low);text-wrap:pretty}
+#list .r{color:var(--dim);font-size:max(13px,16*var(--p));white-space:nowrap}
+#list .hot .r{color:var(--cy)}
+.in{padding:0 0 max(20px,28*var(--p))}.in p{color:var(--text)}.in .act{margin-top:max(6px,10*var(--p))}
+@media (max-width:899px){.act>*{padding:11px 0}.act .yes{padding:11px 21px}}

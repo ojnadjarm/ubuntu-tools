@@ -270,5 +270,21 @@ class Page(Fixture):
         self.assertFalse(page.is_local(REMOTE))
 
 
+class NewPage(Page):
+    """The new dashboard's look: every rule of the page holds the same under /vault/new."""
+
+    def req(self, method, path, form=None, **kw):
+        new = path.replace("/vault", "/vault/new", 1) if path.startswith("/vault") else "/new" + path
+        st, hd, body = super().req(method, new, form, **kw)
+        old = {k: v for k, v in super().req("GET", "/vault/add")[1].items() if k not in ("Date", "Content-Length")}
+        self.assertEqual({k: hd.get(k) for k in ("Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy")},
+                         {k: old[k] for k in ("Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy")})
+        if "Location" in hd:
+            self.assertTrue(hd["Location"].startswith("/vault/new/"), hd["Location"])
+            hd["Location"] = hd["Location"].replace("/vault/new", "/vault", 1)
+        self.assertNotIn("/#vault", body)
+        return st, hd, body
+
+
 if __name__ == "__main__":
     unittest.main()
