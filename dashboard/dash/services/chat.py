@@ -42,6 +42,12 @@ def page(ch, recent, after, before):
     return rows[-PAGE:], len(rows) > PAGE
 
 
+@route("GET", "/new/chat/", prefix=True)
+def page_route(h, path):
+    """Every conversation of the new Chat has its own address; the page reads it."""
+    h.static("/static/new/chat.html")
+
+
 @route("GET", "/api/chat")
 def read_route(h, path):
     if not tailnet(h):

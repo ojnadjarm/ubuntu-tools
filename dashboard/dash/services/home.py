@@ -105,7 +105,7 @@ def people(o):
             line = "At work on " + s["area"]
         else:
             line = None
-        out.append({"id": s["id"], "name": s["name"], "on": bool(line), "line": line or "%s, %s" % (s["area"], since(end).lower()),
+        out.append({"id": s["id"], "name": s["name"], "on": bool(line), "line": line or "%s, %s" % (s["area"], since(end).replace("R", "r", 1)),
                     "short": line or s["area"], "at": time.time() if line else end})
     for t in o.get("staff", []):
         for m in t["members"]:
@@ -120,7 +120,7 @@ def people(o):
                 row["short"] = "Back " + at(stamp(m["next"]))
                 row["line"] = "%s, back %s" % (m["rank"], at(stamp(m["next"])))
             else:
-                row["line"] = "%s, %s" % (m["rank"], since(end).lower())
+                row["line"] = "%s, %s" % (m["rank"], since(end).replace("R", "r", 1))
                 row["short"] = since(end)
             out.append(row)
     return out
@@ -167,7 +167,7 @@ def picks():
 
 
 def needs(st, seats):
-    """Everything that waits for him, oldest first: his to-dos, questions and alarms pushed in 24 h, chat messages that ask. A failed unit is the machine line's."""
+    """Everything that waits for him, oldest first: his to-dos, questions and alarms pushed in 24 h, chat messages that ask (`read`: he saw it and has not replied). A failed unit is the machine line's."""
     out, ask, seen = [], picks(), system.resolved()
     pushes = {n["id"]: n for n in st["verdict"]["needs"] if n["kind"] in ("ask", "push")}
     for e in st["events_all"]:
@@ -186,11 +186,14 @@ def needs(st, seats):
     for i in todo.checked()[0]:
         go = DECISION.search(i["text"] + "\n" + i["how"])
         out.append({"id": "todo-" + i["id"], "who": CEO, "kind": "go" if go else "todo", "t": stamp(i["added"]), "text": i["text"], "how": i["how"], "options": []})
-    for m in chat.chat_store.recent(chat.OWNER, limit=60):
+    rows = chat.chat_store.recent(chat.OWNER, limit=60)
+    replied = {m["ch"]: m["id"] for m in sorted(rows, key=lambda m: m["id"]) if m["from"] == chat.OWNER}
+    for m in rows:
         pair = m["ch"][3:].split("--") if m["ch"].startswith("dm-") else []
         if chat.OWNER in pair and m["from"] != chat.OWNER and (m["kind"] == "ask" or m.get("needs")) and \
-                m["id"] > max(chat.chat_store.cursor(chat.OWNER, m["ch"]) or 0, (time.time() - CHAT_S) * 1000):
-            out.append({"id": "chat-%s-%d" % (m["ch"], m["id"]), "who": m["from"], "kind": "chat", "t": m["id"] / 1000, "text": m["text"][:400], "options": []})
+                m["id"] > max(replied.get(m["ch"], 0), (time.time() - CHAT_S) * 1000):
+            out.append({"id": "chat-%s-%d" % (m["ch"], m["id"]), "who": m["from"], "kind": "chat", "t": m["id"] / 1000, "text": m["text"][:400], "options": [],
+                        "read": m["id"] <= (chat.chat_store.cursor(chat.OWNER, m["ch"]) or 0)})
     return sorted(out, key=lambda n: n["t"])
 
 
@@ -237,8 +240,11 @@ def compose():
     for n in every:
         n["who"] = n["who"] if n["who"] in by_id else CEO
         n["name"] = by_id.get(n["who"], {}).get("name", "DarkSaddler")
+    read = [n for n in every if n.get("read") and n["id"] not in away]
+    every = [n for n in every if not n.get("read")]
     now = [n for n in every if n["id"] not in away]
     later = [n for n in every if n["id"] in away and away[n["id"]] - time.time() <= LATER_S]
+    lines = {p["id"]: {"line": p["line"], "on": p["on"]} for p in everyone}
     nine = crew(everyone, {n["who"] for n in now + later})
     for p in nine:
         mine = [n for n in now if n["who"] == p["id"]]
@@ -247,14 +253,14 @@ def compose():
             p.update(hot=True, line="Asked " + at(mine[0]["t"]), short="Since " + clock(mine[0]["t"]))
         elif put:
             p.update(line="Asks again " + at(min(put)), short="Again " + clock(min(put)))
-        p["href"] = "/#chat?ch=" + chat.chat_store.dm(chat.OWNER, p["id"] if p["id"] in seats else CEO)
+        p["href"] = "/new/chat/" + (p["id"] if p["id"] in seats else CEO)
     live = [s for s in st["sites"] if s.get("group") in ("mine", "moodle") and s["state"] == "up" and s.get("url") and s["name"] not in OWN_TABS]
     dr, mc = drops(), machine(st, everyone)
     busy = sum(p["on"] and "on call" not in p["line"] for p in everyone)
     today = sum(1 for d in dr if datetime.fromtimestamp(d["t"]).date() == datetime.now().date())
     unread = sum(c.get("unread", 0) for c in chat.chat_store.channels(chat.OWNER) if chat.OWNER in c["ch"][3:].split("--"))
     tidy = by_id.get("memory-keeper", {}).get("at", 0)
-    return {"crew": [{k: p[k] for k in ("id", "name", "on", "hot", "line", "short", "href") if k in p} for p in nine], "needs": now, "working": busy,
+    return {"crew": [{k: p[k] for k in ("id", "name", "on", "hot", "line", "short", "href") if k in p} for p in nine], "needs": now, "read": read, "people": lines, "working": busy,
             "sites": [{"name": SITE_NAMES.get(s["name"], s["name"]), "url": s["url"]} for s in live[:5]],
             "drops": [{"name": d["name"], "url": d["url"], "when": clock(d["t"])} for d in dr[:3]],
             "machine": mc,
@@ -337,6 +343,8 @@ def answer(n, act, key, text, seats):
         resolve(n["id"], "owner asked for a fix (Home)")
     elif act == "seen" and n["kind"] == "todo":
         todo.owner_todo.done(n["id"][5:], "tapped Done on Home", "dashboard", HOME)
+    elif act == "seen" and n["kind"] == "chat":
+        hide(n["id"], CHAT_S)
     elif act == "seen":
         resolve(n["id"], "owner has seen it (Home)")
     elif act == "say" and text.strip():
@@ -360,7 +368,8 @@ def answer_route(h, path):
     if not chat.is_owner(h):
         return h.json({"error": "Only your own login can answer. Open this page at its https address."}, 403)
     b = h.body_json(chat.BODY_LIMIT, {})
-    n = next((n for n in compose()["needs"] if n["id"] == b.get("id")), None)
+    page = compose()
+    n = next((n for n in page["needs"] + page["read"] if n["id"] == b.get("id")), None)
     if not n:
         return h.json({"error": "That one is already settled."}, 409)
     try:

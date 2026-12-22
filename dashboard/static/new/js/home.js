@@ -1,19 +1,10 @@
 // The new Home: /api/home in words around the sphere. One need at a time, answered here.
 import { words } from "./nav.js";
+import { BUTTONS, COUNT, HEAD, answer } from "./need.js";
 import { at, edgeX, place, show, sliceY } from "./stage.js";
 
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const phone = matchMedia("(max-width:899px)");
-const HEAD = { pick: "needs your pick.", yes: "needs your yes.", go: "needs your go.", ask: "needs your answer.", chat: "needs your answer.", todo: "needs your hands.", failed: "hit a problem.", push: "needs your eyes." };
-const COUNT = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const BUTTONS = {
-  yes: [["Yes", { act: "say", text: "Yes" }], ["No", { act: "say", text: "No" }]],
-  go: [["Go", { act: "say", text: "go" }], ["Drop it", { act: "say", text: "drop" }]],
-  ask: [["Answer", "write"]], chat: [["Answer", "write"]],
-  todo: [["Done", { act: "seen" }]],
-  failed: [["Fix it", { act: "fix" }], ["Got it", { act: "seen" }]],
-  push: [["Got it", { act: "seen" }], ["Fix it", { act: "fix" }]],
-};
 let D = null, chosen = "", drawn = "";
 
 function el(tag, props = {}, ...kids) {
@@ -63,7 +54,7 @@ function drawNeed(n, more) {
       const picks = n.options.map((o) => [o.label, { act: "pick", key: o.k }]);
       const act = el("div", { className: "act" }, ...(picks.length ? picks : BUTTONS[n.kind]).map(([label, what], i) =>
         el("button", { className: i ? "" : "yes", textContent: label, onclick: () => (what === "write" ? write(n) : send(n, what)) })),
-        el("a", { href: D.crew.find((p) => p.id === n.who)?.href || "/#chat" }, "Ask", el("span", { className: "who", textContent: " " + n.name })),
+        el("a", { href: D.crew.find((p) => p.id === n.who)?.href || "/new/chat" }, "Ask", el("span", { className: "who", textContent: " " + n.name })),
         el("button", { textContent: "Later", onclick: () => send(n, { act: "later" }) }));
       const head = `${n.name} ${HEAD[n.kind]}`, what = el("p", { className: "what", onclick: () => { what.classList.toggle("all"); layout(); } }, ...links(n.text));
       box.replaceChildren(...[el("h1", { textContent: head, className: head.length > 21 ? "long" : "" }), what, n.how && el("p", { className: "how", textContent: n.how }),
@@ -87,13 +78,8 @@ function write(n) {
 async function send(n, what) {
   const box = $("need");
   box.classList.add("busy");
-  let said = "The dashboard does not answer. Try again.";
-  try {
-    const r = await fetch("/api/home/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: n.id, ...what }) });
-    const j = await r.json();
-    if (r.ok) { chosen = ""; D = j; return draw(); }
-    said = j.error || said;
-  } catch { /* said already holds the reason */ }
+  let said;
+  try { D = await answer(n.id, what); chosen = ""; return draw(); } catch (x) { said = x.message; }
   box.classList.remove("busy");
   box.querySelector(".wrong")?.remove();
   box.append(el("p", { className: "next wrong", textContent: said })); layout();

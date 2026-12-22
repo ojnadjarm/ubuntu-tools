@@ -91,6 +91,15 @@ class Home(unittest.TestCase):
         self.assertEqual(self.call({"id": n["id"], "act": "pick", "key": "A"}, login="friend@example.com")[0], 403)
         self.assertEqual((self.ran, self.said), ([], []))
 
+    def test_a_question_he_only_read_still_waits_in_chat(self):
+        ask = {"id": int(time.time() * 1000) - 5000, "ch": "dm-owner--p1", "from": "p1", "kind": "ask", "text": "Keep it?"}
+        rows, store = [ask], home.chat.chat_store
+        with mock.patch.object(store, "recent", lambda *a, **k: rows), mock.patch.object(store, "cursor", lambda *a: ask["id"]):
+            d = self.call()[1]
+            self.assertEqual(([n["kind"] for n in d["needs"]], [n["text"] for n in d["read"]]), (["pick"], ["Keep it?"]))
+            rows.append({"id": ask["id"] + 1, "ch": ask["ch"], "from": home.chat.OWNER, "kind": "msg", "text": "Yes"})
+            self.assertEqual(self.call()[1]["read"], [], "his reply settles it")
+
 
 if __name__ == "__main__":
     unittest.main()

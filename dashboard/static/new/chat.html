@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<title>Chat</title>
+<link rel="icon" id="icon" href="data:,">
+<link rel="preload" href="/static/new/art/hubot-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/new/shell.css">
+<link rel="stylesheet" href="/static/new/chat.css">
+<script type="module" src="/static/new/js/chat.js"></script>
+</head>
+<body>
+<div class="air" aria-hidden="true"></div>
+<main id="chat">
+<section class="talks" aria-label="Conversations">
+<h1 id="waits" aria-live="polite"></h1>
+<input id="find" type="search" placeholder="Search every message" aria-label="Search every message" autocomplete="off" spellcheck="false" enterkeyhint="search">
+<div class="kinds" id="kinds" role="tablist"></div>
+<ol id="list"></ol>
+</section>
+<section class="talk" aria-label="Conversation">
+<header id="head"></header>
+<div class="log" id="log" tabindex="0" aria-label="Messages"><ol id="msgs"></ol><ol id="busy" aria-live="polite"></ol></div>
+<button class="newer" id="newer" hidden></button>
+<div class="ask" id="ask" hidden></div>
+<form id="write" hidden></form>
+</section>
+<aside id="side" aria-label="About"></aside>
+</main>
+<nav data-on="Team"></nav>
+</body>
+</html>
