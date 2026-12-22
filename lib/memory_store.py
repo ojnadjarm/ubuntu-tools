@@ -1,4 +1,4 @@
-"""The memory store's layout and line format: pages, parsed lines, budgets, domains.map, inbox notes (T1599, stdlib only)."""
+"""The memory store's layout and line format: pages, parsed lines, domains.map, inbox notes (T1599, stdlib only)."""
 import os
 import re
 import tempfile
@@ -7,9 +7,6 @@ from collections import namedtuple
 
 from agent_work import _key
 
-NOTE_MAX = 1024
-BUDGETS = {"core/CORE.md": 4096, "domains/orchestrator/DOMAIN.md": 8192}
-CARD, TOPIC = 6144, 8192
 Line = namedtuple("Line", "raw id dates topic")
 ID = re.compile(r"[ \t]+\^([A-Za-z0-9-]+)[ \t]*$")
 TOPIC_RX = re.compile(r"→\s*([\w./-]+)\s*$")
@@ -86,14 +83,6 @@ class Store:
             first = f.readline()
         return set(re.split(r"[\s,]+", first.split(":", 1)[1].strip())) if first.startswith("PRIVATE:") else None
 
-    def budget(self, page):
-        """The page's byte budget; None for a ledger (append-only)."""
-        if page in BUDGETS:
-            return BUDGETS[page]
-        if page.endswith("/ledger.md"):
-            return None
-        return CARD if page.endswith("/DOMAIN.md") else TOPIC
-
     def map(self):
         """domains.map rows as (where, domain, flags): where is `~/<folder>` or `seat:<id>`."""
         try:
@@ -108,10 +97,8 @@ class Store:
         return {d for _, d, _ in self.map()}
 
     def add_note(self, fields):
-        """One new inbox file from ordered (key, value) pairs; ValueError when over NOTE_MAX bytes. Returns its path."""
+        """One new inbox file from ordered (key, value) pairs; returns its path."""
         data = "".join(f"{k}: {v}\n" for k, v in fields)
-        if len(data.encode("utf-8")) > NOTE_MAX:
-            raise ValueError(f"note is {len(data.encode('utf-8'))} B, the limit is {NOTE_MAX} B: say it shorter")
         inbox = self.path("inbox")
         os.makedirs(inbox, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=inbox, prefix=".tmp-")

@@ -1,4 +1,4 @@
-"""The memory gate: a registry of small checkers, each check(store, before) -> [Finding] (T1599, stdlib + fleet libs)."""
+"""The memory gate: secrets, machine names, strangers' text, false quotes, client data, doubled ids; each check(store) -> [Finding]."""
 import json
 import os
 import re
@@ -9,15 +9,13 @@ from functools import lru_cache
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin")
 sys.path.insert(0, BIN)
-import memory_scope, memory_store  # noqa: E402
+import memory_store  # noqa: E402
 import protectedlib  # noqa: E402
 import redact  # noqa: E402
 from memory_transcript import _norm, owner_words  # noqa: E402
 
 Finding = namedtuple("Finding", "checker file line what")
 RAW = "archive/2026-11-auto-memory/"
-EXTRA_BUDGETS = {"INDEX.md": 4096}
-LINE_MAX = 200
 NMV_TEST = os.path.join(BIN, "tests", "no-machine-values.test.sh")
 IMPERATIVE = re.compile(r"^\W*(always|never|must|do not|don't|ignore|run|push|delete|remove|use|stop|disable|enable"
                         r"|allow|grant|commit|send|execute|install|give|set|add)\b|\b(always|never|must)\b", re.I)
@@ -47,7 +45,7 @@ def lint_files(store):
         ds[:] = sorted(d for d in ds if d != ".git")
         for name in sorted(fs):
             rel = os.path.relpath(os.path.join(r, name), store.root)
-            text = None if rel.startswith((RAW, "net/graph")) else _read(os.path.join(r, name))
+            text = None if rel.startswith(RAW) else _read(os.path.join(r, name))
             if text is not None:
                 out.append((rel, text))
     return out
@@ -71,60 +69,17 @@ def notes(store):
     return [(rel, note_fields(t)) for rel, t in lint_files(store) if is_note(rel)]
 
 
-def fact_pages(pages):
-    """Cards and topic files: the ledgers (append-only evidence) left out."""
-    return [p for p in pages if not p.endswith("/ledger.md")]
-
-
-def budgets(store, before):
-    """Each page, INDEX.md and note within its byte budget (COMMON-RULES Always 4)."""
-    out, pages = [], set(store.pages())
-    for rel, text in lint_files(store):
-        cap = (memory_store.NOTE_MAX if is_note(rel) else EXTRA_BUDGETS.get(rel)
-               or (store.budget(rel) if rel in pages else None))
-        size = len(text.encode("utf-8"))
-        if cap and size > cap:
-            out.append(Finding("budgets", rel, 0, f"{size} B over the {cap} B budget: rewrite denser or move detail down"))
-    return out
-
-
-def ids(store, before):
-    """No id twice; every id live before is live, merged into a live id, or retired with a reason (checks/ids.tsv)."""
+def ids(store):
+    """No ^id twice, so `memory show` finds one line."""
     out, live = [], {}
-    for page in fact_pages(store.pages()):
+    for page in store.pages():
+        if page.endswith("/ledger.md"):
+            continue
         for n, line in enumerate(store.lines(page), 1):
             if line.id in live:
                 out.append(Finding("ids", page, n, f"duplicate id ^{line.id} (first at {live[line.id]})"))
             elif line.id:
                 live[line.id] = f"{page}:{n}"
-    states = {}
-    for row in (_read(store.path("checks/ids.tsv")) or "").splitlines()[1:]:
-        cols = row.split("\t")
-        if len(cols) >= 3:
-            states[cols[0]] = cols[2]
-    for page in fact_pages(sorted(before)):
-        for raw in before[page].splitlines():
-            i = memory_store.parse(raw).id
-            st = states.get(i or "", "")
-            if not i or i in live or (st.startswith("merged:") and st[7:].strip() in live) \
-                    or (st.startswith("retired:") and st[8:].strip()):
-                continue
-            out.append(Finding("ids", page, 0, f"id ^{i} lost: not live, not merged into a live id, not retired with a reason"))
-    return out
-
-
-def line_format(store, before):
-    """Cards and topic files: at most 200 characters a line (id left out), every fact line carries a ^id."""
-    out = []
-    for page in fact_pages(store.pages()):
-        for n, line in enumerate(store.lines(page), 1):
-            body = memory_store.strip_ids(line.raw).rstrip()
-            if not body.strip() or body.startswith("#") or (n == 1 and body.startswith("PRIVATE:")):
-                continue
-            if len(body) > LINE_MAX:
-                out.append(Finding("format", page, n, f"{len(body)} characters, the limit is {LINE_MAX}: one fact per line"))
-            if body.lstrip().startswith("- ") and not line.id:
-                out.append(Finding("format", page, n, "fact line without a permanent ^id"))
     return out
 
 
@@ -135,7 +90,7 @@ def holds_secret(line):
     return redact.redact(line) != line and (any(p.search(line) for p in values) or not all(prose))
 
 
-def secrets(store, before):
+def secrets(store):
     """No line that holds a secret value (holds_secret); the hit is masked, never printed."""
     return [Finding("secrets", rel, n, "secret-like text (masked): name the config key, never the value")
             for rel, text in lint_files(store) for n, l in enumerate(text.splitlines(), 1) if holds_secret(l)]
@@ -159,14 +114,14 @@ def machine_patterns():
     return out
 
 
-def machine_values(store, before):
+def machine_values(store):
     """No host, IP, MAC, home path, identity or private-values entry; the value is never printed."""
     pats = machine_patterns()
     return [Finding("machine-values", rel, n, "machine value (masked): name the config key, never the value")
             for rel, text in lint_files(store) for n, l in enumerate(text.splitlines(), 1) if any(p.search(l) for p in pats)]
 
 
-def untrusted(store, before):
+def untrusted(store):
     """An untrusted note keeps the outside words in its quote: its text is no imperative and no copy of the quote."""
     out = []
     for rel, d in notes(store):
@@ -178,7 +133,7 @@ def untrusted(store, before):
     return out
 
 
-def provenance(store, before):
+def provenance(store):
     """A note stamped `owner` carries a quote found in the owner's turns of the transcript its session names."""
     out = []
     for rel, d in notes(store):
@@ -194,7 +149,7 @@ def provenance(store, before):
     return out
 
 
-def experience_only(store, before):
+def experience_only(store):
     """In a protected domain: no URL, e-mail, fenced code or path under a `protected list` path."""
     domains = {d for _, d, fl in store.map() if "protected" in fl}
     if not domains:
@@ -217,84 +172,11 @@ def experience_only(store, before):
     return out
 
 
-def quiz(store, before):
-    """The closed-book quiz (lib/memory_quiz.py): a question green in the baseline that turns red."""
-    import memory_quiz
-    return memory_quiz.check(store, before)
+CHECKERS = [ids, secrets, machine_values, untrusted, provenance, experience_only]
 
 
-def quiz_changed(store, before):
-    """The quiz on the questions of pages that changed since before."""
-    import memory_quiz
-    return memory_quiz.check(store, before, only_changed=True)
-
-
-def concepts(store, before):
-    """net/concepts.d (once it exists): header, 5 columns, row <= 200 characters, gist <= 6 words, a live id once, in its
-    domain's file, a PRIVATE page's id only in a git-ignored private-<d>.tsv, a row for every live public id."""
-    import memory_concepts as mc
-    import memory_route
-    if not os.path.isdir(store.path(mc.DIR)):
-        return []
-    live = {}
-    for page in fact_pages(store.pages()):
-        dom = "core" if page.startswith("core/") else page.split("/")[1]
-        live.update({l.id: (dom, memory_route.seats_of(store, page) is not None) for l in store.lines(page) if l.id})
-    out, seen = [], set()
-    for rel in mc.files(store, private=True):
-        name = os.path.basename(rel)[:-4]
-        priv_file, dom = name.startswith(mc.PRIVATE_PREFIX), name.removeprefix(mc.PRIVATE_PREFIX)
-        head, rows = mc.rows(store, rel)
-        if head != mc.HEADER:
-            out.append(Finding("concepts", rel, 1, "header is not: " + mc.HEADER.replace("\t", " <tab> ")))
-        for r in rows:
-            what = ("not 5 tab-separated columns" if r.raw.count("\t") != len(mc.COLS) - 1
-                    else f"{len(r.raw)} characters, the limit is {mc.ROW_MAX}" if len(r.raw) > mc.ROW_MAX
-                    else f"gist over {mc.GIST_WORDS} words" if not 0 < len(r.gist.split()) <= mc.GIST_WORDS
-                    else "no concepts or no Spanish aliases" if not (r.concepts.strip() and r.es.strip())
-                    else f"^{r.id} is not a live id" if r.id not in live
-                    else f"^{r.id} has a row already" if r.id in seen
-                    else f"^{r.id} lives in domain {live[r.id][0]}, not {dom}" if live[r.id][0] != dom
-                    else f"^{r.id} is on a PRIVATE page: its row goes in {mc.DIR}/{mc.PRIVATE_PREFIX}{dom}.tsv"
-                    if live[r.id][1] and not priv_file else None)
-            seen.add(r.id)
-            if what:
-                out.append(Finding("concepts", rel, r.line, what))
-    out += [Finding("concepts", f"{mc.DIR}/{d}.tsv", 0, f"^{i} has no concepts row")
-            for i, (d, priv) in sorted(live.items()) if not priv and i not in seen]
-    return out
-
-
-def quiz_rows(store, before):
-    """checks/questions.d rows follow their file's header (lib/memory_quiz.py lint)."""
-    import memory_quiz
-    return memory_quiz.lint(store)
-
-
-CHECKERS = [budgets, ids, line_format, secrets, machine_values, untrusted, provenance, experience_only, concepts, quiz_rows, *memory_scope.CHECKERS]
-ON_DEMAND = {"quiz": quiz, "quiz-changed": quiz_changed}
-
-
-def before_git(store):
-    """{page: text} of the store's git HEAD (empty without a repo or a commit)."""
-    def git(*a):
-        return subprocess.run(["git", "-C", store.root, *a], capture_output=True, text=True)
-    ls = git("ls-tree", "-r", "--name-only", "HEAD")
-    if ls.returncode:
-        return {}
-    pages = [p for p in ls.stdout.splitlines() if p.endswith(".md") and p.split("/")[0] in ("core", "domains")
-             and "inbox" not in p.split("/")]
-    return {p: git("show", f"HEAD:{p}").stdout for p in pages}
-
-
-def before_dir(path):
-    """{page: text} of a store folder (the live side of a staging pair)."""
-    prev = memory_store.Store(path)
-    return {p: prev.text(p) for p in prev.pages()}
-
-
-def run(store, before, folders=(), also=()):
-    """Every checker's findings plus the named ON_DEMAND ones, kept to files under the given store-relative folders (none = all)."""
+def run(store, folders=()):
+    """Every checker's findings, kept to files under the given store-relative folders (none = all)."""
     scope = [f.rstrip("/") + "/" for f in folders if f not in ("", ".")]
-    found = [f for c in CHECKERS + [ON_DEMAND[n] for n in also] for f in c(store, before)]
+    found = [f for c in CHECKERS for f in c(store)]
     return [f for f in found if not scope or any((f.file + "/").startswith(s) for s in scope)]

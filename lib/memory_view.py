@@ -1,72 +1,62 @@
-"""The recall network for eyes: `export` (the public graph, PRIVATE pages by name only) and `trial` (one dry recall as the
-owner's own session sees it) for `memory net export --json` and the dashboard's Network tab (T1624)."""
+"""The memory as a picture for the dashboard's Network tab: lines, pages and the words they share; PRIVATE pages by name only."""
+import datetime
 import os
+import re
 
-import memory_fold
-import memory_hint
-import memory_net
-import memory_recall
 import memory_route
+import memory_store
+
+STOP = set("a an the of to in on for and or is are be was it its his he him with at by from as that this not no never only when "
+           "what which does do how who where than then into out up any all one every each per after before i should can now "
+           "you me my we please if but so just also very too some such there these those they them their our your were been being "
+           "have has had will would could might may why both own same again once el la los las un una de del al en que se su sus "
+           "por para es lo le les mi tu este esta como cuando muy mas pero ya".split())
+MAX_FAN = 20  # a word on more lines than this ties nothing together
 
 
-def private_pages(store):
-    """Pages a PRIVATE line (their own or their card's) keeps from anyone but their seats."""
-    return sorted(p for p in store.pages() if memory_route.seats_of(store, p) is not None)
+def _place(page):
+    """A page's domain: `core`, or the folder under domains/."""
+    return page.split("/")[1] if page.startswith("domains/") else "core"
 
 
-def public(store):
-    """(mem, links, fan, hidden pages, built): the public graph (built, else compiled in memory; never the private file) with
-    every memory on a PRIVATE page cut out, and every concept left with no memory."""
-    g = memory_net.load(store)
-    built = g is not None
-    g = g or memory_net.born(store, private=False)[0]
-    hidden = set(private_pages(store))
-    mem = {m: v for m, v in g.mem.items() if v[0] not in hidden}
-    keep = {"m:" + m for m in mem}
-    links = [[a, b, w] for a, row in g.links.items() for b, w in row.items()
-             if not (a.startswith("m:") and a not in keep) and not (b.startswith("m:") and b not in keep)]
-    fan = {}
-    for a, b, _ in links:
-        if a.startswith("c:") and b.startswith("m:"):
-            fan[a] = fan.get(a, 0) + 1
-    links = [l for l in links if all(n in keep or n in fan for n in l[:2])]
-    return memory_net.Graph(mem, {}, g.places, [r for r in g.rivals if set(r) <= mem.keys()]), links, fan, hidden, built
-
-
-def fresh(store, keep):
-    """Learned links the last fold touched (their day is the fold's day) whose memories are all in keep."""
-    links, cursor = memory_fold.read(store, memory_fold.LINKS)
-    day = cursor and cursor.strftime("%Y-%m-%d")
-    return [[a, b] for (a, b), l in sorted(links.items())
-            if day and l.last == day and all(n.startswith("c:") or n[2:] in keep for n in (a, b))]
+def _weight(dates, today):
+    """Newer lines draw bigger: minus the age in years of the newest date (two years when undated)."""
+    ages = [2.0]
+    for d in dates:
+        try:
+            ages.append(max(0, (today - datetime.date(2000 + int(d[:2]), int(d[3:5]), int(d[6:8]))).days) / 365)
+        except ValueError:
+            pass
+    return round(-min(ages), 3)
 
 
 def export(store):
-    """{built, memories [id, place, base, theta], places, concepts [word, fan], links [from, to, w], rivals, fresh, stats}."""
-    g, links, fan, hidden, built = public(store)
-    places = [{"place": p, "domain": memory_hint.place(p).split("/")[0], "n": sum(m in g.mem for m in ms)}
-              for p, ms in sorted(g.places.items()) if p not in hidden]
-    places += [{"place": p, "domain": memory_hint.place(p).split("/")[0], "private": True} for p in sorted(hidden)]
-    return {"v": 1, "built": built, "memories": [[m, p, b, t] for m, (p, b, t) in sorted(g.mem.items())],
-            "places": places, "concepts": sorted([c[2:], n] for c, n in fan.items()), "links": links,
-            "rivals": g.rivals, "fresh": fresh(store, g.mem.keys()),
-            "stats": {"memories": len(g.mem), "concepts": len(fan), "links": len(links), "places": len(places) - len(hidden),
-                      "private places": len(hidden), "rivals": len(g.rivals)}}
+    """{memories [id, place, weight, 0], places, concepts [word, lines], links [c:word, m:id, 1], stats}: one memory per list line."""
+    today, mems, words, places = datetime.date.today(), [], {}, []
+    for page in store.pages():
+        if memory_route.seats_of(store, page) is not None:
+            places.append({"place": page, "domain": _place(page), "private": True})
+            continue
+        if page.endswith("/ledger.md"):
+            continue
+        n = 0
+        for at, line in enumerate(store.lines(page), 1):
+            if not line.raw.lstrip().startswith("- "):
+                continue
+            mid, n = line.id or f"{os.path.splitext(page)[0]}:{at}", n + 1
+            mems.append([mid, page, _weight(line.dates, today), 0])
+            for w in set(re.findall(r"[a-záéíóúñü]{4,}", memory_store.strip_ids(line.raw).lower())) - STOP:
+                words.setdefault(w, []).append(mid)
+        places.append({"place": page, "domain": _place(page), "n": n})
+    words = {w: ms for w, ms in sorted(words.items()) if 2 <= len(ms) <= MAX_FAN}
+    links = [["c:" + w, "m:" + m, 1] for w, ms in words.items() for m in ms]
+    private = sum(1 for p in places if p.get("private"))
+    return {"v": 1, "built": True, "memories": mems, "places": places, "concepts": [[w, len(ms)] for w, ms in words.items()],
+            "links": links, "rivals": [], "fresh": [],
+            "stats": {"memories": len(mems), "concepts": len(words), "links": len(links), "places": len(places) - private,
+                      "private places": private, "rivals": 0}}
 
 
-def owner_seat(store):
-    """The seat domains.map flags `owner` ("" when none)."""
-    return next((w[5:] for w, _, fl in store.map() if w.startswith("seat:") and "owner" in fl), "")
-
-
-def trial(store, text, home=None):
-    """`memory recall --json` for text as the owner's own session in ~ (not a worker, no session, nothing written);
-    cues limited to words a public page holds, a PRIVATE hint is id and place only."""
-    if memory_recall.off():
-        return {"off": True, "block": "", "cues": [], "hints": []}
-    ctx = memory_recall.Context(home or os.path.expanduser("~"), owner_seat(store), False, None)
-    r = memory_recall.recall(store, text, ctx, write=False)
-    fan = public(store)[2]
-    return {"off": False, "block": r.block, "cues": [c for c, _ in r.cues if c in fan], "hints": [
-        {"id": f.id, "place": f.place, "activation": f.activation, "why": None if f.id in r.private else list(f.path)}
-        for f in r.firings]}
+def trial(store, text):
+    """The hints are switched off for good (owner, 2026-12-22): the Network tab's try box gets its `off` answer."""
+    return {"off": True, "block": "", "cues": [], "hints": []}

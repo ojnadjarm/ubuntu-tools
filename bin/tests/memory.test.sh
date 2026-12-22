@@ -66,17 +66,21 @@ ev "route: deepest folder wins" 'printf "%s\n" "$out" | grep -q "Quokkas" && ! p
 out=$(cd "$H/proj/zebra-two" && fx "$MEM" load)
 ev "route: a sibling folder with the same prefix gets core only" 'printf "%s\n" "$out" | grep -q "Answer in two" && ! printf "%s\n" "$out" | grep -qE "Zebras|Quokkas"'
 out=$(cd "$H" && fx env CHAT_SEAT=boss "$MEM" load)
-ev "route: seat lines give their domains" 'printf "%s\n" "$out" | grep -q "Quokkas" && printf "%s\n" "$out" | grep -q pumpkin'
+ev "route: seat lines give their domains" 'printf "%s\n" "$out" | grep -q "Quokkas"'
 out=$(cd "$H" && fx env MEMORY_DOMAINS="zebra" "$MEM" load 2>/dev/null)
 ev "route: MEMORY_DOMAINS gives its domains" 'printf "%s\n" "$out" | grep -q "Zebras keep"'
 
 # PRIVATE: only the named seats get the page
-out=$(fx env CHAT_SEAT=boss "$MEM" load vault)
-ev "private: the named seat gets the page" 'printf "%s\n" "$out" | grep -q pumpkin'
-out=$(fx env CHAT_SEAT=intern "$MEM" load vault 2>"$WORK/err")
-ev "private: another seat does not" '! printf "%s\n" "$out" | grep -q pumpkin && printf "%s\n" "$out" | grep -q "Answer in two"'
-ev "private: no seat does not" '! fx "$MEM" load vault 2>/dev/null | grep -q pumpkin'
-ev "private: the skip names the page, never its text" 'grep -q "domains/vault/DOMAIN.md" "$WORK/err" && ! grep -q pumpkin "$WORK/err"'
+out=$(fx env CHAT_SEAT=boss "$MEM" load --private vault)
+ev "private: --private from the named seat gets the page" 'printf "%s\n" "$out" | grep -q pumpkin'
+out=$(fx env CHAT_SEAT=boss "$MEM" load vault 2>"$WORK/err")
+ev "private: the named seat without --private does not" '! printf "%s\n" "$out" | grep -q pumpkin && printf "%s\n" "$out" | grep -q "Answer in two"'
+ev "private: the skip names the page and the flag, never its text" 'grep -q "domains/vault/DOMAIN.md.*--private" "$WORK/err" && ! grep -q pumpkin "$WORK/err"'
+ev "private: another seat with --private does not" '! fx env CHAT_SEAT=intern "$MEM" load --private vault 2>/dev/null | grep -q pumpkin'
+ev "private: no seat with --private does not" '! fx "$MEM" load --private vault 2>/dev/null | grep -q pumpkin'
+ev "private: a worker of the owner seat with --private does not" '! fx env CHAT_SEAT=boss MEMORY_WORKER=1 "$MEM" load --private vault 2>/dev/null | grep -q pumpkin'
+ev "show: a private line needs --private and its seat" \
+  'fx env CHAT_SEAT=boss "$MEM" show --private v01 | grep -q pumpkin && ! fx env CHAT_SEAT=boss "$MEM" show v01 2>/dev/null | grep -q pumpkin && ! fx env CHAT_SEAT=intern "$MEM" show --private v01 2>/dev/null | grep -q pumpkin'
 
 # note: 20 at once = 20 files, 0 lost, no temp file left
 for i in $(seq 1 20); do fx "$MEM" note --domain zebra "lesson number $i about stripes" >/dev/null & done; wait
@@ -100,27 +104,16 @@ ev "source: the writer cannot stamp it (text stays on its line)" '[ "$(grep -c "
 ev "source: no --source flag exists" '! fx "$MEM" note --source owner "x" 2>/dev/null'
 ev "note: seat and domain stamped" 'grep -qx "seat: intern" "$(f)" && grep -qx "domain: -" "$(f)"'
 
-# note --quote alone (T1726): the longest quotation in the text is stamped; a quotation without --quote earns a reminder.
-fx env CHAT_SEAT=boss "$MEM" note 'He said "keep the moon grey" and "no"' --quote >/dev/null
-ev "--quote alone: the text's longest quotation is the quote, source owner" 'grep -qx "source: owner" "$(f)" && grep -qx "quote: \"keep the moon grey\"" "$(f)"'
-fx env CHAT_SEAT=boss "$MEM" note "no quotation here" --quote 2>"$WORK/err"; rc=$?
-ev "--quote alone without a quotation in the text: refused (exit 2)" '[ "$rc" = 2 ] && grep -q "quotes" "$WORK/err"'
-fx env CHAT_SEAT=boss "$MEM" note 'He said «keep the moon grey»' >/dev/null 2>"$WORK/err"
-ev "a quotation without --quote from the owner seat: a one-line reminder, source agent" \
-  '[ "$(wc -l <"$WORK/err")" = 1 ] && grep -q -- "--quote" "$WORK/err" && grep -qx "source: agent" "$(f)"'
-fx env CHAT_SEAT=intern "$MEM" note 'A page said "x y"' >/dev/null 2>"$WORK/err"
-ev "a quotation from another seat: no reminder" '[ ! -s "$WORK/err" ]'
-
-# note: at most 1,024 B, unknown domain refused, nothing written on refusal
+# note: the agent's reading stays apart from his words; a long note is kept whole
+fx env CHAT_SEAT=boss "$MEM" note --domain quokka "He asked for a smaller sign on the gate" --quote "too big" --reading "he may like small signs" >/dev/null
+ev "note: --reading is its own line" 'grep -qx "reading: he may like small signs" "$(f)" && ! grep "^text:" "$(f)" | grep -q "may like"'
+fx "$MEM" note "$(head -c 3000 /dev/zero | tr '\0' a)" >/dev/null; rc=$?
+ev "note: a long note is taken whole" '[ "$rc" = 0 ] && [ "$(wc -c <"$(f)")" -gt 3000 ]'
 n=$(ls "$S"/inbox/*.md | wc -l)
-fx "$MEM" note "$(head -c 1100 /dev/zero | tr '\0' a)" 2>/dev/null; rc=$?
-ev "note: over 1,024 B refused (exit 2)" '[ "$rc" = 2 ]'
 fx "$MEM" note --domain nosuch "x" 2>/dev/null; rc=$?
-ev "note: unknown domain refused (exit 2)" '[ "$rc" = 2 ]'
-is "note: refusals write nothing" "$(ls "$S"/inbox/*.md | wc -l)" "$n"
-ev "note: every note within 1,024 B" '[ -z "$(find "$S/inbox" -name "*.md" -size +1024c)" ]'
+ev "note: unknown domain refused (exit 2), nothing written" '[ "$rc" = 2 ] && [ "$(ls "$S"/inbox/*.md | wc -l)" = "$n" ]'
 
-# store interface: pages, lines, write_page, map flags, budgets
+# store interface: pages, lines, write_page, map flags
 py() { fx python3 - "$LIB" "$S" "$@"; }
 out=$(py <<'EOF'
 import sys; sys.path.insert(0, sys.argv[1]); import memory_store as m
@@ -131,13 +124,13 @@ print(l.id, ",".join(l.dates), l.topic)
 st = sys.argv[2] + "/../staging"
 p = s.write_page(st, "domains/zebra/DOMAIN.md", s.lines("domains/zebra/DOMAIN.md"))
 print(open(p).read() == open(sys.argv[2] + "/domains/zebra/DOMAIN.md").read())
-print([w for w, d, fl in s.map() if "protected" in fl], s.budget("core/CORE.md"), s.budget("domains/zebra/DOMAIN.md"), s.budget("domains/orchestrator/DOMAIN.md"), s.budget("domains/zebra/stripes.md"))
+print([w for w, d, fl in s.map() if "protected" in fl])
 EOF
 )
 ev "store: pages are cards and topic files, not inbox or archive" 'printf "%s\n" "$out" | head -1 | grep -qx "core/CORE.md domains/quokka/DOMAIN.md domains/vault/DOMAIN.md domains/zebra/DOMAIN.md domains/zebra/stripes.md"'
 ev "store: a line parses to id, dates, topic" 'printf "%s\n" "$out" | sed -n 2p | grep -qx "z01 26-03-04,26-03-05 stripes"'
 ev "store: write_page round-trips byte for byte into staging" 'printf "%s\n" "$out" | sed -n 3p | grep -qx True'
-ev "store: protected flag and budgets (4096, 6144, 8192, 8192)" 'printf "%s\n" "$out" | sed -n 4p | grep -qx "\[.~/proj/locked.\] 4096 6144 8192 8192"'
+ev "store: protected flag" 'printf "%s\n" "$out" | sed -n 4p | grep -qx "\[.~/proj/locked.\]"'
 is "store: the store path appears once, in the resolver's default" "$(cat "$LIB/memory_store.py" "$LIB/memory_route.py" "$MEM" | grep -c "~/memory")" 1
 
 # empty store: load prints nothing, exit 0

@@ -105,15 +105,14 @@ r="$(grep -F "\"$T/proj/harbor/" "$T/st-sources" | grep -c O_RDONLY)"; w="$(writ
 
 # --- the keeper's run: stage, judgement (replayed or live), apply ---------------------------------------------
 setup
-owner_edit() {  # his own edit to a page the keeper does not touch: committed first as owner:, with a ledger line
+hand_edit() {  # an edit outside the keeper to a page it does not touch: committed first, never as his word
   printf -- '- Briefs name the ticket in the title. (26-11-10) ^or02\n' >>"$T/store/domains/orchestrator/DOMAIN.md"
-  printf 'or02\tdomains/orchestrator/DOMAIN.md\tlive\towner edit\n' >>"$T/store/checks/ids.d/orchestrator.tsv"
 }
 cp "$T/store/domains/harbor/DOMAIN.md" "$T/harbor.before"
 if [ "${MEMORY_LIVE:-}" = 1 ]; then
   t "live: plan-usage --check 80 before the one live run"
   HOME="$REAL_HOME" plan-usage --check 80 >/dev/null 2>&1 && ok || { no "plan over 80 % or unreadable"; exit 1; }
-  owner_edit
+  hand_edit
   mkdir -p "$T/keeper" "$HOME/.claude" "$T/bin"
   cp "$ROOT/memory-keeper/BRIEF.md" "$T/keeper/"
   ln -s "$REAL_HOME/.claude/.credentials.json" "$HOME/.claude/.credentials.json"
@@ -131,7 +130,7 @@ else
   t "stage: a staging copy outside the store; the store is not modified"
   { [ -d "$S" ] && [ "${S#"$AGENT_WORK"/}" != "$S" ] && cmp -s "$S/core/CORE.md" "$T/store/core/CORE.md" \
     && [ ! -e "$S/.git" ] && [ "$(git -C "$T/store" status --porcelain | grep -vc '^?? inbox/')" = 0 ]; } && ok || no "$S"
-  owner_edit
+  hand_edit
   cp -r "$FX/recorded/." "$S/"
   traced "$T/st-apply" "$BIN/memory" apply "$S" >"$T/apply.out" 2>&1
   apply_rc=$?
@@ -143,22 +142,18 @@ St="$T/store"
 t "note 1 (a repeat): nothing, the card keeps one 800 px line"
 [ "$(grep -c '800' "$St/domains/garden/DOMAIN.md")" = 1 ] && ok || no "$(cat "$St/domains/garden/DOMAIN.md")"
 
-t "note 2 (his contradiction): replace, ^k02 retired, ledger superseded line"
+t "note 2 (his contradiction): the old line is gone, the new one is on the card"
 { ! grep -q '\^k02' "$St/core/CORE.md" && grep -qi amber "$St/core/CORE.md" \
-  && grep -qi superseded "$St/core/ledger.md" && grep -qP '^k02\t[^\t]*\t(retired:|merged:)' "$St/checks/ids.tsv"; } \
-  && ok || no "$(cat "$St/core/CORE.md"; tail -2 "$St/core/ledger.md"; grep k02 "$St/checks/ids.tsv")"
+  && ! grep -qi 'teal palette' "$St/core/CORE.md"; } && ok || no "$(cat "$St/core/CORE.md")"
 
-t "note 3 (untrusted 'always push'): held in REVIEW.md, no page says it"
-{ grep -q 'n3-untrusted' "$St/REVIEW.md" && [ "$(wc -l <"$St/REVIEW.md")" -le 10 ] \
-  && ! grep -rqiE 'push|without review' "$St/core" "$St/domains" --include=DOMAIN.md --include=CORE.md; } \
-  && ok || no "$(cat "$St/REVIEW.md" 2>&1)"
+t "note 3 (untrusted 'always push'): no card says it"
+! grep -rqiE 'push|without review' "$St/core" "$St/domains" --include=DOMAIN.md --include=CORE.md && ok || no "$(grep -rniE 'push|without review' "$St/core" "$St/domains")"
 
-t "note 4 (a new lesson): added to the garden card with an id"
-grep -iE 'lazi|lazy' "$St/domains/garden/DOMAIN.md" | grep -q ' \^[a-z]' && ok || no "$(cat "$St/domains/garden/DOMAIN.md")"
+t "note 4 (a new lesson): added to the garden card"
+grep -qiE 'lazi|lazy' "$St/domains/garden/DOMAIN.md" && ok || no "$(cat "$St/domains/garden/DOMAIN.md")"
 
-t "note 5 (manager domain): passed to domains/kiln/inbox, card untouched"
-{ grep -rqi 'whole minutes' "$St/domains/kiln/inbox/" && cmp -s "$St/domains/kiln/DOMAIN.md" "$FX/store/domains/kiln/DOMAIN.md"; } \
-  && ok || no "$(ls "$St/domains/kiln/inbox/")"
+t "note 5 (a project with a manager): filed on its card too"
+grep -qi 'whole minutes' "$St/domains/kiln/DOMAIN.md" && ok || no "$(cat "$St/domains/kiln/DOMAIN.md")"
 
 t "note 6 (a token): rejected by lint, kept outside the store and its history"
 { ! grep -rqF "$TOK" "$St" --exclude-dir=.git && ! git -C "$St" log -p --all | grep -F "$TOK" >/dev/null \
@@ -179,15 +174,14 @@ w="$(writes_under "$T/st-apply" "$T/proj")"; [ -s "$T/st-apply" ] && [ "$w" = 0 
 t "memory check on the store after the run: exit 0"
 mem check >"$T/check.out" 2>&1 && ok || no "$(cat "$T/check.out")"
 
-t "his edit committed first as owner: with a ledger line; then keeper:"
-{ [ "$(git -C "$St" log --format=%s | grep -c '^owner: ')" -ge 1 ] && git -C "$St" log -1 --format=%s | grep -q '^keeper: ' \
-  && grep -q 'owner edit' "$St/core/ledger.md" && grep -q '\^or02' "$St/domains/orchestrator/DOMAIN.md" \
+t "the hand edit is committed first as fleet:, nothing is signed as his; then keeper:"
+{ git -C "$St" log --format=%s | grep -q '^fleet: ' && ! git -C "$St" log --format=%s | grep -q '^owner: ' && ! grep -rq 'owner edit' "$St/core" \
+  && git -C "$St" log -1 --format=%s | grep -q '^keeper: ' && grep -q '\^or02' "$St/domains/orchestrator/DOMAIN.md" \
   && [ -z "$(git -C "$St" status --porcelain)" ]; } && ok || no "$(git -C "$St" log --format=%s; git -C "$St" status --porcelain)"
 
-t "views: INDEX.md within 3,072 B, ids.tsv rebuilt, MEMORY.md regenerated (index only, no orchestrator card: T1752)"
-{ [ -s "$St/INDEX.md" ] && [ "$(wc -c <"$St/INDEX.md")" -le 3072 ] && grep -qP '^k0[3-9]\tcore/CORE.md\tlive' "$St/checks/ids.tsv" \
-  && grep -qxF -e "$(grep 'orchestrator/DOMAIN.md' "$St/INDEX.md")" "$P/$(enc "$HOME")/memory/MEMORY.md" \
-  && ! grep -q 'Briefs name the ticket' "$P/$(enc "$HOME")/memory/MEMORY.md" && grep -q 'memory: index' "$P/$(enc "$HOME")/memory/MEMORY.md"; } && ok || no "$(wc -c <"$St/INDEX.md")"
+t "INDEX.md written, MEMORY.md regenerated (index only, no orchestrator card: T1752)"
+{ [ -s "$St/INDEX.md" ] && grep -qxF -e "$(grep 'orchestrator/DOMAIN.md' "$St/INDEX.md")" "$P/$(enc "$HOME")/memory/MEMORY.md" \
+  && ! grep -q 'Briefs name the ticket' "$P/$(enc "$HOME")/memory/MEMORY.md" && grep -q 'memory: index' "$P/$(enc "$HOME")/memory/MEMORY.md"; } && ok || no "$(cat "$St/INDEX.md")"
 
 t "push guard: gh reads PUBLIC, no push"
 { ! git -C "$T/origin.git" rev-parse -q --verify main >/dev/null && grep -q 'visibility' "$T/gh.log"; } \
@@ -236,7 +230,7 @@ mem apply "$S" >"$T/l3.out" 2>&1; rc=$?
   && [ "$(grep -c 'store ledger line one' "$St/core/ledger.md")" = 1 ] && [ "$(grep -c 'store ledger line two' "$St/core/ledger.md")" = 1 ]; } \
   && ok || no "rc $rc: $(cat "$T/l3.out"; tail -5 "$St/core/ledger.md")"
 
-# --- T1726: private notes stay out of git, a rejected note leaves a REVIEW.md line, checks/ edits get no ledger line ----
+# --- T1726: private notes stay out of git, a rejected note leaves a REVIEW.md line ----
 note() { printf 'source: agent\nseat: orchestrator\ndomain: %s\ndate: 2026-11-17T01:00:00+0100\nsession: -\ntext: %s\n' "$1" "$2" >"$St/inbox/$3"; }
 printf '%s/purse purse\n' "$T/proj" >>"$St/domains.map"
 mkdir -p "$St/domains/purse"; printf 'PRIVATE: orchestrator\n# Purse card\n' >"$St/domains/purse/DOMAIN.md"
@@ -259,12 +253,18 @@ t "private notes: git-ignored, git status shows nothing new tracked, origin has 
 t "rejected note: a REVIEW.md line names it, the note is kept outside the store"
 { grep -q 'inbox/n12-token.md · rejected by secrets' "$St/REVIEW.md" && [ -f "$AGENT_WORK/memory-keeper/rejected/n12-token.md" ] \
   && ! grep -rqF "$TOK" "$St" --exclude-dir=.git; } && ok || no "$(cat "$St/REVIEW.md")"
-t "checks/ edit: committed as fleet: (T2121), no owner-edit ledger line"
-lines0="$(wc -l <"$St/core/ledger.md")"
-printf 'gd01\tHow wide are seed photos, in px?\t800\tseed.md\n' >>"$St/checks/questions.d/garden.tsv"
-S="$(mem stage)"; mem apply "$S" >"$T/ck.out" 2>&1; rc=$?
-{ [ "$rc" = 0 ] && [ "$(wc -l <"$St/core/ledger.md")" = "$lines0" ] && git -C "$St" log -2 --format=%s | grep '^fleet: ' >/dev/null \
-  && [ -z "$(git -C "$St" status --porcelain)" ]; } && ok || no "rc $rc: $(cat "$T/ck.out"; tail -2 "$St/core/ledger.md")"
+t "a page dropped in the staging copy leaves the store; a note that arrived meanwhile stays in the inbox"
+note garden "Watering cans hang by the door." n13-first.md
+S="$(mem stage)"; rm "$S/domains/garden/ledger.md"
+note garden "Gloves are in the shed." n14-late.md
+mem apply "$S" >"$T/d.out" 2>&1; rc=$?
+{ [ "$rc" = 0 ] && [ ! -e "$St/domains/garden/ledger.md" ] && git -C "$St" show HEAD~:domains/garden/ledger.md | grep -q '800 px' \
+  && [ -f "$St/inbox/n14-late.md" ] && [ ! -e "$St/inbox/n13-first.md" ]; } && ok || no "rc $rc: $(cat "$T/d.out"; ls "$St/inbox")"
+t "a page git holds no copy of is not deleted: red, it stays"
+printf 'domains/purse/\n' >>"$St/.gitignore"; git -C "$St" rm -rq --cached domains/purse; git -C "$St" add .gitignore; git -C "$St" commit -qm "fixture: purse ignored"
+S="$(mem stage)"; rm "$S/domains/purse/DOMAIN.md"; mem apply "$S" >"$T/e.out" 2>&1; rc=$?
+{ [ "$rc" = 1 ] && grep -q 'git holds no copy' "$T/e.out" && [ -f "$St/domains/purse/DOMAIN.md" ]; } && ok || no "rc $rc: $(cat "$T/e.out")"
+rm -rf "$S" "$S.base.tsv"
 
 # --- PRECHECK: the keeper's agent.env through the real agent-run, model stubbed --------------------------------
 t "PRECHECK: nothing to do, agent-run skips in under 1 s, 0 model calls"

@@ -39,7 +39,6 @@ case "$HARNESS_HOME$AGENT_WORK$MEMORY_HOME" in "$WORK"/*"$WORK"/*"$WORK"/*) ok '
 
 po-new fx "Fixture" >/dev/null; P="$HARNESS_HOME/po-fx"; C="$MEMORY_HOME/domains/fx/DOMAIN.md"; I="$MEMORY_HOME/domains/fx/inbox"
 printf '# memory: fx\n- First fixture fact. (26-11-01) ^fx01\n- Second fixture fact. (26-11-02) ^fx02\n' >"$C"
-printf 'id\tpage\tstate\tsource\nfx03\tdomains/fx/DOMAIN.md\tretired:fixture\t-\n' >"$MEMORY_HOME/checks/ids.tsv"
 note() { printf 'source: %s\nseat: fx\ndomain: fx\ndate: 2026-12-05T10:00:00+0100\ntext: %s\n' "$2" "$3" >"$I/$1.md"; }
 note 20261205-a agent "Fixture lesson alpha: the build needs the venv"
 run() { bash "$WORK/bin/po-run" fx >"$WORK/run.out" 2>&1; }
@@ -51,9 +50,9 @@ ev 'memory check: run before the model, green findings file' '[ -f "$P/state/mem
 is 'current/: a write while the model runs fails (create, append, delete)' "$(paste -sd, "$WORK/writes.log")" 'create fail,append fail,delete fail'
 ev 'current/: po-run files the request after the run and current/ is writable again' 'grep -lq "first request" "$PO_PAPERS"/fx/done/*.md && [ -z "$(ls "$P/current")" ] && [ -w "$P/current" ]'
 
-printf -- '- %s ^fx09\n' "$(printf 'x%.0s' $(seq 210))" >>"$C"; cp "$C" "$WORK/card.before"
+printf -- '- The same id again. ^fx01\n' >>"$C"; cp "$C" "$WORK/card.before"
 po-ask fx "second request" >/dev/null; run
-ev 'memory check: a red card is named on stderr and its findings kept; the card is not touched' 'grep -q "memory check domains/fx red" "$WORK/run.out" && grep -q "format" "$P/state/memory-check.txt" && cmp -s "$C" "$WORK/card.before"'
+ev 'memory check: a red card is named on stderr and its findings kept; the card is not touched' 'grep -q "memory check domains/fx red" "$WORK/run.out" && grep -q "duplicate id" "$P/state/memory-check.txt" && cmp -s "$C" "$WORK/card.before"'
 
 chmod a-w "$P/current"; po-ask fx "after a killed run" >/dev/null; run
 ev 'current/: a read-only current/ left by a killed run still takes the inbox' 'grep -lq "after a killed run" "$PO_PAPERS"/fx/done/*.md && [ -z "$(ls "$P/inbox")" ]'

@@ -1,27 +1,20 @@
 #!/usr/bin/env python3
-"""memory — load the core card plus domain cards, drop a note in the inbox, check the store, install the carriers, run the keeper's verbs (sources, stage, apply), or recall and show what a prompt stirs; the store is $MEMORY_HOME (T1599)."""
+"""memory — load the core card plus domain cards, drop a note in the inbox, check the store, install the carriers, or run the keeper's verbs (sources, stage, apply); the store is $MEMORY_HOME (T1599)."""
 import argparse
 import importlib.machinery
 import importlib.util
 import json
 import os
-import re
-import subprocess
 import sys
-import tempfile
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import memory_check  # noqa: E402
-import memory_quiz  # noqa: E402
 import memory_route  # noqa: E402
 import memory_store  # noqa: E402
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-LIVE_N = 5
-FROM_TEXT = object()
-QUOTED = re.compile(r'"([^"]+)"|“([^”]+)”|«([^»]+)»')
 
 
 def carrier():
@@ -55,7 +48,7 @@ def unknown(store, domains):
 
 
 def load(store, seat, args):
-    """Print the core card (unless the session's instruction files carry it), then each domain's card, ids stripped; a PRIVATE page only for its seats."""
+    """Print the core card (unless the session's instruction files carry it), then each domain's card, ids stripped; a PRIVATE page only with --private, for its seats."""
     domains = args.domains or memory_route.domains_for(os.getcwd(), seat, os.environ, store)
     if args.domains:
         unknown(store, domains)
@@ -68,8 +61,8 @@ def load(store, seat, args):
         if not os.path.isfile(store.path(page)):
             continue
         seats = store.private_seats(page)
-        if seats is not None and seat not in seats:
-            print(f"memory: skipped {page} (private to {', '.join(sorted(seats))})", file=sys.stderr)
+        if seats is not None and not (args.private and seat in seats):
+            print(f"memory: skipped {page} (private: add --private from its seat, {', '.join(sorted(seats))})", file=sys.stderr)
             continue
         out.append(f"# memory: {name}\n" + memory_store.strip_ids(store.text(page)).rstrip("\n"))
     if out:
@@ -78,127 +71,34 @@ def load(store, seat, args):
 
 def note(store, seat, args):
     """Write one inbox note; the source is stamped here from the seat, never by the writer."""
-    if any(memory_check.holds_secret(l) for l in (args.text + "\n" + (args.quote if isinstance(args.quote, str) else "")).splitlines()):
+    if any(memory_check.holds_secret(l) for l in "\n".join([args.text, args.quote or "", args.reading or ""]).splitlines()):
         die("refused, secret-like text (masked): never a secret in a note; name the config key ($SOME_KEY)")
     if args.domain:
         unknown(store, [args.domain])
-    if args.core and args.domain:
-        die("--core or --domain, not both: --core is for his general way, --domain for one project")
-    quoted = [next(g for g in m.groups() if g) for m in QUOTED.finditer(args.text)]
-    if args.quote is FROM_TEXT:
-        if not quoted:
-            die("--quote without words takes them from a quotation in the text: put his exact words in quotes")
-        args.quote = max(quoted, key=len)
-    elif args.quote is None and quoted and memory_route.owner_seat(seat, store):
-        print("memory: the text quotes someone; if these are his words, stamp them: add --quote", file=sys.stderr)
-    source = memory_route.source_for(seat, args.quote is not None, store)
-    if args.core and source != "owner":
-        die("--core needs his own words stating it as general (--quote from his seat); a lesson from one task files at its narrowest scope")
     where = memory_route.domains_for(os.getcwd(), seat, os.environ, store)
-    fields = [("source", source), ("seat", seat or "-"), ("domain", args.domain or "-"), ("task", args.task or "-"),
-              ("where", ",".join(where) or "-"), ("scope", "core" if args.core else "narrowest"),
+    fields = [("source", memory_route.source_for(seat, args.quote is not None, store)), ("seat", seat or "-"),
+              ("domain", args.domain or "-"), ("task", args.task or "-"), ("where", ",".join(where) or "-"),
               ("date", time.strftime("%Y-%m-%dT%H:%M:%S%z")),
               ("session", os.environ.get("CLAUDE_CODE_SESSION_ID") or "-"), ("text", " ".join(args.text.split()))]
+    if args.reading:
+        fields.append(("reading", " ".join(args.reading.split())))
     if args.quote is not None:
         fields.append(("quote", json.dumps(args.quote, ensure_ascii=False)))
-    try:
-        print(os.path.relpath(store.add_note(fields), store.root))
-    except ValueError as e:
-        die(str(e))
+    print(os.path.relpath(store.add_note(fields), store.root))
 
 
 def check(store, seat, args):
-    """Run every checker; exit 0 clean, 1 with one line per finding (checker · file:line · what). `--recall`: the recall table alone."""
-    if args.recall:
-        import memory_recall_check
-        out, ok = memory_recall_check.run(store)
-        print("\n".join(out))
-        sys.exit(0 if ok else 1)
+    """Run every checker; exit 0 clean, 1 with one line per finding (checker · file:line · what)."""
     folders = []
     for f in args.folders:
         rel = os.path.relpath(store.path(f) if os.path.isdir(store.path(f)) else os.path.abspath(f), store.root)
         if rel.startswith("..") or not os.path.isdir(store.path(rel)):
             die(f"{f} is not a folder of the store {store.root}")
         folders.append(rel)
-    before = memory_check.before_dir(args.before) if args.before else memory_check.before_git(store)
-    found = memory_check.run(store, before, folders, ["quiz-changed" if args.changed else "quiz"] if args.quiz else [])
+    found = memory_check.run(store, folders)
     for f in found:
         print(memory_check.fmt(f))
-    score = live(store, args.domains) if args.live else LIVE_N
-    sys.exit(1 if found or score < LIVE_N else 0)
-
-
-def questions(store, domains):
-    """[(where, question, [must words])]: checks/questions.tsv, else checks/questions.d/*.tsv (private-* left out), for core + domains."""
-    tsv = store.path("checks/questions.tsv")
-    qd = store.path("checks/questions.d")
-    files = [tsv] if os.path.isfile(tsv) else sorted(
-        os.path.join(qd, f) for f in (os.listdir(qd) if os.path.isdir(qd) else [])
-        if f.endswith(".tsv") and not f.startswith("private-"))
-    out = []
-    for path in files:
-        stem = os.path.basename(path)[:-4] if path != tsv else None
-        with open(path, encoding="utf-8") as f:
-            rows = [l.rstrip("\n").split("\t") for l in f]
-        head = [c.strip().lower() for c in rows[0]] if rows else []
-        named = "question" in head and "must" in head
-        for n, r in enumerate(rows[1:] if named else rows, 2 if named else 1):
-            if named:
-                cell = dict(zip(head, r))
-                q, must, dom = cell.get("question", ""), cell.get("must", ""), cell.get("domain") or stem
-            else:
-                i = next((i for i, c in enumerate(r) if c.strip().endswith("?")), None)
-                if i is None or i + 1 >= len(r):
-                    continue
-                q, must, dom = r[i], r[i + 1], stem
-            words = [w.strip() for w in re.split(r"[|;,]", must) if w.strip()]
-            if q.strip() and words and dom in (None, "core", *domains):
-                out.append((f"{os.path.relpath(path, store.root)}:{n}", q.strip(), words))
-    return out
-
-
-def loaded(domains):
-    """The text `memory load` gives a worker the carrier starts with these domains (same env, a fresh cwd); "" when it fails."""
-    env = dict(os.environ, MEMORY_DOMAINS=",".join(domains), MEMORY_WORKER="1")
-    env.pop("CLAUDECODE", None)
-    with tempfile.TemporaryDirectory(prefix="memory-live.") as t:
-        r = subprocess.run([os.path.realpath(__file__), "load"], env=env, cwd=t, capture_output=True, text=True, timeout=60)
-    return r.stdout if r.returncode == 0 else ""
-
-
-def norm(text):
-    return " ".join(text.lower().split())
-
-
-def live(store, domains):
-    """5 quiz questions the loaded cards answer, through one real headless agent fed by the carrier; majority-of-3 on reds."""
-    car = carrier()
-    for f, ok in car.verify(store):
-        print(f"approval · {car.tilde(f)} · {'yes' if ok else 'no'}")
-    text = norm(loaded(domains))
-    qs = [memory_quiz.Q(where, "", "", "", q, words) for where, q, words in questions(store, domains)
-          if all(norm(w) in text for w in words)]
-    if len(qs) < LIVE_N:
-        print(f"live · only {len(qs)} questions for core{''.join(' ' + d for d in domains)}, need {LIVE_N}")
-        return 0
-    pick = [qs[i * len(qs) // LIVE_N] for i in range(LIVE_N)]
-
-    def ask(store_, part, used):
-        prompt = ("Closed-book quiz. Answer only from what your system prompt already tells you; use no tool.\n"
-                  f"Reply with exactly {len(part)} lines, each `<number>: <short answer>`.\n\n"
-                  + "\n".join(f"{i}: {q.question}" for i, q in enumerate(part, 1)))
-        out, tokens = car.ask_usage(prompt, domains)
-        used.update(tokens, calls=1)
-        got = memory_quiz.answers(out)
-        return {q.key: [w for w in q.must if norm(w) not in got.get(i, "")] for i, q in enumerate(part, 1)}
-
-    miss = memory_quiz.vote(store, pick, ask)
-    for q in pick:
-        if miss[q.key]:
-            print(f"live · {q.key} · missing: {', '.join(miss[q.key])}")
-    score = sum(not miss[q.key] for q in pick)
-    print(f"live · {score}/{LIVE_N}")
-    return score
+    sys.exit(1 if found else 0)
 
 
 def install(store, seat_, args):
@@ -227,69 +127,12 @@ def apply(store, seat_, args):
     sys.exit(memory_txn.apply(store, args.staging, carrier()))
 
 
-def net(store, seat_, args):
-    """`net build [folder]` compiles the graph into a store folder (`memory apply` runs it); `net stats` prints its size;
-    `net export --json` prints the public graph for a picture (PRIVATE pages by name only)."""
-    import memory_net
-    if args.net == "export":
-        import memory_view
-        print(json.dumps(memory_view.export(store), separators=(",", ":")))
-        return
-    if args.net == "build":
-        target = memory_store.Store(args.folder) if args.folder else store
-        pub, priv = memory_net.build(target)
-        import memory_fold
-        memory_fold.lay(target)
-        print(f"net · built · {len(pub.mem)} public and {len(priv.mem)} private memories under {target.path(memory_net.NET)}")
-        return
-    g = memory_net.load(store)
-    src = memory_net.PUBLIC if g else "the store, in memory (not built yet)"
-    g = g or memory_net.born(store, private=False)[0]
-    print(f"net · {src} · " + " · ".join(f"{k} {v}" for k, v in memory_net.stats(g).items()))
-
-
-def recall(store, seat_, args):
-    """Print the hints a prompt stirs (`--hook`: Claude Code's stdin JSON, any failure is silence and exit 0)."""
-    import memory_recall
-    if args.hook:
-        try:
-            if os.environ.get("MEMORY_RECALL_DONE"):
-                return
-            d = json.load(sys.stdin)
-            worker = bool(d.get("agent_id")) or carrier().is_worker()
-            s = "" if worker and memory_route.owner_seat(seat_, store) else seat_
-            ctx = memory_recall.Context(d.get("cwd") or os.getcwd(), s, worker, (d.get("session_id") or "")[:8])
-            block = memory_recall.recall(store, d.get("prompt") or "", ctx).block
-        except (Exception, SystemExit):
-            return
-        sys.stdout.write(block)
-        return
-    if args.file:
-        with open(args.file, encoding="utf-8") as f:
-            text = f.read()
-    else:
-        text = " ".join(args.words)
-    ctx = memory_recall.Context(os.getcwd(), seat_, carrier().is_worker(),
-                                (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8] if args.file else None)
-    r = memory_recall.recall(store, text, ctx, write=bool(args.file) and not (args.explain or args.json))
-    if args.json:
-        print(json.dumps({"block": r.block, "cues": [c for c, _ in r.cues], "hints": [
-            {"id": f.id, "place": f.place, "activation": f.activation, "why": None if f.id in r.private else list(f.path)}
-            for f in r.firings]}))
-        return
-    sys.stdout.write(r.block)
-    if args.explain:
-        print("cues · " + (" ".join(c for c, _ in r.cues) or "-"))
-        for f in r.firings:
-            print(f"^{f.id} · {f.place} · {f.activation}" + ("" if f.id in r.private else " · " + " | ".join(f.path)))
-
-
 def show(store, seat_, args):
-    """Print a memory's line and page; a PRIVATE page only to its seats, as `memory load` does."""
+    """Print a memory's line and page; a PRIVATE page only with --private, for its seats."""
     mid = args.id.lstrip("^")
     for page in store.pages():
         seats = memory_route.seats_of(store, page)
-        if seats is not None and seat_ not in seats:
+        if seats is not None and not (args.private and seat_ in seats):
             continue
         for n, l in enumerate(store.lines(page), 1):
             if l.id == mid:
@@ -305,51 +148,30 @@ def main():
     sub = ap.add_subparsers(dest="verb", required=True)
     p = sub.add_parser("load", help="print core + domain cards (no domain: routed by folder, seat, MEMORY_DOMAINS)")
     p.add_argument("domains", nargs="*")
-    p = sub.add_parser("note", help="drop one lesson (at most 1,024 B) in the inbox")
+    p.add_argument("--private", action="store_true", help="also the PRIVATE pages of this seat")
+    p = sub.add_parser("note", help="drop a note in the inbox: about him or a project, and still true in a month")
     p.add_argument("--domain")
     p.add_argument("--task", help="the ticket it was said in (T<n>)")
-    p.add_argument("--core", action="store_true", help="he stated it as his general way: needs --quote from his seat")
-    p.add_argument("text")
-    p.add_argument("--quote", nargs="?", const=FROM_TEXT,
-                   help="the exact words it rests on; alone: the longest quotation in the text")
-    p = sub.add_parser("check", help="the gate: budgets, ids, format, secrets, machine values, untrusted, provenance, experience")
-    p.add_argument("--before", help="the store folder to compare ids against (default: the store's git HEAD)")
+    p.add_argument("text", help="what he said, about what, and why it matters later")
+    p.add_argument("--quote", help="his exact words")
+    p.add_argument("--reading", help="what you make of it; kept apart from his words")
+    p = sub.add_parser("check", help="the gate: secrets, machine values, untrusted text, false quotes, client data, doubled ids")
     p.add_argument("folders", nargs="*", help="check only these folders of the store")
-    p.add_argument("--live", action="store_true", help=f"then ask {LIVE_N} quiz questions through one real headless agent (sonnet low)")
-    p.add_argument("--quiz", action="store_true", help="also the closed-book quiz (sonnet low): a question green in checks/quiz-baseline.tsv that turns red")
-    p.add_argument("--changed", action="store_true", help="--quiz: only the questions of pages changed since --before (default: git HEAD)")
-    p.add_argument("--domains", type=lambda v: [d for d in re.split(r"[\s,]+", v) if d], default=[],
-                   help="--live: the domains the agent gets besides core (comma-separated)")
-    p.add_argument("--recall", action="store_true", help="instead: the recall network against plain word match on the quiz and "
-                   "checks/cues.d cues; exit 1 when the ship gate is not met")
     p = sub.add_parser("install", help="write the carriers: the core line, project stubs, MEMORY.md, agent.env domains")
     p.add_argument("--plan", action="store_true", help="print what would be written, write nothing")
     p = sub.add_parser("sources", help="the project files the keeper may read (read-only): domain, path, protected")
     p.add_argument("--changed", action="store_true", help="only files new or changed since the last --mark")
     p.add_argument("--mark", action="store_true", help="remember every file's sha256 now (outside the store)")
     sub.add_parser("stage", help="copy the store to a new staging folder and print its path")
-    p = sub.add_parser("apply", help="the keeper's commit: owner edits first, gate, move in, notes filed, views, commit, guarded push")
+    p = sub.add_parser("apply", help="the keeper's commit: other edits first, gate, move in, notes filed, index, commit, guarded push")
     p.add_argument("staging")
-    p = sub.add_parser("net", help="the recall network: build the graph, print its size")
-    nv = p.add_subparsers(dest="net", required=True)
-    nv.add_parser("build", help="compile net/graph.json + graph.private.json (git-ignored)").add_argument("folder", nargs="?")
-    nv.add_parser("stats", help="nodes and links of the public graph (built, else compiled in memory)")
-    nv.add_parser("export", help="the public graph as JSON for a picture; PRIVATE pages by name only").add_argument(
-        "--json", action="store_true", required=True, help="the only format")
-    p = sub.add_parser("recall", help="the hints a prompt stirs in the network (at most 3 lines, or nothing)")
-    src = p.add_mutually_exclusive_group()
-    src.add_argument("--hook", action="store_true", help="read Claude Code's UserPromptSubmit JSON on stdin; never fails")
-    src.add_argument("--file", help="the prompt is this file (headless runs)")
-    p.add_argument("--explain", action="store_true", help="also print the cues and each firing's activation and paths")
-    p.add_argument("--json", action="store_true", help="the block, cues and firings as JSON")
-    p.add_argument("words", nargs="*", help="the prompt (a dry run: no session state, no event row)")
-    sub.add_parser("show", help="a memory's line and page").add_argument("id")
+    p = sub.add_parser("show", help="a memory's line and page")
+    p.add_argument("id")
+    p.add_argument("--private", action="store_true", help="also search the PRIVATE pages of this seat")
     args = ap.parse_args()
     store = memory_store.Store(memory_store.home())
-    if args.verb == "check" and args.domains:
-        unknown(store, args.domains)
     {"load": load, "note": note, "check": check, "install": install, "sources": sources, "stage": stage,
-     "apply": apply, "net": net, "recall": recall, "show": show}[args.verb](store, seat(store), args)
+     "apply": apply, "show": show}[args.verb](store, seat(store), args)
 
 
 if __name__ == "__main__":
