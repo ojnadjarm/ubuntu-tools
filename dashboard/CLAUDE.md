@@ -11,7 +11,7 @@ dash/env.py          machine constants, run() for CLIs
 dash/http.py         Handler: route lookup, one-write send() (TCP_NODELAY, gzip ≥ 1 KB, ETag/304), pages, /static
 dash/routes.py       @route(method, path, prefix=False) registry
 dash/cache.py        cached() TTL memo; swr() stale-while-revalidate, blocks refreshed in parallel
-dash/services/       system, sites, files, thumbs, voice, state, agents, projects, runners, todo, reports, org, office, chat, memory, secrets — each registers its own routes
+dash/services/       system, sites, files, home, thumbs, voice, state, agents, projects, runners, todo, reports, org, office, chat, memory, secrets — each registers its own routes
 index.html           classic shell, served at /classic; loads static/js/app.js (module)
 static/eye.css       the one design system: tokens, chrome, @component blocks, responsive
 static/css/          machine.css, files.css, org.css, chat.css, office.css (Agents › Office), familiars.css
@@ -20,6 +20,7 @@ static/js/app.js     boot + lazy import() of the active screen
 static/js/screens/   sites, services, files, docs, machine, style, todo — each exports render(grid, data)
 static/js/ui/        lightbox, head, copy, spark, confirm, toast
 static/next/         the front end served at / (/next redirects): index.html, next.css, voice.css, js/{app,screens,store,stage,shapes,avatar,verdict,summary}.js, js/screens/ (record.js, pron.js = Voice section; org.js = Agents › Office (`#org`, composition root of `js/office/`), chat.js = Agents › Chat), js/voice/{common,recorder}.js, js/gl/ (eye.js picks eyes/swarm.js), vendor/three.sub.js
+static/new/          the new Home at /new (T2870): index.html, new.css, js/{home,stage}.js; shell.css + js/nav.js = type, colours, haze and tab bar shared with Health and Finance; art/ (sphere layers baked by ~/agent-work/T2870/{orb,bake}.py); data and answers in dash/services/home.py. The money page serves its own copy: after changing shell.css, nav.js or the fonts run `finance-month shell`
 src/                 node CLIs floor.js (Kokoro error floor), tts-gen.js (drill wavs); lattice.js (WebGL backdrop source)
 tools/shots.mjs      `node tools/shots.mjs <out> [screens|all] [base]`: every registry screen (or the list) at 400/768/1366/1920/2560, headless, muted, POSTs blocked → `<s>-<w>.png` + `metrics.json` (sw, small, tiny, errs); exit 1 on sideways scroll
 static/next/js/office/  the 3D office (guide `dashboard-office`): model, layout, fields, time, theme, kit (node-pure); build/ (batch, props, room, sign, hall, index: chunks, no three.js); gl/ (stage, chunks, creatures, fx, halos, index: the only three.js importers); overlay/ (list, card, talk, full)

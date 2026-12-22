@@ -74,6 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         if etag and not post and code == 200:
             self.send_header("ETag", etag)
         self.send_header("Cache-Control", "no-store" if post else cache)
+        if self.path.startswith("/static/new/"):      # his Health and Finance pages, on other ports, load the shared bar and type
+            self.send_header("Access-Control-Allow-Origin", "*")
         if post:
             self.send_header("Connection", "close")
         self.end_headers()

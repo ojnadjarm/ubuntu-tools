@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<title>Home</title>
+<link rel="icon" id="icon" href="data:,">
+<link rel="preload" href="/api/home" as="fetch" crossorigin>
+<link rel="preload" href="/static/new/art/hubot-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/new/shell.css">
+<link rel="stylesheet" href="/static/new/new.css">
+<script type="module" src="/static/new/js/home.js"></script>
+</head>
+<body>
+<div class="stage" id="stage" aria-hidden="true"><img id="whole" alt=""><canvas id="glass"></canvas><canvas id="marks"></canvas></div>
+<div class="air" aria-hidden="true"></div>
+<main>
+<section class="need" id="need" aria-live="polite"></section>
+<div class="room" id="room"><ol id="crew"></ol></div>
+<dl class="shelf" id="shelf"></dl>
+</main>
+<nav data-on="Home"></nav>
+</body>
+</html>

@@ -39,6 +39,8 @@ TEST_SITE = (("/ailearning/", "index"), ("/ailearning/board/", "lesson board"))
 SECRETS = {
     "/finance": (["finance-month", "link"], "Finances", "your monthly money page · private, tailnet only"),
 }
+# the same kind of link for the new tab bar only: no row on today's pages
+BAR_SECRETS = {"/new/finance": ["finance-month", "link", "new"]}
 # port -> (user, config.env key holding its password): dev sites with a login
 LOGINS = {8052: ("admin", "MOODLE_ADMIN_PASSWORD"), 8053: ("admin", "MOODLE_ADMIN_PASSWORD"),
           8054: ("admin", "MOODLE_ADMIN_PASSWORD")}
@@ -226,7 +228,7 @@ def rows_for(port, name, what, url, group):
 def secret_link(path):
     """The link the secret page's CLI prints right now (never stored); '' when it prints none."""
     try:
-        out = run(SECRETS[path][0], 10).strip()
+        out = run(BAR_SECRETS.get(path) or SECRETS[path][0], 10).strip()
     except Exception:
         return ""
     return out if out.startswith("https://") else ""
@@ -259,7 +261,7 @@ def secret_route(h, path):
     h.end_headers()
 
 
-for _p in SECRETS:
+for _p in (*SECRETS, *BAR_SECRETS):
     route("GET", _p)(secret_route)
 
 
