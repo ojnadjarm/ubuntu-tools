@@ -271,6 +271,12 @@ def page_route(h, path):
     h.static("/static/new/index.html")
 
 
+@route("GET", "/new/", prefix=True)
+def part_route(h, path):
+    """/new/<name> is static/new/<name>.html."""
+    h.static("/static/new/%s.html" % os.path.basename(path.rstrip("/")))
+
+
 @route("GET", "/api/home")
 def home_route(h, path):
     h.json(compose())
