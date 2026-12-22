@@ -21,4 +21,4 @@ An app's own command or D-Bus comes first (`gsettings`, `gdbus`, `playerctl`, `n
   prefer `--max` over `--depth`. Read document text from `pc see`/`pc tree`, not OCR.
 - `warn: <app> not answering AT-SPI`: only that app is missing from the tree.
 - `wmctrl`/`xdotool` see nothing on Wayland; `pc win` does.
-- Nothing responds: `pc status --check`, `lockcheck.sh`; gotchas in `~/agents/README-pc-control.md`.
+- Nothing responds: `pc status --check`; gotchas in `~/agents/README-pc-control.md`.

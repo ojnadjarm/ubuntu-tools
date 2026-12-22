@@ -37,7 +37,7 @@ loop. Below: the environment facts and pitfalls behind them.
 
 ## Agent-first desktop profile (T28c)
 - `pc mode` values are system defaults in `/etc/dconf/db/local.d/10-agent-mode`; lock, blank and idle are off in
-  `/etc/dconf/db/local.d/00-agents` (`lockcheck.sh` prints `OK`).
+  `/etc/dconf/db/local.d/00-agents`.
 - Keyring pre-answered: `~/.local/share/keyrings/{Default_keyring.keyring,default}` is a plaintext default keyring, so
   Chrome never asks for a keyring password. Owner-approved 2026-09-05: saved passwords are unencrypted on an already
   unencrypted disk, nobody else has physical access. Rollback: delete both files, restart `gnome-keyring-daemon.service`.
@@ -61,5 +61,4 @@ loop. Below: the environment facts and pitfalls behind them.
   `notify-owner -t test "hello"`.
 
 ## Rollback
-- `/etc` is etckeeper: `sudo etckeeper commit "pre T<NN>"` before editing it. `baseline.sh` tars user config into
-  `~/agent-work/backups/` before a change; restore with `tar xzf … -C ~` and `dconf load / < dconf.ini`.
+- `/etc` is etckeeper: `sudo etckeeper commit "pre T<NN>"` before editing it.

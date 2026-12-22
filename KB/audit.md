@@ -1,7 +1,7 @@
 # Audit log — `~/agents/log/actions.jsonl`
 
 One JSON object per line, one line per tool call, appended by whichever agent is running.
-Read it with `agents-log [--since 2h] [--session ID] [--grep X] [--kind agent|bench|interactive] [--errors [--all]] [--agent ID] [--stats] [--pc] [--raw]`; never parse it
+Read it with `agents-log [--since 2h] [--session ID] [--grep X] [--kind agent|interactive] [--errors [--all]] [--agent ID] [--stats] [--pc] [--raw]`; never parse it
 by hand. The file is machine-local and is never committed.
 
 ## Fields
@@ -9,8 +9,8 @@ by hand. The file is machine-local and is never committed.
 | Field | Type | Meaning |
 |---|---|---|
 | `ts` | string | local time, `%Y-%m-%dT%H:%M:%S%z` |
-| `session` | string | the agent session id, first 8 characters (opencode's after its `ses_` prefix; empty when the agent has none) |
-| `agent` | string | rostered agent name (`$AGENT_NAME`), `bench` for a pcbench trial (`$PCBENCH_RUN`), empty for an interactive session; `--kind` filters on it (a `/bench/runs/` cwd also counts as `bench`) |
+| `session` | string | the agent session id, first 8 characters |
+| `agent` | string | rostered agent name (`$AGENT_NAME`), empty for an interactive session; `--kind` filters on it |
 | `cwd` | string | working directory of the call |
 | `tool` | string | tool name as the agent names it (`Bash`, `Edit`, `Write`, `mcp__…`) |
 | `op` | string | searchable verb: for `Bash`, the command basename + its first argument (≤40 chars); otherwise the tool name |
@@ -21,7 +21,7 @@ by hand. The file is machine-local and is never committed.
 
 ## Failure classes
 
-`toolsmith-inputs` counts failed agent and interactive rows (bench rows apart as `bench_rows`), computes `failures.rate_pct` on `real` only, and clusters `real` only (`auditlib.error_class`, TSP-045):
+`auditlib.error_class` sorts a failed row:
 - `guarded`: exit 97 or a `refused inside the … sandbox` line, the guard doing its job.
 - `probe`: the status-setting command is a yes/no check answering no: `test`/`[`/`which` exit 1, `grep -q`/`diff -q`/`cmp -s`/`command -v` exit 1, `systemctl is-active|is-enabled|is-failed` exit 1 or 3.
 - `red-first`: a `test FAIL` from a command line naming a `*.test.sh`/`*.test.py` file.
@@ -41,14 +41,6 @@ before trusting a new secret shape.
   It writes under `$HARNESS_HOME` and always exits 0 — an audit failure never blocks a tool call.
 - **Each adapter maps its own agent's event shape onto that generic event.**
   - `adapters/claude/hooks/audit-log.py` — a PostToolUse hook; maps `tool_name`/`tool_input`/`cwd`/`session_id`.
-  - `adapters/opencode/audit-from-stream` — a filter in `adapters/opencode/run`'s pipe, not a
-    hook. Verified against opencode 1.18.29: a tool call is
-    `{"type":"tool_use","part":{"type":"tool","tool":"bash","state":{"status":"completed","input":{…}}}}`.
-    Tool names are lowercase there and are mapped onto the canonical ones (`bash` → `Bash`), as is
-    `filePath` → `file_path`. Like the codex/gemini stubs, it passes `$AGENT_NAME` as `agent`. It only covers `agent-run` sessions, not an interactive TUI.
-  - `adapters/codex/audit-from-stream`, `adapters/gemini/audit-from-stream` — filters for a
-    line-delimited JSON event stream. **Stubs**: neither CLI is installed here, so their field
-    names come from the documented shape and stay unverified.
 
 To support a new agent, write one converter to the generic event. Nothing else changes.
 

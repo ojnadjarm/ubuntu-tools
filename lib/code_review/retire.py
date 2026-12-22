@@ -72,7 +72,7 @@ def cmd_retire(a):
 
 
 def cmd_queue_new(a):
-    """Reserve the next CR-NNN in improve/queue with the improve-gate skeleton; print its path."""
+    """Reserve the next CR-NNN in improve/queue; print its path."""
     def make():
         os.makedirs(QUEUE, exist_ok=True)
         nums = [int(m.group(1)) for f in os.listdir(QUEUE) for m in [re.match(r'CR-(\d+)\.md$', f)] if m]

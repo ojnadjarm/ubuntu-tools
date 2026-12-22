@@ -77,7 +77,7 @@ def main():
     elif a.cmd == 'containment':
         print('\n'.join(policy.containment(common.REAL_HOME)))
     elif a.cmd == 'writes':
-        print('\n'.join([common.RUNS, common.BACKUPS, common.RETIRED, common.TOOLSMITH, common.QUEUE, common.STATE]))
+        print('\n'.join([common.RUNS, common.BACKUPS, common.RETIRED, common.QUEUE, common.STATE]))
     elif a.cmd == 'prep':
         try:
             lanes.cmd_prep(a)

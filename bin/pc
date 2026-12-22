@@ -17,45 +17,33 @@ if [ "$sub" = help ] || [ "$sub" = --help ] || [ "$sub" = -h ]; then
   fi
 
   # --md: grouped by layer (PLAN-PCTOOLS §2) into ~/agents/KB/pc-cli.md's shape — one table per
-  # layer, `pc <sub> -h`'s first usage line, and the warm bench time from BASELINE-PCTOOLS.md.
+  # layer, `pc <sub> -h`'s first usage line.
   declare -A LAYER=(
     [a11y-click]=desktop [click]=desktop [click-text]=desktop [clip]=desktop [drag]=desktop
     [find]=desktop [key]=desktop [mode]=desktop [move]=desktop [notify]=desktop [open]=desktop
     [scroll]=desktop [see]=desktop [selftest]=desktop [shot]=desktop [spotify]=desktop
     [status]=desktop [tree]=desktop [type]=desktop [wait]=desktop [wait-for]=desktop [win]=desktop
     [hw]=kernel [io]=kernel [kernel]=kernel [net]=kernel [power]=kernel [thermal]=kernel
-    [top]=kernel [trace]=kernel [idle]=kernel [mem]=kernel
-    [audio]=session [bt]=session [dbus]=session [input]=session [lid]=session [mutter]=session
-    [conf]=services [crashes]=services [disk]=services [docker]=services [journal]=services [search-index]=services [tmp]=services [units]=services
+    [top]=kernel [trace]=kernel [mem]=kernel
+    [audio]=session [bt]=session [dbus]=session [lid]=session [mutter]=session
+    [conf]=services [crashes]=services [disk]=services [docker]=services [journal]=services [tmp]=services [units]=services
     [pkg]=services [snap]=services [stale]=services [timers]=services
-    [bench]=safety [doctor]=safety [explain]=safety [failures]=safety [need]=safety [undo]=safety
+    [doctor]=safety [explain]=safety [failures]=safety [need]=safety [undo]=safety
   )
   LAYERS=(desktop kernel session services safety)
   declare -A TITLE=(
     [desktop]='Desktop — screen, pointer, keyboard, windows (the original layer)'
     [kernel]='Kernel & hardware — CPU/wake, IO, power, thermal, tracing, net, hw'
-    [session]='Session bus — D-Bus, the compositor, evdev, PipeWire, bluez'
+    [session]='Session bus — D-Bus, the compositor, PipeWire, bluez'
     [services]='Services — systemd units, journal, docker'
-    [safety]='Safety net — the change ledger, docs, benchmarks, health'
+    [safety]='Safety net — the change ledger, docs, health'
   )
-
-  declare -A BENCH
-  BASE="$d/tests/BASELINE-PCTOOLS.md"
-  if [ -f "$BASE" ]; then
-    while IFS=$'\t' read -r bs bw; do BENCH[$bs]=$bw; done < <(awk -F'\\|' '
-      /<!-- pc-bench:begin -->/{g=1; next} /<!-- pc-bench:end -->/{g=0}
-      g && NF >= 6 {
-        cmd=$3; gsub(/^[ \t]+|[ \t]+$/, "", cmd); gsub(/`/, "", cmd); sub(/^pc /, "", cmd)
-        split(cmd, a, " "); warm = $4; gsub(/^[ \t]+|[ \t]+$/, "", warm)
-        print a[1] "\t" warm
-      }' "$BASE")
-  fi
 
   printf '# pc-cli.md — every `pc` command, generated\n\n'
   printf 'Regenerate: `pc help --md > ~/agents/KB/pc-cli.md`. Never hand-edit.\n\n'
   for layer in "${LAYERS[@]}"; do
     printf '## %s\n\n' "${TITLE[$layer]}"
-    printf '| command | description | usage | bench (warm) |\n|---|---|---|---|\n'
+    printf '| command | description | usage |\n|---|---|---|\n'
     for f in "$d"/pc-*; do
       [ -x "$f" ] || continue
       s="${f##*/pc-}"
@@ -64,7 +52,7 @@ if [ "$sub" = help ] || [ "$sub" = --help ] || [ "$sub" = -h ]; then
       l="${l###}"; l="${l#\"\"\"}"; l="${l%\"\"\"}"; l="${l# }"
       usage=$("$f" -h 2>/dev/null | head -1); usage="${usage#usage: }"
       desc="${l#* — }"; desc="${desc//|/\\|}"; usage="${usage//|/\\|}"
-      printf '| `pc %s` | %s | `%s` | %s |\n' "$s" "$desc" "$usage" "${BENCH[$s]:-—}"
+      printf '| `pc %s` | %s | `%s` |\n' "$s" "$desc" "$usage"
     done
     printf '\n'
   done

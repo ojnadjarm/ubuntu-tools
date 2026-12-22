@@ -47,10 +47,6 @@ B=$(fx block --json)
 is 'nvme0n1 is present' "$(jq -r '.[] | select(.name=="nvme0n1") | .model' <<<"$B")" 'INTEL SSDPEKNU512GZ'
 is 'loop devices are filtered' "$(jq '[.[] | select(.type=="loop")] | length' <<<"$B")" 0
 
-# 7b. PC_HIDE_DEV (TSP-075): a hidden disk drops out of block with its partitions.
-is 'PC_HIDE_DEV hides a disk' "$(PC_HIDE_DEV='sda nvme0n1' fx block --json | jq '[.[] | select(.name=="nvme0n1")] | length')" 0
-is 'PC_HIDE_DEV hides it from the text view' "$(PC_HIDE_DEV=nvme0n1 fx block | grep -c nvme0n1)" 0
-
 # 8. firmware: only via its own verb or `all --firmware`.
 F=$(fx firmware --json)
 is 'firmware device count' "$(jq 'length' <<<"$F")" 2

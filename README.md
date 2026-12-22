@@ -6,7 +6,6 @@ that wire it to whichever agent CLI is installed.
 
 - **The contract:** `AGENTS.md` (`FLEET.md` is a symlink to it). Every agent reads it.
 - **The machine:** `KB/toolbox.md`, `KB/quirks.md`, `KB/runbooks/`, `KB/guides/`; `KB/machine.md` holds the hand notes about yours (`pc status --facts` prints the rest).
-- **Results** (local, untracked): `bench/BASELINE-PCBENCH.md`, `bench/QA-REPORT.md`.
 
 ## Layout
 
@@ -21,7 +20,7 @@ that wire it to whichever agent CLI is installed.
 | `dashboard/` | the status page (`server.py`, `static/`, `tests/`) |
 | `eye-relay/` | machine-local links to the Dark Eye bridge install (`mcp-<brain>.json` for the orchestrator unit); the bridge itself is `~/the-dark-eye/bridge/relay` (`install.sh`) |
 | `kits/` | `explainer` (narrated learning-unit engine) and `cutaway` (its art-style kit), each with a starter |
-| `bench/` | pcbench task pack and arms; `code-review/`, `improve/`, `toolsmith/` the self-improvement agents |
+| `code-review/`, `improve/` | the fleet code review and its queue |
 | `skills/`, `hooks/`, `lib/` | fleet skills, the audit hook, shared Python helpers |
 
 ## Install
@@ -68,9 +67,6 @@ One directory per agent CLI in `adapters/`, selected by `HARNESS_AGENT` in `conf
 | Adapter | State | Notes |
 |---|---|---|
 | `claude` | complete | hooks merged into `~/.claude/settings.json`, skills symlinked, `@AGENTS.md` include |
-| `opencode` | complete | verified against opencode 1.18.29: `run --format json --auto`, skills + `instructions` in `~/.config/opencode/opencode.json` |
-| `codex` | skills + audit stub | unverified: no `codex` CLI on this machine |
-| `gemini` | audit stub | unverified |
 | `generic` | complete | runs `$HARNESS_AGENT_CMD` with the prompt in `$PROMPT` |
 
 Each adapter provides `run` (the `agent-exec` I/O contract), `install`, `uninstall` and a
@@ -83,10 +79,10 @@ is the only place that knows an adapter exists; `agent-run` and the units are ag
 
 | Area | Commands |
 |---|---|
-| Agents and runner | `harness`, `agent-run`, `agent-exec`, `agent-now`, `agent-enable`, `agent-disable`, `agent-preflight`, `agents-status`, `agents-log`, `agents-stop`, `agents-start`, `notify-owner`, `wait-for` |
-| Orchestrator | `orchestrator-pulse`, `orchestrator-handover`, `orbit-hook`, `plan-usage`, `plan-publish` |
+| Agents and runner | `harness`, `agent-run`, `agent-exec`, `agent-now`, `agent-enable`, `agent-disable`, `agents-status`, `agents-log`, `agents-stop`, `agents-start`, `notify-owner`, `wait-for` |
+| Orchestrator | `orchestrator-handover`, `orbit-hook`, `plan-usage`, `plan-publish` |
 | Health and care | `sentinel-check`, `sentinel-runaway`, `sentinel-waits`, `maintenance-run`, `power-profile-auto`, `machine-inventory`, `moodle-envs`, `moodle-keep`, `moodle-login-check` |
-| Knowledge | `guide`, `toolsmith-inputs`, `improve-gate`, `improve-meter`, `code-review`, `code-review-sandbox`, `code-review-netproxy`, `pcbench`, `pcbench-weekly`, `ctxrot` |
+| Knowledge | `guide`, `code-review`, `code-review-sandbox`, `code-review-netproxy`, `ctxrot` |
 | Voice and Eye | `voice-progress` (the Eye bridge CLIs `eye-relay`, `eye-channel`, `eye-channel-accept`, `eye-tap`, `eye-latency` come from `~/the-dark-eye/bridge/relay/install.sh`) |
 | Sites and lessons | `drop-link`, `sites`, `ailearning-ci-daily`, `playwright-mcp` |
 | Skill links (untracked) | `new-lesson`, `lesson-board`, `invoice`, `finance-month`: symlinks into `~/.claude/skills/<skill>/scripts/` |
@@ -136,11 +132,8 @@ Agent working papers (briefs, research, evidence, archive, owner material) live 
 
 1. **What runs by itself**
    - `sentinel-check` (bash, every 15 min), `moodle-keeper`, `moodle-keep-weekly`, `sentinel-digest`,
-     `maintenance`, `pcbench-weekly` (bash, Sun 02:00 — the toolbox A/B run; it drives the desktop,
-     so it skips itself whenever you are at the machine),
-     `toolsmith` (Mon + Thu 03:00 — plans the next improvements and writes proposals you approve
-     with "go TSP-nnn"; it never implements),
-     `code-review` (Sat 03:00 — a swarm that reviews the fleet's code, fixes what it can prove with a test and a
+     `maintenance`.
+   - By hand only: `code-review` (a swarm that reviews the fleet's code, fixes what it can prove with a test and a
      backup, retires unused tools with a one-line restore; one push with the counts and the findings link).
    - The roster of record — every agent, its schedule, its task and when it contacts you — is the table
      in `~/agents/KB/orchestrator.md`; each agent's own brief is `~/agents/<name>/BRIEF.md`.
@@ -162,5 +155,4 @@ Agent working papers (briefs, research, evidence, archive, owner material) live 
 4. **Where the rest is**
    - Roster: `~/agents/KB/orchestrator.md`; orchestrator rules: `~/agents/ORCHESTRATOR.md`. Rules every agent follows: `~/agents/AGENTS.md`.
    - Machine facts and runbooks: `~/agents/KB/`. Desktop control: `~/agents/README-pc-control.md`.
-   - Benchmark and QA results: `~/agents/bench/BASELINE-PCBENCH.md`, `~/agents/bench/QA-REPORT.md`.
    - How an agent is built and added: `~/agents/RUNNER.md` (`~/agents/hello/` is the template).

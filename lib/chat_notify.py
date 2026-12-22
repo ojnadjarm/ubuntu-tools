@@ -1,5 +1,5 @@
 """Phone alert (T1515, T2364): an agent's --urgent message to the owner pings notify-owner at once, a --needs one only
-when still unread DELAY s later, an informative one never; at most PER_DAY a day per seat."""
+when still unread DELAY s later, an informative one never."""
 import contextlib
 import fcntl
 import json
@@ -15,7 +15,6 @@ import chat_store  # noqa: E402
 import org  # noqa: E402
 import protectedlib  # noqa: E402
 
-PER_DAY = 3
 LIMIT = 200
 DELAY = 600
 STALE_MS = (DELAY + 60) * 1000
@@ -81,24 +80,15 @@ def _save(path, data):
 
 
 def _push(seat, text):
-    """paused|cap|sent|fail; a failed push is not counted."""
-    with _locked() as folder:
-        path = os.path.join(folder, f"alerts-{time.strftime('%Y-%m-%d')}.json")
-        today = _load(path)
-        if chat_dispatch.paused():
-            return "paused"
-        if today.get(seat["id"], 0) >= PER_DAY:
-            return "cap"
-        try:
-            rc = subprocess.run(["notify-owner", "-t", f"chat: {seat['name']}", text],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode
-        except (OSError, subprocess.TimeoutExpired):
-            rc = 1
-        if rc:
-            return "fail"
-        today[seat["id"]] = today.get(seat["id"], 0) + 1
-        _save(path, today)
-        return "sent"
+    """paused|sent|fail."""
+    if chat_dispatch.paused():
+        return "paused"
+    try:
+        rc = subprocess.run(["notify-owner", "-t", f"chat: {seat['name']}", text],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        rc = 1
+    return "fail" if rc else "sent"
 
 
 def _arm(sid, ch, seconds):
@@ -130,7 +120,7 @@ def _defer(sid, ch, mid):
 
 
 def alert(msg, seats=None):
-    """sent|cap|paused|fail for an urgent message to the owner, deferred for a --needs one (audited); None for an
+    """sent|paused|fail for an urgent message to the owner, deferred for a --needs one (audited); None for an
     informative message or one not his."""
     if not to_owner(msg) or not msg.get("needs"):
         return None

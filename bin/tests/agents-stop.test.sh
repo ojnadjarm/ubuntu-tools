@@ -28,7 +28,7 @@ case "$*" in
   *list-units*) : ;;
   *is-active*agent@alpha.service*) echo active ;;
   *is-active*ailearning-ci-weekly.*) echo active ;;
-  *is-active*discord-liaison*|*is-active*tier-nightly.*|*is-active*gamedev-perf.*|*is-active*pulse-5h-reset.*) echo active ;;
+  *is-active*discord-liaison*|*is-active*tier-nightly.*) echo active ;;
   *is-active*po@x.path*|*is-active*discord-bot.service*) echo active ;;
   *is-active*) echo inactive ;;
   *show*discord-bot.service*) echo simple ;;
@@ -80,8 +80,7 @@ done
 n=0
 for u in discord-liaison-check.service discord-liaison-check.timer discord-liaison-wake.service \
          discord-liaison-wake.path discord-liaison-relay.service discord-liaison-relay@p1.path \
-         discord-liaison-job-j1.service tier-nightly.service tier-nightly.timer gamedev-perf.service \
-         gamedev-perf.timer pulse-5h-reset.service pulse-5h-reset.timer; do
+         discord-liaison-job-j1.service tier-nightly.service tier-nightly.timer; do
   grep -q "systemctl .*stop $u\$" "$CALLS" || fail "$u not stopped"
   n=$((n + 1))
 done
@@ -95,7 +94,7 @@ first_service=$(grep -n 'systemctl .*stop .*\.service$' "$CALLS" | head -1 | cut
 # --- what was stopped is written down for agents-start ----------------------------------
 list="$WORK/agents/state/agents-stopped.list"
 [ -r "$list" ] || fail "no $list"
-for u in po@x.path agent@alpha.service discord-bot.service discord-liaison-relay@p1.path pulse-5h-reset.timer; do
+for u in po@x.path agent@alpha.service discord-bot.service discord-liaison-relay@p1.path; do
   grep -qx "$u" "$list" || fail "$u missing from agents-stopped.list"
 done
 
@@ -116,7 +115,7 @@ printf '| Agent | Unit |\n|---|---|\n| alpha | `agent@alpha` | daily |\n' >"$WOR
 : >"$CALLS"
 out="$(run agents-start 2>&1)"; rc=$?
 [ "$rc" = 0 ] || fail "agents-start exited $rc: $out"
-for u in po@x.path discord-liaison-relay@p1.path pulse-5h-reset.timer discord-bot.service; do
+for u in po@x.path discord-liaison-relay@p1.path discord-bot.service; do
   grep -q "systemctl --user start $u\$" "$CALLS" || fail "agents-start did not start stopped $u"
 done
 grep -q 'systemctl --user enable --now agent@alpha.timer$' "$CALLS" || fail "roster row not enabled"

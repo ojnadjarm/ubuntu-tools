@@ -138,7 +138,7 @@ being off on this box (not required).
 
 - **Verify:** `sysctl vm.swappiness fs.inotify.max_user_watches` = `10`, `1048576`; `ulimit -n` = 1048576 in a new login;
   `systemctl is-enabled sleep.target` = `masked`; `systemctl is-enabled rsyslog` = `disabled`; `sudo ufw status | grep -c ALLOW` ≥ 10;
-  `gsettings get org.gnome.desktop.screensaver lock-enabled` = `false`; `~/agents/bin/lockcheck.sh` prints no FAIL.
+  `gsettings get org.gnome.desktop.screensaver lock-enabled` = `false`.
 
 ## 5. System units
 
@@ -252,7 +252,6 @@ docker compose -f ~/moodle-envs/5.2/docker-compose.yml up -d
 ```bash
 pc status                      # FAIL=none
 pc doctor                      # PASS n/m
-pcbench validate               # every task validates
 ~/agents/bin/boot-check.sh     # all OK, exit 0
 machine-inventory --check      # gaps: 0 (on the new box, expect gaps only for files the new install generated differently: read them, fix this doc)
 ```

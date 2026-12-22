@@ -11,17 +11,13 @@ DIR="$HARNESS_HOME"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
-# Evidence and history keep the literals they recorded on purpose:
-#   bench/            frozen benchmark arms, recorded trajectories, and the safety selftest that
-#                     must name the real remote it proves the guard refuses (AGENTS.md §5.6)
-SKIP='^bench/'
 # Test fixtures are command output recorded on this machine and replayed byte for byte, so they
 # carry an absolute home and a uid by nature. GH17 scrubbed the identities out of them
 # (`agentuser`, `example-host`, TEST-NET addresses), and the identity cases below still cover
 # them — only the two shape cases skip them.
 SKIPSHAPE='^bin/tests/fixtures/'
 
-files="$(bash "$HERE/tracked-files.sh" "$DIR" | grep -vE "$SKIP")"
+files="$(bash "$HERE/tracked-files.sh" "$DIR")"
 [ -n "$files" ] && truthy "tracked files listed ($(printf '%s\n' "$files" | wc -l) audited)" 1 \
   || { truthy "tracked files listed" 0; exit 1; }
 

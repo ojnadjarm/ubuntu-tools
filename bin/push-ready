@@ -33,7 +33,7 @@ grep_files() { # grep_files <grep args…>: grep over the pushable files, run fr
 check_machine() {
   local out
   [ -r "$HERE/tests/no-machine-values.test.sh" ] || { printf 'machine\t-\tno-machine-values check missing (%s)\n' "$HERE/tests"; return; }
-  out="$(NO_MACHINE_VALUES_SKIP="${NO_MACHINE_VALUES_SKIP:-^$}" bash "$HERE/tests/no-machine-values.test.sh" "$REPO" 2>&1)"
+  out="$(bash "$HERE/tests/no-machine-values.test.sh" "$REPO" 2>&1)"
   printf '%s\n' "$out" | grep -E '^FAIL ' | grep -vqE '^FAIL no machine values in ' \
     && printf 'machine\t-\tno-machine-values check itself failed\n'
   printf '%s\n' "$out" | awk '/^FAIL no machine values in /{on=1; next} on && /^ +[0-9]+ [^ ]/ {n=$1; sub(/^ *[0-9]+ /,""); printf "machine\t%s\t%s hits of a config.env/private value\n", $0, n}'

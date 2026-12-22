@@ -7,7 +7,7 @@ What to run: skill `/weekly-code-review`. Code: `bin/code-review` over `lib/code
   (`code-review-sandbox --post --`) → `claude -p BRIEF.md` → `code-review prep` → `Workflow(swarm.js, args.json)` →
   `result.json` → `code-review finish` → session exits → outside the sandbox: `code-review cleanup` + `code-review deliver`.
 - **Allowlist sandbox**: `$HOME` read-only; writable only `~/agents` (real) or the fixture, `~/.claude/skills`, the
-  session's projects dir, `$FLEET_BACKUPS_DIR/{code-review,retired}` and `$TOOLSMITH_PAPERS` (T1597). Read-only again over them: `.git`, AGENTS.md,
+  session's projects dir, `$FLEET_BACKUPS_DIR/{code-review,retired}`. Read-only again over them: `.git`, AGENTS.md,
   FLEET.md, research, backups, and everything `code-review containment` lists (the CLI, sandbox, netproxy, guards,
   runner, swarm files, its tests). tmpfs over secrets, asr-corpus, `.ssh`, `.gnupg`, gh config, keyrings,
   `/run/user/$UID`, `/tmp`; `/dev/null` over the docker and system D-Bus sockets; own pid namespace.

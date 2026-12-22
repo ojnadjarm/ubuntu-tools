@@ -6,7 +6,7 @@ import re
 import sys
 import time
 
-from agent_work import agent_work, backups_dir, code_review_papers, improve_papers, toolsmith_papers
+from agent_work import agent_work, backups_dir, code_review_papers, improve_papers
 
 REAL_HOME = os.path.expanduser('~')
 HOME = os.path.abspath(os.environ.get('CR_HOME') or REAL_HOME)
@@ -14,10 +14,8 @@ FIXTURE = HOME != REAL_HOME
 AGENTS = os.path.join(HOME, 'agents')
 AW_REL = os.path.relpath(agent_work(), REAL_HOME)
 BK_REL = os.path.relpath(backups_dir(), REAL_HOME)
-TS_REL = os.path.relpath(toolsmith_papers(), REAL_HOME)
 IM_REL = os.path.relpath(improve_papers(), REAL_HOME)
 CR_REL = os.path.relpath(code_review_papers(), REAL_HOME)
-TOOLSMITH = os.path.join(HOME, TS_REL)
 SKILLS = os.path.join(HOME, '.claude', 'skills')
 ME = os.path.join(AGENTS, 'code-review')
 STATE = os.path.join(ME, 'state')

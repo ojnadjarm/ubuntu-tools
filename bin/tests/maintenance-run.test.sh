@@ -72,10 +72,10 @@ pcstub '' 1
 has 'a pc status that prints nothing still refuses' "$(gate_mr)" 'pc-status-check'
 
 # 2c. T443: the refusal names the failed checks (at most 3) in the REFUSED line and the push (<= 200 chars).
-pcstub 'FAIL host.reboot_required: 11 d (linux-image)\nFAIL host.failed_units: 1: pcbench-fail-fixture.service' 1
+pcstub 'FAIL host.reboot_required: 11 d (linux-image)\nFAIL host.failed_units: 1: demo-fail-fixture.service' 1
 out=$(gate_mr)
-has 'refusal names the failed fixture unit' "$(grep 'REBOOT REFUSED' <<<"$out")" 'pc-status-check(host.failed_units: 1: pcbench-fail-fixture.service)'
-has 'refusal names the failed unit in the push' "$(grep 'would run: notify-owner' <<<"$out")" 'pcbench-fail-fixture.service'
+has 'refusal names the failed fixture unit' "$(grep 'REBOOT REFUSED' <<<"$out")" 'pc-status-check(host.failed_units: 1: demo-fail-fixture.service)'
+has 'refusal names the failed unit in the push' "$(grep 'would run: notify-owner' <<<"$out")" 'demo-fail-fixture.service'
 grep -q 'REBOOT REFUSED.*reboot_required' <<<"$out" && nok 'refusal names skip the pending reboot' "$out" || ok 'refusal names skip the pending reboot'
 long=$(printf 'x%.0s' $(seq 80))
 pcstub "FAIL a.one: $long\nFAIL b.two: $long\nFAIL c.three: $long\nFAIL d.four: $long" 1
@@ -88,9 +88,9 @@ push=$(sed -n 's/^would run: notify-owner -t maintenance "\(.*\)"$/\1/p' <<<"$ou
 pcstub 'FAIL host.reboot_required: 3 d (gnome-shell)\nFAIL host.failed_units: 2: user:ailearning-ci-daily.service, user:fleet-ci-daily.service' 1
 out=$(gate_mr)
 grep -q 'pc-status-check\|ci-daily' <<<"$out" && nok 'only CI verdict units failed: no health refusal' "$out" || ok 'only CI verdict units failed: no health refusal'
-pcstub 'FAIL host.failed_units: 2: user:fleet-ci-daily.service, user:pcbench-fail-fixture.service' 1
+pcstub 'FAIL host.failed_units: 2: user:fleet-ci-daily.service, user:demo-fail-fixture.service' 1
 out=$(grep 'REBOOT REFUSED' <<<"$(gate_mr)")
-has 'CI + another unit: refused naming the other' "$out" 'pc-status-check(host.failed_units: 1: user:pcbench-fail-fixture.service)'
+has 'CI + another unit: refused naming the other' "$out" 'pc-status-check(host.failed_units: 1: user:demo-fail-fixture.service)'
 grep -q 'ci-daily' <<<"$out" && nok 'CI + another unit: CI unit not named' "$out" || ok 'CI + another unit: CI unit not named'
 pcstub 'FAIL host.failed_units: 1: user:fleet-ci-daily.service\nFAIL services.docker: inactive' 1
 has 'CI unit + another FAIL row: refused' "$(gate_mr)" 'pc-status-check(services.docker: inactive)'
@@ -98,8 +98,8 @@ has 'CI unit + another FAIL row: refused' "$(gate_mr)" 'pc-status-check(services
 pcstub 'FAIL host.failed_units: 1: user:agent@code-review.service' 1
 out=$(gate_mr)
 grep -q 'pc-status-check' <<<"$out" && nok 'only a failed agent run: no health refusal' "$out" || ok 'only a failed agent run: no health refusal'
-pcstub 'FAIL host.failed_units: 2: user:agent@code-review.service, user:pcbench-fail-fixture.service' 1
-has 'agent run + another unit: refused naming the other' "$(gate_mr)" 'pc-status-check(host.failed_units: 1: user:pcbench-fail-fixture.service)'
+pcstub 'FAIL host.failed_units: 2: user:agent@code-review.service, user:demo-fail-fixture.service' 1
+has 'agent run + another unit: refused naming the other' "$(gate_mr)" 'pc-status-check(host.failed_units: 1: user:demo-fail-fixture.service)'
 printf 'HARNESS_HOST=fixture\nMAINT_AUTO_REBOOT=1\nMAINT_GATE_VERDICT_UNITS=\n' >"$WORK/config.env"
 pcstub 'FAIL host.failed_units: 1: user:fleet-ci-daily.service' 1
 has 'empty MAINT_GATE_VERDICT_UNITS counts CI units again' \

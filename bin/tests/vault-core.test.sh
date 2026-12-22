@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T1634-V2: the vault's broker core on fixtures only: registry, admin ops, root seal helper (fake systemd-creds,
-# temp store), fleet-vaultd + `secret` + `owner-secret` end to end, the sudo guard rule, the never-back-up list,
+# temp store), fleet-vaultd + `secret` end to end, the sudo guard rule, the never-back-up list,
 # the installer on a fixture root. The real store, the real broker, its unit and user are never reached.
 set -uo pipefail
 A=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
@@ -118,7 +118,7 @@ EOF
 is "seal helper: put ok, bad name refused, list, remove, re-remove refused, foreign peer refused" \
    "$seal" "True False ['selftest-seal'] True False False"
 
-# 4. fleet-vaultd from the repo + `secret` + `owner-secret`, sealing through the helper; one value preloaded at start.
+# 4. fleet-vaultd from the repo + `secret`, sealing through the helper; one value preloaded at start.
 printf '%s' "$VALUE2" >"$W/creds/fleet.selftest-pre"
 python3 -I - "$A/lib" "$W/seal.sock" "$VALUE2" <<'EOF'
 import base64, sys; sys.path.insert(0, sys.argv[1]); from vault import wire
@@ -165,18 +165,8 @@ FLEET_VAULT_SOCKET="$W/run/none.sock" "$S" list >/dev/null 2>&1; is "secret list
 "$S" known openrouter; k1=$?; "$S" known tok; k2=$?
 is "secret known: registry name 0, other 1" "$k1 $k2" "0 1"
 
-# owner-secret: a registry name is sealed by the broker, any other name stays a file (fixture HOME).
-o8=$(printf '%s\n' "$VALUE" | HOME="$W/home" "$A/bin/owner-secret" selftest-route 2>&1); r8=$?
-o9=$(printf '%s\n' "$VALUE" | HOME="$W/home" "$A/bin/owner-secret" tok 2>&1); r9=$?
-is "owner-secret: registry name sealed through the broker (rc 0, store file, no secrets file)" \
-   "$r8 $([ -e "$W/store/fleet.selftest-route" ] && echo sealed) $([ -e "$W/home/agents/secrets/selftest-route" ] && echo file || echo nofile)" \
-   "0 sealed nofile"
-is "owner-secret: other names still write the file" "$r9 $(cat "$W/home/agents/secrets/tok" 2>/dev/null | wc -c)" "0 $(( ${#VALUE} + 1 ))"
-o10=$(printf '%s\n' "$VALUE2" | HOME="$W/home" "$A/bin/owner-secret" --replace selftest-route 2>&1)
-is "owner-secret --replace: routed to secret replace" "$?" 0
-
 # No value anywhere it must not be: outputs, audit log, added rows, daemon log.
-all="$out$o1$o2$o3$o4$o5$o6$lg$o8$o9$o10$("$S" list --json)$(cat "$W/o7" "$W/d.out" "$W/state/"*)"
+all="$out$o1$o2$o3$o4$o5$o6$lg$("$S" list --json)$(cat "$W/o7" "$W/d.out" "$W/state/"*)"
 ev "values: never printed or logged (2 fake values, plain and base64)" \
    '! grep -qF -e "$VALUE" -e "$VALUE2" -e "$(printf %s "$VALUE" | base64)" -e "$(printf %s "$VALUE2" | base64)" <<<"$all"'
 eq "state: audit log mode 600" 600 "$(stat -c %a "$W/state/uses.jsonl")"

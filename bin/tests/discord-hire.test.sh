@@ -2,7 +2,7 @@
 # T2117 discord-hire: a hire also makes the project's memory domain (card, OWNER, domains.map rows), once, so its
 # workers' `memory note --domain <id>` is accepted. Fixture-only (FLEET §5.6): bwrap --unshare-net with the real
 # ~/agents and ~/memory read-only, HARNESS_HOME and MEMORY_HOME in a temp dir, fake pc, systemctl and chat.
-# T2120: the hire commits its own memory files as `discord-hire:`, so `memory apply` never books them as an owner edit.
+# T2120: the hire commits its own memory files as `discord-hire:`, so `memory apply` never books them as an edit from outside.
 set -uo pipefail
 SELF=$(readlink -f "$0"); BIN=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -z "${HIRE_SANDBOXED:-}" ]; then
@@ -62,11 +62,11 @@ row="$WORK/owner-proj                    owner-proj"
 echo "$row" >>"$M/domains.map"
 hire fleet-two "Fleet Two" --thread 558; is "hire on a dirty map exits 0" "$?" 0
 (export HOME="$WORK/home"; mkdir -p "$HOME"; S=$(memory stage) && memory apply "$S" >>"$WORK/out" 2>&1)
-ev "hire's card and OWNER committed as discord-hire, not owner" \
+ev "hire's card and OWNER committed as discord-hire" \
   "labels | grep -qx 'discord-hire: domains/fleet-two/DOMAIN.md' && labels | grep -qx 'discord-hire: domains/fleet-two/OWNER'"
 ev "hire's map rows committed as discord-hire" "git -C '$M' log --format=%s -p --grep '^discord-hire: memory domain fleet-two' -- domains.map | grep -q '^+seat:fleet-two'"
 ev "the hire commit leaves his hand edit out" "! git -C '$M' log -p --grep '^discord-hire: ' -- domains.map | grep -qF 'owner-proj'"
-ev "his hand edit to the map is still an owner edit" "git -C '$M' log -p --grep '^owner: ' -- domains.map | grep -qxF '+$row'"
+ev "a hand edit to the map gets its own commit, as fleet" "git -C '$M' log -p --grep '^fleet: ' -- domains.map | grep -qxF '+$row'"
 ev "no owner commit holds the hire's rows or card" "! git -C '$M' log -p --grep '^owner: ' | grep -qE '^\+.*fleet-two'"
 ev "the store is clean after apply" "[ -z \"\$(git -C '$M' status --porcelain -- domains.map domains/fleet-two)\" ]"
 [ "$bad" = 0 ] || cat "$WORK/out"

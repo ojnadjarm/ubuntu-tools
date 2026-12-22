@@ -112,5 +112,4 @@ ev "no output, log, raw or meta file holds the token" '! grep -rqF "$FAKE" "$SB/
 
 # 8. The other launchers ask the door.
 ev "cryptodesk sandbox asks for chief and alert desk runs" 'grep -q "claude_token cryptodesk-smc" "$A/po-carlos/bin/cryptodesk-smc-sandbox"'
-ev "pcbench-weekly asks before its trials" 'grep -q "claude_token pcbench-weekly" "$A/bin/pcbench-weekly"'
 exit $bad

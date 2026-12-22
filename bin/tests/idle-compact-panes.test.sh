@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # idle-compact screen verdicts on captured Claude Code panes (capture-pane -peJ, 2.1.322, paths replaced by a fixture home).
 # Fixtures in fixtures/idle-compact/: placeholder and queued panes are real captures; ghost-suggestion is the placeholder
-# pane with a dim suggestion line; pulse-leftover is the box orchestrator-pulse left after one Ctrl+U (T1696).
+# pane with a dim suggestion line; pulse-leftover is a box left with typed text after one Ctrl+U (T1696).
 # No tmux: tm is replaced by a reader of the fixture file.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

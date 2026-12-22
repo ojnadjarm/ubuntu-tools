@@ -3,7 +3,7 @@
 . "$(dirname "$(readlink -f "$0")")/lib/chat-fixture.sh"
 
 t_notify() {
-  # P18: an agent's --urgent message to the owner pings notify-owner (the fake), 3 a day per seat; a protected seat's text never.
+  # P18: an agent's --urgent message to the owner pings notify-owner (the fake), every one; a protected seat's text never.
   local out rc
   rm -rf "$ST"; rm -f "$WORK/notify.log" "$WORK/notify.rc"
   calls() { cat "$WORK/notify.log" 2>/dev/null | wc -l; }
@@ -22,20 +22,14 @@ print(r[-1]['alert'], r[-1]['outcome'])"; }
   CHAT_SEAT=fx chat post --urgent @owner "$(printf 'y%.0s' $(seq 400))" >/dev/null
   is 'notify: text cut to 200 characters' "$(tail -1 "$WORK/notify.log" | cut -d'|' -f3 | tr -d '\n' | wc -m)" 200
   out=$(CHAT_SEAT=fx chat post --urgent @owner 'fourth'); rc=$?
-  is 'notify: 4th of the day from fx is stored (rc 0), not pinged' "$rc $(calls)" '0 3'
-  is 'notify: audit says cap' "$(last)" 'fx cap'
-  CHAT_SEAT=gx chat post --urgent @owner 'from gx' >/dev/null
-  is 'notify: the cap is per seat' "$(calls) $(last)" '4 gx sent'
+  is 'notify: the 4th of the day from fx pings too' "$rc $(calls) $(last)" '0 4 fx sent'
   echo 1 >"$WORK/notify.rc"
   CHAT_SEAT=gx chat post --urgent @owner 'phone down' >/dev/null; rc=$?
   is 'notify: a failed push keeps the post (rc 0), audit fail' "$rc $(last)" '0 gx fail'
   rm "$WORK/notify.rc"
-  CHAT_SEAT=gx chat post --urgent @owner 'two' >/dev/null; CHAT_SEAT=gx chat post --urgent @owner 'three' >/dev/null
-  CHAT_SEAT=gx chat post --urgent @owner 'four' >/dev/null
-  is 'notify: a failed push is not counted' "$(calls) $(last)" '7 gx cap'
   touch "$ST/PAUSED"
   CHAT_SEAT=orchestrator chat post --urgent @owner 'quiet please' >/dev/null
-  is 'notify: paused, no ping' "$(calls) $(last)" '7 orchestrator paused'
+  is 'notify: paused, no ping' "$(calls) $(last)" '5 orchestrator paused'
   rm "$ST/PAUSED"
   is 'notify: an owner message never pings' "$(python3 -c "import sys; sys.path.insert(0, '$BIN/../lib'); import chat_notify
 print(chat_notify.alert({'id': 1, 'ch': 'dm-fx--owner', 'from': 'owner', 'to': ['fx'], 'text': '@owner', 'needs': True, 'urgent': True}))")" None

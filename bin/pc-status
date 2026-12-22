@@ -576,8 +576,8 @@ Everything else from the LAN and everything from the internet is dropped. Revert
 \`~/agents/KB/runbooks/locked-out.md\`.
 
 ## Paths
-- Agent scripts: \`~/agents/bin\` (\`pc\`, \`notify-owner\`, \`screenshot.sh\`)
-- Knowledge base: \`~/agents/KB\` · results: \`~/agents/bench\`
+- Agent scripts: \`~/agents/bin\` (\`pc\`, \`notify-owner\`)
+- Knowledge base: \`~/agents/KB\`
 - Audit log: \`~/agents/log/actions.jsonl\` (written by the agent adapter, see \`~/agents/KB/audit.md\`) · view with \`agents-log [--since 2h] [--session ID] [--grep X] [--stats]\`
 - Moodle envs: $(moodle_dirs | sed 's|.*/\([^/]*\)/$|`~/moodle-envs/\1`|' | paste -sd, - | sed 's/,/, /g')
 - Harness: \`~/agents\` (this repo) · agent CLI wiring: \`~/agents/adapters/${HARNESS_AGENT:-<agent>}/README.md\` · \`~/moodle-harness\` (Moodle coding harness)

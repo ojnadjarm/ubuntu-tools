@@ -95,11 +95,8 @@ def outcome_rows(rows):
 
 
 def row_kind(row):
-    """'bench' for pcbench trials, 'agent' for rostered agent runs, else 'interactive'."""
-    agent = row.get('agent') or ''
-    if agent == 'bench' or '/bench/runs/' in (row.get('cwd') or ''):
-        return 'bench'
-    return 'agent' if agent else 'interactive'
+    """'agent' for rostered agent runs, else 'interactive'."""
+    return 'agent' if row.get('agent') else 'interactive'
 
 
 FOLD = ((re.compile(r'https?://\S+'), '<url>'), (re.compile(r'(?:~|\.{1,2})?/[^\s:\'"]+'), '<path>'),

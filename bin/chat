@@ -22,7 +22,6 @@ import org  # noqa: E402
 from chat_wake import HEADER  # noqa: E402
 
 HELD = 3
-LOOK_FIRST = 4
 NO_ANSWER = 5
 GUIDE_HITS = 3
 REPEAT_DAYS = 7
@@ -282,15 +281,12 @@ def ask(a, seat, seats):
         print(f"chat: asked already as {mid} by {q['from']}, not answered yet; nothing was posted")
     else:
         hits = guide_hits(question)
-        if hits and not a.post:
-            for _, head, body in hits:
-                print(f"{head}\n{body}")
-            print("chat: read these first; nothing was posted. None answers it: chat ask --post ...", file=sys.stderr)
-            return LOOK_FIRST
         seen = f"\n(guides seen: {', '.join(h[0] for h in hits)})" if hits else ""
         mid = send({"ch": "harness", "from": seat, "to": [], "kind": "ask", "text": question + seen, "hop": 0}, seats)
         if mid is None:
             return HELD
+        for _, head, body in hits:
+            print(f"{head}\n{body}")
     if not a.wait:
         return 0
     ans = wait_answer(mid, a.wait)
@@ -377,10 +373,10 @@ def main():
                                       "oldest first; marks nothing read")
     s.add_argument("words", help="the words (2 characters at least)")
     s.add_argument("--ch", help="one channel or @<seat>")
-    s = sub.add_parser("ask", help="ask the harness: a 7-day repeat prints its answer; guide hits print first "
-                                   "(exit 4, nothing posted); else posts to #harness and prints the id")
+    s = sub.add_parser("ask", help="ask the harness: a 7-day repeat prints its answer; else posts to #harness, "
+                                   "prints the id and the guides that match")
     s.add_argument("question", help="the question, or - to read it from stdin")
-    s.add_argument("--post", action="store_true", help="post even though guide hits exist (none answered it)")
+    s.add_argument("--post", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--wait", type=int, metavar="S", help="block up to S seconds on the answer (exit 5: none came)")
     s = sub.add_parser("answer", help="answer question <id> in #harness; wakes the seat that asked")
     s.add_argument("id", type=int, help="the question's id")

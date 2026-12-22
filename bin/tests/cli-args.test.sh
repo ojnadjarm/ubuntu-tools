@@ -11,7 +11,7 @@ SRC_TOOLS="${CLI_ARGS_TOOLS:-$HOME/projects/personal/ailearning/tools}"
 NODE="$(command -v node)"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 FH="$WORK/home"; STUBS="$WORK/stubs"; CALLS="$WORK/calls"; AL="$WORK/al"
-BASH_CLIS="moodle-keep ailearning-ci-daily pcbench-weekly maintenance-run sentinel-runaway guide"
+BASH_CLIS="moodle-keep ailearning-ci-daily maintenance-run sentinel-runaway guide"
 mkdir -p "$FH/agents/bin" "$FH/agents/KB/guides" "$STUBS" "$WORK/proc" "$WORK/projects" "$WORK/tmp"
 cp "$REAL_BIN/env.sh" "$REAL_BIN/fleetlib.sh" "$REAL_BIN/moodlelib.sh" "$FH/agents/bin/"
 for c in $BASH_CLIS; do cp "$SRC_BIN/$c" "$FH/agents/bin/"; done
@@ -19,11 +19,11 @@ for c in $BASH_CLIS; do cp "$SRC_BIN/$c" "$FH/agents/bin/"; done
 cat >"$STUBS/stub" <<'EOF'
 #!/bin/sh
 echo "${0##*/} $*" >>"$CLI_CALLS"
-case "${0##*/} $1" in "pcbench away") echo '{"present":true,"reasons":["fixture"]}' ;; curl*) echo 200 ;; esac
+case "${0##*/} $1" in curl*) echo 200 ;; esac
 exit 0
 EOF
 chmod +x "$STUBS/stub"
-for s in docker notify-owner node npm sudo apt-get dpkg pcbench pc systemctl curl logrotate rsync body-sandbox git; do
+for s in docker notify-owner node npm sudo apt-get dpkg pc systemctl curl logrotate rsync body-sandbox git; do
   ln -s stub "$STUBS/$s"
 done
 cp "$STUBS/stub" "$FH/agents/bin/notify-owner"
@@ -111,12 +111,6 @@ if [ "$rc" = 0 ] && [ ! -s "$CALLS" ] && grep -q '^would: v1 ' "$WORK/out" && [ 
   pass moodle-keep "moodle-keep --dry-run: would: lines per env, no docker, no dump"
 else fail moodle-keep "moodle-keep --dry-run: would: lines per env, no docker, no dump" "rc=$rc calls=$(calls)"; fi
 
-for _ in 1 2 3; do call bash "$FH/agents/bin/pcbench-weekly" --dry-run; done
-left=$(find "$FH/agents/bench" "$FH/agents/log" -type f 2>/dev/null | wc -l)
-if [ "$rc" = 0 ] && [ "$left" = 0 ] && ! grep -q notify-owner "$CALLS"; then
-  pass pcbench-weekly "pcbench-weekly --dry-run x3: no streak, no log, no push"
-else fail pcbench-weekly "pcbench-weekly --dry-run x3: no streak, no log, no push" "rc=$rc files=$left calls=$(calls)"; fi
-
 call bash "$FH/agents/bin/maintenance-run" --dry-run
 if { [ "$rc" = 0 ] || [ "$rc" = 3 ]; } && grep -q '^maintenance-run .*(dry-run)' "$WORK/out" \
    && [ ! -e "$FH/agents/maintenance/state/last-summary.txt" ] && [ ! -e "$FH/agents/maintenance/state/.lock" ] \
@@ -143,6 +137,6 @@ call bash "$FH/agents/bin/guide" --new my-thing
   || fail guide "guide --new my-thing: copies the template" "rc=$rc"
 
 echo
-echo "defects: ${#DEFECT[@]}/9${DEFECT[*]:+ (${!DEFECT[*]})}"
+echo "defects: ${#DEFECT[@]}/8${DEFECT[*]:+ (${!DEFECT[*]})}"
 [ "$bad" = 0 ] && echo "all cli-args fixtures pass" || echo "$bad FAILURES"
 [ "$bad" = 0 ]

@@ -12,11 +12,11 @@ ap.add_argument('--stats', action='store_true',
 ap.add_argument('--pc', action='store_true', help='pixel-vs-text look counts per session')
 ap.add_argument('--raw', action='store_true',
                 help='raw tool calls (op at command position) by class: covered, by-design, gap')
-ap.add_argument('--kind', choices=('agent', 'bench', 'interactive'),
-                help='only rows of one kind: rostered agent runs, pcbench trials, interactive sessions')
+ap.add_argument('--kind', choices=('agent', 'interactive'),
+                help='only rows of one kind: rostered agent runs, interactive sessions')
 ap.add_argument('--errors', action='store_true',
-                help='only failed calls (ok: false rows); pcbench trials and sandbox refusals hidden unless --all')
-ap.add_argument('--all', action='store_true', help='with --errors: keep pcbench trials and sandbox refusals')
+                help='only failed calls (ok: false rows); sandbox refusals hidden unless --all')
+ap.add_argument('--all', action='store_true', help='with --errors: keep sandbox refusals')
 ap.add_argument('--cluster', action='store_true',
                 help='failed calls grouped by the command that failed + the line naming the error (paths, ids, digits '
                      'folded), with the failure rate from the first call that logged an outcome')
@@ -646,9 +646,6 @@ for r in src:
     if a.kind and row_kind(r) != a.kind:
         continue
     if a.errors and not a.all:
-        if not a.kind and row_kind(r) == 'bench':
-            hidden['bench'] += r.get('ok') is False
-            continue
         if r.get('ok') is False and error_class(r) == 'guarded':
             hidden['sandbox'] += 1
             continue
@@ -665,7 +662,7 @@ PIXEL = re.compile(r'\bpc (?:shot|find|click-text)\b|\bpc wait [0-9]')
 TEXT = re.compile(r'\bpc (?:see|wait-for|tree|a11y-click)\b|\bpc win (?:list|focused)\b')
 
 def hidden_line():
-    return f"hidden: {hidden['bench']} bench, {hidden['sandbox']} sandbox (--all keeps them)"
+    return f"hidden: {hidden['sandbox']} sandbox (--all keeps them)"
 
 
 if a.cluster:

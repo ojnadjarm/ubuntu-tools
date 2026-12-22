@@ -85,14 +85,12 @@ o="$(HOME="$E" "$CLI" --raw 2>/dev/null)"; rc=$?
   ok || no "rc=$rc: $o"
 rm -rf "$E"
 
-# --- TSP-012: --kind agent|bench|interactive, from the row's agent field (bench also by cwd) ---
+# --- TSP-012: --kind agent|interactive, from the row's agent field ---
 K="$(mktemp -d)"; mkdir -p "$K/agents/log"
 kr() { printf '{"ts": "%s", "session": "%s", %s"tool": "Bash", "op": "pactl list", "summary": "pactl list && pc see"}\n' "$(now '-1 hour')" "$1" "$2"; }
-{ kr agnt0001 '"agent": "toolsmith", "cwd": "/w/agents/toolsmith", '
+{ kr agnt0001 '"agent": "keeper", "cwd": "/w/agents/keeper", '
   kr intr0001 '"agent": "", "cwd": "/w/agents", '
-  kr intr0002 '"cwd": "/w/agents", '
-  kr bnch0001 '"agent": "bench", "cwd": "/tmp/x", '
-  kr bnch0002 '"cwd": "/w/agents/bench/runs/r1/D01/new/0", '; } > "$K/agents/log/actions.jsonl"
+  kr intr0002 '"cwd": "/w/agents", '; } > "$K/agents/log/actions.jsonl"
 kl() { HOME="$K" "$CLI" "$@"; }
 
 t "--kind agent counts rostered agent runs only"
@@ -102,10 +100,6 @@ kl --raw --kind agent 2>/dev/null | grep -qE '^TOTAL +covered 1 .* of 1 raw call
 t "--kind interactive takes rows with an empty or missing agent"
 [ "$(kl --stats --kind interactive 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')" = "intr0001 intr0002 " ] &&
   ok || no "$(kl --stats --kind interactive 2>&1 | tr '\n' ' ')"
-
-t "--kind bench takes agent=bench and legacy bench/runs cwds"
-[ "$(kl --stats --kind bench 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')" = "bnch0001 bnch0002 " ] &&
-  ok || no "$(kl --stats --kind bench 2>&1 | tr '\n' ' ')"
 
 t "--kind composes with --pc and the plain view"
 { kl --pc --kind agent 2>/dev/null | grep -qE '^agnt0001 +0 +1 ' &&
@@ -118,12 +112,11 @@ t "hook: AGENT_NAME lands in the row's agent field (fake HOME + HARNESS_HOME)"
 HOOK="$BIN/../adapters/claude/hooks/audit-log.py"
 live="$HOME/agents/log/actions.jsonl"; n0=$(grep -c hook0001 "$live" 2>/dev/null)
 ev='{"tool_name": "Bash", "tool_input": {"command": "pactl list"}, "cwd": "/w", "session_id": "hook0001xx"}'
-printf '%s' "$ev" | env -u PCBENCH_RUN HOME="$K" HARNESS_HOME="$K/agents" AGENT_NAME=toolsmith python3 "$HOOK"
-printf '%s' "$ev" | env -u PCBENCH_RUN -u AGENT_NAME HOME="$K" HARNESS_HOME="$K/agents" python3 "$HOOK"
-printf '%s' "$ev" | HOME="$K" HARNESS_HOME="$K/agents" AGENT_NAME=toolsmith PCBENCH_RUN=r1 python3 "$HOOK"
+printf '%s' "$ev" | env HOME="$K" HARNESS_HOME="$K/agents" AGENT_NAME=keeper python3 "$HOOK"
+printf '%s' "$ev" | env -u AGENT_NAME HOME="$K" HARNESS_HOME="$K/agents" python3 "$HOOK"
 n1=$(grep -c hook0001 "$live" 2>/dev/null)
-[ "$(tail -3 "$K/agents/log/actions.jsonl" | jq -r '.agent' | tr '\n' ' ')" = "toolsmith  bench " ] && [ "$n0" = "$n1" ] &&
-  ok || no "$(tail -3 "$K/agents/log/actions.jsonl" | jq -c .agent | tr '\n' ' ') live $n0→$n1"
+[ "$(tail -2 "$K/agents/log/actions.jsonl" | jq -r '.agent' | tr '\n' ' ')" = "keeper  " ] && [ "$n0" = "$n1" ] &&
+  ok || no "$(tail -2 "$K/agents/log/actions.jsonl" | jq -c .agent | tr '\n' ' ') live $n0→$n1"
 rm -rf "$K"
 
 t "the other views still work"
@@ -276,7 +269,7 @@ rm -rf "$Q"
 F="$(mktemp -d)"; mkdir -p "$F/agents/log"
 HOOK="$BIN/../adapters/claude/hooks/audit-log.py"
 live="$HOME/agents/log/actions.jsonl"; n0=$(grep -c fail0001 "$live" 2>/dev/null)
-hk() { printf '%s' "$1" | env -u PCBENCH_RUN -u AGENT_NAME HOME="$F" HARNESS_HOME="$F/agents" "$HOOK"; }
+hk() { printf '%s' "$1" | env -u AGENT_NAME HOME="$F" HARNESS_HOME="$F/agents" "$HOOK"; }
 hk '{"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "true"}, "cwd": "/w", "session_id": "fail0001xx"}'
 hk '{"hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "tool_input": {"command": "echo probe; exit 3"}, "cwd": "/w", "session_id": "fail0001xx", "error": "Exit code 3 token=abc123secret '"$(head -c 400 /dev/zero | tr '\0' y)"'"}'
 hk '{"hook_event_name": "PostToolUse", "tool_name": "Read", "tool_input": {"file_path": "/w/a.md"}, "cwd": "/w", "session_id": "fail0001xx", "agent_id": "agt9876543", "agent_type": "worker"}'
@@ -374,28 +367,24 @@ t "-h documents --cluster"
 "$CLI" -h 2>&1 | grep -q -- '--cluster' && ok || no "no --cluster in usage"
 rm -rf "$C"
 
-# --- T468: --errors hides pcbench trials and sandbox refusals unless --all, and counts them ---
+# --- T468: --errors hides sandbox refusals unless --all, and counts them ---
 B="$(mktemp -d)"; mkdir -p "$B/agents/log"
 { printf '{"ts": "%s", "session": "b0", "tool": "Bash", "op": "ls", "summary": "ls", "ok": true}\n' "$(now '-1 hour')"
-  printf '{"ts": "%s", "session": "b1", "agent": "bench", "tool": "Bash", "op": "systemctl --user", "summary": "systemctl --user is-active pcbench-x", "ok": false, "error": "Exit code 3"}\n' "$(now '-1 hour')"
-  printf '{"ts": "%s", "session": "b2", "cwd": "/x/bench/runs/r1", "tool": "Bash", "op": "systemctl --user", "summary": "systemctl --user is-active pcbench-y", "ok": false, "error": "Exit code 3"}\n' "$(now '-1 hour')"
   printf '{"ts": "%s", "session": "b3", "agent": "code-review", "tool": "Bash", "op": "git push", "summary": "git push", "ok": false, "error": "Exit code 97\\ngit: refused inside the code-review sandbox"}\n' "$(now '-1 hour')"
   printf '{"ts": "%s", "session": "b4", "tool": "Bash", "op": "cat a", "summary": "cat /nope", "ok": false, "error": "Exit code 1\\ncat: /nope: No such file or directory"}\n' "$(now '-1 hour')"; } > "$B/agents/log/actions.jsonl"
 bl() { HOME="$B" "$CLI" "$@"; }
-t "--errors --cluster: bench and sandbox rows hidden, counted"
+t "--errors --cluster: sandbox rows hidden, counted"
 o="$(bl --errors --cluster 2>&1)"
-{ ! printf '%s\n' "$o" | grep -qE 'systemctl|refused' && printf '%s\n' "$o" | grep -q 'No such file' &&
-  printf '%s\n' "$o" | grep -q '^hidden: 2 bench, 1 sandbox' &&
+{ ! printf '%s\n' "$o" | grep -q 'refused' && printf '%s\n' "$o" | grep -q 'No such file' &&
+  printf '%s\n' "$o" | grep -q '^hidden: 1 sandbox' &&
   printf '%s\n' "$o" | tail -1 | grep -qE '^TOTAL 1 failed of 2 calls'; } && ok || no "$o"
 t "--errors (list): hidden line on stderr, list keeps the real failure only"
-{ [ "$(bl --errors 2>/dev/null | grep -c .)" = 1 ] && bl --errors 2>&1 >/dev/null | grep -q '^hidden: 2 bench, 1 sandbox'; } &&
+{ [ "$(bl --errors 2>/dev/null | grep -c .)" = 1 ] && bl --errors 2>&1 >/dev/null | grep -q '^hidden: 1 sandbox'; } &&
   ok || no "$(bl --errors 2>&1)"
-t "--errors --all keeps bench and sandbox rows, no hidden line"
+t "--errors --all keeps sandbox rows, no hidden line"
 o="$(bl --errors --cluster --all 2>&1)"
-{ printf '%s\n' "$o" | grep -qE '^ +2 +2 +2  systemctl · exit 3$' && printf '%s\n' "$o" | grep -q 'refused inside the code-review sandbox' &&
+{ printf '%s\n' "$o" | grep -q 'refused inside the code-review sandbox' &&
   ! printf '%s\n' "$o" | grep -q '^hidden:'; } && ok || no "$o"
-t "--errors --kind bench still shows bench failures"
-[ "$(bl --errors --kind bench 2>/dev/null | grep -c systemctl)" = 2 ] && ok || no "$(bl --errors --kind bench 2>&1)"
 rm -rf "$B"
 
 # --- T470: --tokens --by file: top 20 Read paths by result KB, with reads, sessions, re-reads, images ---

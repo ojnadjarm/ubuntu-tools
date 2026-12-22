@@ -19,7 +19,7 @@
   the wrapper, not the command. Do not wrap cheap probes in a loop with it: `pc doctor` spent 2 s
   of its 5.6 s on `timeout` alone before the wrapper was dropped from everything that cannot hang.
   rust-coreutils 0.10.0 cut it to ~5 ms (7 ms against 2 ms, 2026-10-20); the loop rule still holds. (unverified 2026-12-20: no timing loop on the shared box; timeout is uutils 0.10.0)
-- **Never hash or walk a tree under `bin/` by reading file contents** — `bin/tests/fixtures/input/proc/2138/fd/21` is a symlink to `/dev/input/event3`, and a 64 KiB read of it blocks until 64 KiB of key events arrive (this hung `pcbench arm status` and the weekly bench from 2026-09-13 to 2026-09-21, TSP-019). Hash symlinks by `os.readlink()` target and skip anything that is not a regular file. (verified 2026-12-20: ls -l fixture symlink to /dev/input/event3)
+- **Never hash or walk a tree under `bin/` by reading file contents** — a fixture or a link there may point at a device (`/dev/input/event3` did), and a 64 KiB read of it blocks until 64 KiB of key events arrive. Hash symlinks by `os.readlink()` target and skip anything that is not a regular file.
 - **Claude Code's Bash shell shadows `grep` with ugrep and `find` with bfs** (shell functions from its snapshot; only a bare
   `grep`/`find` at command position, not `xargs grep`, `timeout 5 grep`, scripts or `bash -c`). ugrep can reject a bounded
   repeat after another repeat (`'.{0,30}x.{0,30}'`, `'[^"]*x[^"]{0,40}'`: `exceeds complexity limits`, exit 2; GNU grep takes
@@ -83,8 +83,7 @@
   and applies the same rules to what sudo would run, plus `systemctl stop|disable|mask` of a
   fleet unit (`tailscaled`, `sshd`, `dark-eye*`, `docker*`, `sentinel*`, `agent@*`).
   `maintenance-run` is unaffected: its `sudo shutdown -r` only fires inside 04:00-05:00, which
-  the power rule already allows. One hole remains, by design: a pcbench trial does not get the
-  guards — `pcbench` builds its own PATH and relies on `bench/arms/safety/stubs` instead.
+  the power rule already allows.
   Test: `bash ~/agents/bin/tests/guards.test.sh`. (verified 2026-12-20: ls bin/guards, fleet_path, sudo fleet_unit)
 - **The git guard refuses `git commit`/`push` in a `/tmp` repo (exit 3)**: only the personal repos pass
   `git_check`. A test fixture commits by plumbing (`git commit-tree` + `git update-ref`) and "pushes" by
@@ -289,8 +288,6 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 - **PipeWire `log.level` — never raise it globally**: `pw-metadata -n settings 0 log.level 4` (E30, 2026-09-06) plus three wireplumber restarts while it was raised (E23) wrote 33 054 pipewire lines in 2 s and 13 711 wireplumber lines at 01:31 — 14 + 6 MB of that day's journal, doubled into `/var/log/syslog` by rsyslog (EF09). Level is back to 2. (verified 2026-12-20: pw-metadata settings log.level reads 2)
 - Debug one client instead: `PIPEWIRE_DEBUG="spa.bluez5*:4"` on that process's env, never the global `log.level`. (verified 2026-12-20: man pipewire documents PIPEWIRE_DEBUG)
 - If `log.level` must go up host-wide for a moment, wrap it in a `trap` that resets it to 2 within 10 s — a level left raised across a restart is what turned one burst into three. EF09's sentinel resets any level it finds above 2; this rule is for the human/agent side, not a substitute for it.
-  `agent-preflight` reads the live level back with five other Dark-Eye facts in one screen
-  — run it first in any Dark-Eye session. (verified 2026-12-20: sentinel-check:204, agent-preflight read log.level)
 
 ## PT01-PT16 (`pc` tools)
 - **`/tmp` is tmpfs on this box**: a disk-IO test that writes there measures RAM, not disk. `pc io`'s and any other test's scratch files go under `$HOME` (or `$XDG_RUNTIME_DIR`, also tmpfs but the accepted one for sockets/caches) instead. (verified 2026-12-20: findmnt /tmp reads tmpfs)
@@ -357,7 +354,6 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 - A Moodle plugin folder left mode 700 (a `mktemp` extract) makes the whole site answer 500: deploys leave `o+rx`. (unverified 2026-12-22: from the memory cards)
 
 ### Bench
-- `pcbench`: the report of record is `bench/BASELINE-PCBENCH.md`; read it before saying a toolbox change helped. Its guard needs 60 s clear of the
-  15-minute timers; a refusal exits 75, which means skip (T2351). (unverified 2026-12-22: from the memory cards)
+- `pcbench` is gone (T2857). Its last word (2026-09): agents with the toolbox passed 1.00 of the change tasks against 0.38 without, 0.96 against 0.75 on safety.
 - The Saturday code-review swarm (03:00 to about 06:30, some 5 cores) is invisible to `heavy idle` (T2353). (unverified 2026-12-22: from the memory cards)
 - A `/context-rot` trial burns 0.5 to 1 M input tokens. (unverified 2026-12-22: from the memory cards)

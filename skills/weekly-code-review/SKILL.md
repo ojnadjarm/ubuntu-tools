@@ -1,6 +1,6 @@
 ---
 name: weekly-code-review
-description: The weekly code-review swarm of the fleet (agent@code-review, Sat 03:00). Use to run, test, read, undo or change it, or bring back a retired tool or skill.
+description: The code-review swarm of the fleet (agent@code-review, by hand only). Use to run, test, read, undo or change it, or bring back a retired tool or skill.
 ---
 
 # weekly-code-review

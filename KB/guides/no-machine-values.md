@@ -9,7 +9,6 @@ bash ~/agents/bin/tests/no-machine-values.test.sh [<repo-dir>]
 echo '<new literal>' >> ~/.config/pc-harness/private-values
 ```
 
-- `bench/` is exempt: frozen evidence; its safety selftest names the real remote on purpose.
 - The `~/moodle-harness` copy of the guard is not byte-identical (its own `ok()`): fix both.
 
 Code: `bin/tests/no-machine-values.test.sh`

@@ -14,20 +14,12 @@
 # Hand notes about this one machine.
 /KB/machine.md
 
-# Old generated preamble copies: agent-run and pcbench build the preamble at run time (T2378, T2416).
-/bench/TRIAL-PREAMBLE.md
-
 # Per-agent runtime (BRIEF.md and agent.env are tracked, the rest is not; ci-fix's BRIEF.md is generated per run).
 */logs/
 */state/
 */REPORT.md
 /ci-fix/BRIEF.md
 */.lock
-
-# Benchmark data: 12 MB of run output and the two frozen arm copies.
-/bench/runs/
-/bench/arms/old/
-/bench/arms/new/
 
 # Python bytecode.
 __pycache__/
@@ -39,10 +31,6 @@ node_modules/
 # Planning artefacts: plans, tickets and spikes are pre-development, never part of the product.
 /PLAN-*.md
 /ubuntu-ai-first/
-/bench/PLAN-*.md
-/bench/tickets/
-/bench/spike/
-/bench/tasks/*/.state/
 
 # portfolio raw material: LinkedIn PDF, USB dump, .env files
 portfolio/incoming/
@@ -70,20 +58,9 @@ portfolio/incoming/
 /eye-relay/mcp-*.json
 /eye-relay/state
 
-# Agent run output: toolsmith proposals, backlog and dated reports; pcbench results.
-/toolsmith/proposals/*
-!/toolsmith/proposals/.gitkeep
-!/toolsmith/proposals/TSP-000-example.md
-/toolsmith/BACKLOG.md
-/toolsmith/PLAN-*.md
-/toolsmith/*-20*.md
+# The improve queue and its saved copies.
 /improve/queue/*
 /improve/saved/
-/bench/LAST.json
-/bench/BASELINE-*.md
-/bench/BASELINE-*.tsv
-/bench/QA-REPORT.md
-/improve/metrics.tsv
 
 # Build and screenshot output of the kits and ticket pages: rebuilt by `vite build` / tools/shot.mjs.
 /kits/**/dist/

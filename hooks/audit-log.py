@@ -119,7 +119,7 @@ def clip_error(e, head=100, tail=300):
 
 
 def record(tool, tool_input, cwd='', session='', agent='', ok=None, error='', agent_id='', agent_type=''):
-    """Append one audit line; agent: rostered name, 'bench', or '' (interactive). Never raises."""
+    """Append one audit line; agent: rostered name or '' (interactive). Never raises."""
     try:
         op, summary = summarise(tool, tool_input or {})
         rec = {

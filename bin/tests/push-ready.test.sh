@@ -86,7 +86,7 @@ ok "$([ "$(has "$out" 'tests/v.py')" = 0 ] && echo 1 || echo 0)" "token line mar
 s="$(PATH="${PATH#*:}" fixture shared)"
 mkdir -p "$s/tests/fixtures/p" && echo "0::/user.slice/user-$((4000 + 242)).slice/x $uid/bus" > "$s/tests/fixtures/p/cgroup"
 printf 'url http://%s:8070/\n' "$(hostname)" > "$s/host.txt"
-nmv="$(NO_MACHINE_VALUES_SKIP='^$' bash "$HERE/no-machine-values.test.sh" "$s" 2>&1 | awk '/^FAIL no machine values in /{on=1; next} on && /^ +[0-9]+ [^ ]/ {print $2}' | sort | tr '\n' ' ')"
+nmv="$(bash "$HERE/no-machine-values.test.sh" "$s" 2>&1 | awk '/^FAIL no machine values in /{on=1; next} on && /^ +[0-9]+ [^ ]/ {print $2}' | sort | tr '\n' ' ')"
 prm="$("$PR" "$s" 2>&1 | awk -F'\t' '$1 ~ /machine$/ {sub(/:.*/,"",$2); print $2}' | sort -u | tr '\n' ' ')"
 ok "$([ -n "$nmv" ] && [ "$nmv" = "$prm" ] && echo 1 || echo 0)" "no-machine-values and push-ready agree on a shared fixture ($nmv| $prm)"
 

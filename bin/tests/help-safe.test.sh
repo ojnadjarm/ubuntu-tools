@@ -18,13 +18,12 @@ while read -r p why; do [ -n "$p" ] && EXCEPT[$p]=$why; done <<'EOF'
 EOF
 
 EXTRA="install.sh discord-bot/install adapters/claude/install adapters/claude/uninstall adapters/claude/run
-  adapters/claude/merge-settings.py adapters/claude/memory-carrier adapters/codex/install adapters/opencode/install
-  adapters/opencode/uninstall adapters/opencode/run adapters/generic/run"
+  adapters/claude/merge-settings.py adapters/claude/memory-carrier adapters/generic/run"
 W=$(mktemp -d); STUBS="$W/stubs"; mkdir -p "$STUBS" "$W/res"
 printf '#!/bin/sh\necho "${0##*/} $*" >>"$HELP_SAFE_CALLS"\nexit 0\n' >"$STUBS/stub"; chmod +x "$STUBS/stub"
 STUBBED="systemctl docker notify-owner sudo curl git pactl wget ssh rsync tmux systemd-run loginctl journalctl pc claude gh
   npm npx ffmpeg blender godot notify-send paplay wpctl playerctl xdg-open nmcli bluetoothctl powerprofilesctl shutdown reboot
-  apt-get pkill killall kill agent-run agent-exec po-push chat eye opencode codex"
+  apt-get pkill killall kill agent-run agent-exec po-push chat eye"
 for s in $STUBBED; do ln -s stub "$STUBS/$s"; done
 run() { env HELP_SAFE_CALLS="$1" PATH="$STUBS:$PATH" LC_ALL=C timeout -k 1 5 "${@:2}" </dev/null; }
 

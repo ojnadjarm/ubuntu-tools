@@ -1,4 +1,4 @@
-"""prep: the run id and args.json for swarm.js (areas, focus, lenses, policy, seen findings, open items, toolsmith lane)."""
+"""prep: the run id and args.json for swarm.js (areas, focus, lenses, policy, seen findings, open items)."""
 import datetime as dt
 import glob
 import hashlib
@@ -8,13 +8,12 @@ import re
 import sys
 
 from .claims import claimed_by_others
-from .common import AREAS, AUDIT, BACKUPS, DATE, FIXTURE, HOME, QUEUE, RULES, RUNS, STATE, SWARM, TOOLSMITH, rel, run_dir, test_exists
+from .common import AREAS, AUDIT, BACKUPS, DATE, FIXTURE, HOME, QUEUE, RULES, RUNS, STATE, SWARM, rel, run_dir, test_exists
 from .evidence import usage
 from .policy import policy_rules
 from .report import SKIP_VERDICTS
 from .snapshot import SNAP_SKIP
 
-TOOLSMITH_CAP = 3
 SWEEP_EVERY = 4  # every 4th run reads whole areas; the others read changed files plus a rotation quarter
 QUARTERS = 4
 LENSES = [
@@ -62,31 +61,7 @@ def open_items():
             continue
         if re.search(r'^status:\s*(proposed|building|built|measuring)', text, re.M):
             titles.append(text.splitlines()[0].lstrip('# ').strip())
-    bl = os.path.join(TOOLSMITH, 'BACKLOG.md')
-    if os.path.isfile(bl):
-        for line in open(bl):
-            c = [x.strip() for x in line.split('|')]
-            if len(c) > 6 and re.fullmatch(r'TSP-\d+', c[2]) and c[5] in ('proposed', 'go', 'measuring'):
-                titles.append(f'{c[2]} — {c[3]}')
     return titles
-
-
-def toolsmith_backlog():
-    """Open auto-ok toolsmith proposals for the toolsmith lane: status go then proposed, lowest rank first, at most TOOLSMITH_CAP."""
-    rows = []
-    try:
-        lines = open(os.path.join(TOOLSMITH, 'BACKLOG.md')).readlines()
-    except OSError:
-        return []
-    for line in lines:
-        c = [x.strip() for x in line.split('|')]
-        if len(c) > 6 and c[1].isdigit() and re.fullmatch(r'TSP-\d+', c[2]) and c[4] == 'auto-ok' and c[5] in ('go', 'proposed'):
-            p = os.path.join(TOOLSMITH, 'proposals', c[2] + '.md')
-            if os.path.isfile(p):
-                accept = re.findall(r'^- measured by:\s*(.+)$', open(p, errors='replace').read(), re.M)
-                rows.append({'id': c[2], 'rank': int(c[1]), 'status': c[5], 'title': c[3], 'path': p,
-                             'accept': accept[-1] if accept else ''})
-    return sorted(rows, key=lambda r: (r['status'] != 'go', r['rank']))[:TOOLSMITH_CAP]
 
 
 def area_files(paths):
@@ -175,7 +150,6 @@ def cmd_prep(a):
                  for k, v in seen.items() if v.get('verdict') in SKIP_VERDICTS],
         'claimed': [p for _, p in claimed_by_others('')],
         'open_items': open_items(),
-        'toolsmith_backlog': toolsmith_backlog(), 'toolsmith_dir': TOOLSMITH,
         'audit': {'coverage_days': usage([])['coverage_days'], 'logs': sorted(glob.glob(AUDIT + '*'))},
         'fix_cap_per_area': int(os.environ.get('CR_FIX_CAP', '8')),
     }

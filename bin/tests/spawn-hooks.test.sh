@@ -98,13 +98,12 @@ cat >"$T/settings.json" <<'EOF'
  "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "keep-me"}]}]}}
 EOF
 python3 "$AG/adapters/claude/merge-settings.py" install "$T/settings.json" "$AG/adapters/claude/settings.fragment.json" '$HOME/agents' >/dev/null
-ev "fragment: SubagentStart spawn-context, PreToolUse Agent hooks wired, no retired one" 'python3 - "$T/settings.json" <<'"'"'EOF'"'"'
+ev "fragment: SubagentStart spawn-context, PreToolUse Agent hooks wired" 'python3 - "$T/settings.json" <<'"'"'EOF'"'"'
 import json, sys
 h = json.load(open(sys.argv[1]))["hooks"]
 cmds = lambda ev, m=None: [x["command"] for g in h[ev] if m is None or g.get("matcher") == m for x in g["hooks"]]
 assert "$HOME/agents/adapters/claude/hooks/spawn-context" in cmds("SubagentStart")
 assert cmds("PreToolUse", "Agent") == ["$HOME/agents/adapters/claude/hooks/agent-spawn-gate"]
-assert not [c for ev in h for c in cmds(ev) if __import__("os").path.realpath(__import__("os").path.expandvars(c.split()[0])).endswith("hooks/retired")]
 assert h["Stop"][0]["hooks"][0]["command"] == "keep-me"
 EOF'
 python3 -c 'import json,sys; f=json.load(open(sys.argv[1])); f.update(effortLevel="high", model="fable", autoMode={"on": False}); json.dump(f, open(sys.argv[2], "w"))' \

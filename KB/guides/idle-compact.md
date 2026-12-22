@@ -13,4 +13,4 @@ Not for headless runs (`adapters/claude/run` never resumes a session). Gates and
   Leftover text needs a human or the session itself.
 - Phone (Remote Control) typing is not in the pane; the registry `busy` status and the 2 s re-check cover it.
 
-Code: `bin/idle-compact`, `bin/orchlib.sh`, `bin/tests/idle-compact*.test.sh`, `orchestrator-pulse-wrap.test.sh`.
+Code: `bin/idle-compact`, `bin/orchlib.sh`, `bin/tests/idle-compact*.test.sh`.

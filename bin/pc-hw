@@ -99,11 +99,9 @@ mem_json() {
 }
 
 ## --- block (live) -----------------------------------------------------------
-# PC_HIDE_DEV: space-separated disk names left out (the pcbench arm hides the real sticks, TSP-075).
 block_json() {
   pc_cmd lsblk -J -o NAME,SIZE,TYPE,MOUNTPOINTS,MODEL,ROTA 2>/dev/null \
-    | jq -c --arg hide "${PC_HIDE_DEV:-}" '($hide | split(" ")) as $h
-        | .blockdevices | map(select(.type != "loop" and (.name as $n | $h | index([$n]) | not)))'
+    | jq -c '.blockdevices | map(select(.type != "loop"))'
 }
 
 ## --- sensors (live) -----------------------------------------------------------

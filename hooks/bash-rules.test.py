@@ -42,7 +42,7 @@ PRIVATE = [  # T2381: (command, 'deny'|'warn'|None, tool the message names)
     ('cat ~/.config/antigravity/credential-user-scope', 'deny', 'genai doctor'),
     ('jq .mem ~/memory/net/graph.private.json', 'deny', 'memory show'),
     ('cat "$HOME/.config/antigravity/credential-user-scope"', 'deny', 'genai doctor'),
-    ("jq .mem '/home/x/memory/net/graph.private.json'", 'deny', 'memory show'),
+    ("jq .mem '%s'" % os.path.expanduser('~/memory/net/graph.private.json'), 'deny', 'memory show'),
     ('git commit -m "never open ~/.config/antigravity" -- KB/x.md', None, ''),
     ('genai doctor; ls ~/.gemini/antigravity-cli/log', None, ''),
     ("memory net build && jq '.mem|length' ~/memory/net/graph.json", None, ''),

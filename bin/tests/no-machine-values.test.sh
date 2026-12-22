@@ -8,8 +8,6 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="${1:-$(git -C "$HERE" rev-parse --show-toplevel)}"
 CONF="${HARNESS_CONFIG:-$HOME/.config/pc-harness/config.env}"
 PRIV="${PRIVATE_VALUES:-$HOME/.config/pc-harness/private-values}"
-# Recorded history keeps its literals on purpose (frozen benchmark arms and trajectories).
-SKIP="${NO_MACHINE_VALUES_SKIP:-^bench/}"
 . "$HERE/lib/assert.sh"
 
 values() {
@@ -40,7 +38,7 @@ patterns() {
 # scan <dir> <patternfile>: prints "file:line:text" for every hit in a file git would push.
 scan() {
   (cd "$1" && git ls-files --cached --others --exclude-standard -z | tr '\0' '\n' | sort -u \
-     | grep -vE "$SKIP" | while IFS= read -r f; do
+     | while IFS= read -r f; do
          [ -L "$f" ] || [ ! -f "$f" ] && continue
          printf '%s\0' "$f"
        done | xargs -0 -r grep -nIiE -D skip -d skip -f "$2" 2>/dev/null)

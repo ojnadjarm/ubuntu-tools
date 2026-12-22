@@ -228,7 +228,7 @@ done
 for u in "$HARNESS_DIR"/units/*.timer "$HARNESS_DIR"/units/*.service "$HARNESS_DIR"/units/*.path; do
   n="$(basename "$u")"
   case "$n" in *@.*) continue;; esac
-  case " ${UNITS_OFF-orchestrator-pulse.timer} " in *" $n "*) skip "off $n"; continue;; esac
+  case " ${UNITS_OFF:-} " in *" $n "*) skip "off $n"; continue;; esac
   case "$n" in *.timer) roster_units="$roster_units $n";;
                  *) grep -q '^\[Install\]' "$u" && roster_units="$roster_units $n";;
   esac
@@ -249,7 +249,7 @@ done
 echo "5. adapter"
 agent="${HARNESS_AGENT:-}"
 if [ -z "$agent" ]; then
-  for c in claude codex gemini opencode; do command -v "$c" >/dev/null && { agent="$c"; break; }; done
+  command -v claude >/dev/null && agent=claude
   [ -n "$agent" ] && echo "  HARNESS_AGENT is unset; detected '$agent'"
 fi
 ad="$HARNESS_DIR/adapters/$agent/install"
@@ -276,7 +276,6 @@ if [ "$DEV" = 1 ]; then
   command -v shfmt >/dev/null || echo "  install with: sudo apt install shfmt"
   command -v lizard >/dev/null || echo "  install with: pipx install lizard"
   command -v jscpd >/dev/null || echo "  install with: npm install -g jscpd   (nvm node; not on PATH in non-login shells)"
-  echo "  metrics: bin/tests/qa-metrics.sh [--baseline]"
 fi
 
 ## 7. Verdict -----------------------------------------------------------------

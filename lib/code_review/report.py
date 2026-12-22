@@ -9,7 +9,7 @@ import subprocess
 import time
 
 from .backups import manifest, restore
-from .common import (AGENTS, BACKUPS, DATE, FIXTURE, HOME, ME, STATE, TOOLSMITH, TS_REL, absp, current_run, die, rel,
+from .common import (AGENTS, BACKUPS, DATE, FIXTURE, HOME, ME, STATE, absp, current_run, die, rel,
                      run_dir)
 
 _core = importlib.util.spec_from_file_location(
@@ -32,23 +32,8 @@ def read_or_none(p):
         return None
 
 
-def toolsmith_tamper(tid, run):
-    """Why a toolsmith lane broke append-only ('' if not): the proposal keeps its earlier lines, BACKLOG.md only status words."""
-    old_dir = os.path.join(BACKUPS, run, tid, 'files', TS_REL)
-    live_dir = TOOLSMITH
-    old, new = (read_or_none(os.path.join(d, 'proposals', tid + '.md')) for d in (old_dir, live_dir))
-    if old is None or new is None or not new.startswith(old):
-        return 'earlier lines of the proposal changed (or it was not backed up)'
-    old, new = (read_or_none(os.path.join(d, 'BACKLOG.md')) for d in (old_dir, live_dir))
-    cells = lambda line: [c for k, c in enumerate(line.split('|')) if k != 5]
-    if old is None or new is None or len(old.splitlines()) != len(new.splitlines()) or \
-            any(cells(a) != cells(b) for a, b in zip(old.splitlines(), new.splitlines())):
-        return 'BACKLOG.md changed beyond a status word (or it was not backed up)'
-    return ''
-
-
 def enforce(items, run):
-    """A 'fixed' item counts only with a VERIFIED backup (and, for a toolsmith item, append-only edits); else restored."""
+    """A 'fixed' item counts only with a VERIFIED backup; else restored."""
     for i in items:
         if i.get('merged_into') or i.get('verdict') != 'confirmed':
             continue
@@ -57,8 +42,6 @@ def enforce(items, run):
         if i.get('status') == 'fixed':
             if not os.path.exists(os.path.join(base, 'VERIFIED')):
                 why = f'no verified test record (code-review tests {i.get("id")} after)'
-            elif i.get('kind') == 'toolsmith':
-                why = toolsmith_tamper(str(i.get('id')), run)
         if why:
             restored = ''
             if os.path.isfile(os.path.join(base, 'MANIFEST.tsv')) and not os.path.exists(os.path.join(base, 'RESTORED')):
@@ -230,7 +213,7 @@ def commit_fixes(run):
         if not paths:
             continue
         title = re.sub(r'\s+', ' ', str(i.get('title') or ''))[:100]
-        msg = f'{i["id"]}: {title}' if i.get('kind') == 'toolsmith' else f'code-review {run} {i["id"]}: {title}'
+        msg = f'code-review {run} {i["id"]}: {title}'
         if new:
             git('add', '--', *new)
         if git('commit', '-q', '-m', msg, '--', *paths).returncode:

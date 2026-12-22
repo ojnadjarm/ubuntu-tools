@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# T588: claude/merge-settings.py, claude/uninstall, codex/install, codex/audit-from-stream and
-# gemini/audit-from-stream against fixtures (fixtures/adapters/) in a throwaway HOME.
+# T588: claude/merge-settings.py, claude/uninstall and claude/run against fixtures (fixtures/adapters/) in a throwaway HOME.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/assert.sh"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -66,41 +65,6 @@ echo '{' >"$S"
 "$A/claude/uninstall" >"$tmp/uninstall.out" 2>&1
 is "claude/uninstall exits 1 when merge-settings.py fails" "$?" 1
 cp "$F/settings.json" "$S"
-
-# codex/install in a fixture HOME: links skills with a SKILL.md, skips the rest, rerun is a no-op.
-mkdir -p "$H/agents/skills/noskill"
-"$A/codex/install" >/dev/null 2>&1
-is "codex/install exits 0" "$?" 0
-is "codex/install links SKILL.md into ~/.agents/skills" \
-  "$(readlink -f "$H/.agents/skills/fleetskill/SKILL.md")" "$H/agents/skills/fleetskill/SKILL.md"
-[ ! -e "$H/.agents/skills/noskill" ] && ok "codex/install skips a dir without SKILL.md" \
-  || nok "codex/install skips a dir without SKILL.md" "noskill linked"
-is "codex/install second run prints no changes" "$("$A/codex/install" 2>&1)" "codex adapter: no changes"
-
-# audit-from-stream: the row schema hooks/audit-log.py writes; malformed and non-tool lines skipped, rc 0.
-mkdir -p "$tmp/ref"
-echo '{"tool":"Bash","input":{"command":"ls"},"cwd":"/c","session":"s","agent":"a"}' \
-  | HARNESS_HOME="$tmp/ref" python3 "$ROOT/hooks/audit-log.py"
-keys="$(jq -c 'keys' "$tmp/ref/log/actions.jsonl")"
-is "audit-log.py reference row has the documented keys" "$keys" '["agent","cwd","op","session","summary","tool","ts"]'
-for agent in codex gemini; do
-  hh="$tmp/$agent"; log="$hh/log/actions.jsonl"
-  HARNESS_HOME="$hh" PWD=/env/cwd AGENT_SESSION_ID=envsess12345 AGENT_NAME=t588 \
-    python3 "$A/$agent/audit-from-stream" <"$F/$agent.jsonl" 2>"$tmp/$agent.err"
-  is "$agent/audit-from-stream exits 0 on a stream with a malformed line" "$?" 0
-  [ -s "$tmp/$agent.err" ] && nok "$agent/audit-from-stream is silent on stderr" "$(head -2 "$tmp/$agent.err")"
-  is "$agent/audit-from-stream rows share audit-log.py's keys" "$(jq -c 'keys' "$log" | sort -u)" "$keys"
-  is "$agent/audit-from-stream writes no ok key" "$(jq -c '.ok' "$log" | sort -u)" null
-done
-is "codex/audit-from-stream: 3 tool events, 4 other lines skipped" "$(wc -l <"$tmp/codex/log/actions.jsonl")" 3
-is "codex/audit-from-stream rows" "$(jq -c '[.tool,.op,.summary,.cwd,.session,.agent]' "$tmp/codex/log/actions.jsonl")" \
-'["Bash","git status","git status --short","/work/repo","codex-se","t588"]
-["Read","Read README.md","/work/repo/README.md","/env/cwd","envsess1","t588"]
-["Bash","not json","not json at all","/env/cwd","envsess1","t588"]'
-is "gemini/audit-from-stream: 2 tool events, 3 other lines skipped" "$(wc -l <"$tmp/gemini/log/actions.jsonl")" 2
-is "gemini/audit-from-stream rows" "$(jq -c '[.tool,.op,.summary,.cwd,.session,.agent]' "$tmp/gemini/log/actions.jsonl")" \
-'["Bash","ls -la","ls -la /tmp","/work/g","gemini-s","t588"]
-["Grep","Grep TODO","TODO","/env/cwd","envsess1","t588"]'
 
 # claude/run (T1546-G1): a stub `claude` sees no PASSWORD/TOKEN/SECRET name unless AGENT_ENV_KEEP lists it.
 mkdir -p "$tmp/bin"

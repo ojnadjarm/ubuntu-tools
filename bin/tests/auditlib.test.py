@@ -93,7 +93,7 @@ classes = (cls('grep -rn x .', 'Exit code 97\nleftover'),
            cls('ls; which eye-tap claims', 'Exit code 1'),
            cls('grep -q foo bar.txt', 'Exit code 1'),
            cls('ls; [ -f /x ]', 'Exit code 1'),
-           cls('bash ~/agents/bin/tests/pulse-5h-reset.test.sh', 'Exit code 1\nFAIL — got 3'),
+           cls('bash ~/agents/bin/tests/pc-mem.test.sh', 'Exit code 1\nFAIL — got 3'),
            cls('grep -q foo bar.txt', 'Exit code 2\ngrep: bar.txt: No such file or directory'),
            cls('bash build.sh', 'Exit code 1\nFAIL — got 3'),
            cls('python3 f.py', 'Exit code 1\nKeyError: x'))
@@ -123,12 +123,12 @@ check('hook: 2 KB failure keeps head + tail error, … marker',
 check('hook: clipped error still clusters on the tail', auditlib.error_cluster(got[0]) == 'make · exit 1 · FATAL: disk quota exceeded', auditlib.error_cluster(got[0]))
 check('hook: successful call has no error field', got[1].get('ok') is True and 'error' not in got[1], got[1])
 
-for tool, old in (('agents-log', 'def log_files'), ('toolsmith-inputs', 'def read_log')):
+for tool, old in (('agents-log', 'def log_files'),):
     src = open(os.path.join(BIN, tool)).read()
     check(f'{tool} uses auditlib, no own rotation reader',
           'rotated_rows' in src and old not in src, tool)
 
-for tool in ('toolsmith-inputs', 'agent-verify', 'pc-failures'):
+for tool in ('pc-failures',):
     src = open(os.path.join(BIN, tool)).read()
     check(f'{tool} uses auditlib, no own age map or jsonl reader',
           "'m': 60" not in src and 'gzip.open' not in src and 'from auditlib import' in src, tool)

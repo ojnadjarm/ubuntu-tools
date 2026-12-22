@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T2378: agent-run and pcbench build the preamble from AGENTS.md at run time; no generated copy is tracked.
+# T2378: agent-run builds the preamble from AGENTS.md at run time; no generated copy is tracked.
 # Sandbox only: HOME is a temp dir, agent-run runs --dry-run (no model, no lock, no logs).
 # PREAMBLE_TEST_ROOT: the harness tree under test (default this repo); PREAMBLE_ALLOW: the tracked-copy allowlist.
 set -uo pipefail
@@ -12,11 +12,10 @@ no() { echo "FAIL — $1"; fail=1; }
 
 SB="$(mktemp -d)"
 trap 'rm -rf "$SB"' EXIT
-mkdir -p "$SB/agents/bin" "$SB/agents/bench" "$SB/agents/demo"
+mkdir -p "$SB/agents/bin" "$SB/agents/demo"
 cp "$ROOT/bin/agent-run" "$ROOT/bin/fleetlib.sh" "$ROOT/bin/env.sh" "$SB/agents/bin/"
 printf '# head\n' >"$SB/agents/AGENT-PREAMBLE.head.md"
 printf '# Fleet contract fixture\n' >"$SB/agents/AGENTS.md"
-printf 'trial head\n' >"$SB/agents/bench/TRIAL-PREAMBLE.head.md"
 printf 'do nothing\n' >"$SB/agents/demo/BRIEF.md"
 dry() { env -i HOME="$SB" PATH=/usr/bin:/bin bash "$SB/agents/bin/agent-run" --dry-run demo 2>&1; }
 
@@ -34,16 +33,6 @@ t "missing AGENTS.md: refused, exit 1"
 mv "$SB/agents/AGENTS.md" "$SB/agents/AGENTS.off"
 out="$(dry)"; rc=$?; mv "$SB/agents/AGENTS.off" "$SB/agents/AGENTS.md"
 [ "$rc" = 1 ] && grep -q 'cannot build the preamble' <<<"$out" && ok || no "rc=$rc $out"
-
-t "pcbench trial preamble = head + AGENTS.md + trial head"
-got="$(HOME="$SB" python3 - "$ROOT/bin/pcbench" <<'EOF'
-import sys
-from importlib.machinery import SourceFileLoader
-sys.stdout.write(SourceFileLoader("pcbench", sys.argv[1]).load_module().trial_preamble())
-EOF
-)"
-[ "$got" = "$(cat "$SB/agents/AGENT-PREAMBLE.head.md" "$SB/agents/AGENTS.md" "$SB/agents/bench/TRIAL-PREAMBLE.head.md")" ] \
-  && ok || no "$got"
 
 t "no tracked generated copy of AGENTS.md (allowlist: ${ALLOW:-none})"
 head1="$(head -1 "$ROOT/AGENTS.md")"

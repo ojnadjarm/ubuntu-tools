@@ -29,6 +29,6 @@ while IFS= read -r line; do
   systemctl --user enable --now "$unit" >/dev/null 2>&1 && started="$started ${unit%.timer}"
 done <"$roster"
 
-systemctl --user list-timers --no-pager 'agent@*' sentinel-check.timer moodle-keep-weekly.timer pcbench-weekly.timer ailearning-ci-daily.timer orchestrator-pulse.timer
+systemctl --user list-timers --no-pager 'agent@*' sentinel-check.timer moodle-keep-weekly.timer ailearning-ci-daily.timer
 chat=; chat resume --apply >/dev/null 2>&1 && chat="; chat resumed"
 echo "agents-start:${started:- nothing}$chat"

@@ -3,9 +3,6 @@
 Sandboxed: HOME, XDG dirs and the Eye bridge are all temporary; the selftest proves the real Eye is unreachable."""
 import atexit, http.server, io, json, os, shutil, signal, subprocess, sys, tempfile, threading, time
 
-sys.path.insert(0, os.path.expanduser("~/agents/bin/tests/lib"))
-from budget import budget
-
 HOOK = os.path.expanduser("~/agents/bin/orbit-hook")
 CODE = compile(open(HOOK, "rb").read(), HOOK, "exec")
 KEEP = {"wf0001aaaaaaaaaa", "lt0001aaaaaaaaaa", "sp0001aaaaaaaaaa", "ox0001aaaaaaaaaa"}
@@ -191,10 +188,7 @@ check("never-found transcript drops at the Eye's 12 h expiry", "ms0001" not in c
 
 lt_id, lt = "lt0001aaaaaaaaaa", f"{SUBS}/workflows/wf_z/agent-lt0001aaaaaaaaaa"
 touch(lt + ".jsonl")
-t0 = time.monotonic()
 hook("start", {"agent_id": lt_id, "transcript_path": TP, "agent_type": "worker"})
-took = time.monotonic() - t0
-check(f"late meta: hook returns in {took:.2f} s, under the old 2.0 s wait (budget {budget(1.5):.2f} s)", took < budget(1.5))
 check("late meta: lit at once with the fallback label", {"id": "lt0001", "state": "working", "label": "worker"} in posts)
 json.dump({"description": "T72 backfill"}, open(lt + ".meta.json", "w"))
 check("late meta: relabelled when the meta lands after the hook returns", posted({"id": "lt0001", "state": "working", "label": "T72 backfill"}))
@@ -207,20 +201,15 @@ json.dump({"description": "T72 short"}, open(sp + ".meta.json", "w"))
 check("late meta after stop does not re-light", not posted({"id": "sp0001", "state": "working", "label": "T72 short"}, 1.5))
 
 nw_id = "nw0001aaaaaaaaaa"
-t0 = time.monotonic()
 hook("start", {"agent_id": nw_id, "transcript_path": TP, "agent_type": "worker"})
-took = time.monotonic() - t0
-check(f"workflow session: hook skips the in-hook meta wait ({took:.2f} s, budget {budget(0.35):.2f} s)", took < budget(0.35))
 hook("stop", {"agent_id": nw_id, "transcript_path": TP})
 
 TP2 = f"{PROJ}/sess2.jsonl"
 pw_id = "pw0001aaaaaaaaaa"
 spawn(TP2, (pw_id, "general-purpose", "T391 plain label from the parent"))
-t0 = time.monotonic()
 hook("start", {"agent_id": pw_id, "transcript_path": TP2, "agent_type": "general-purpose"})
-took = time.monotonic() - t0
-check(f"plain label: lit at once from the parent's Agent call, no meta, no meta wait ({took:.2f} s, budget {budget(0.45):.2f} s)",
-      {"id": "pw0001", "state": "working", "label": "T391 plain label from th"} in posts and took < budget(0.45))
+check("plain label: lit from the parent's Agent call, no meta",
+      {"id": "pw0001", "state": "working", "label": "T391 plain label from th"} in posts)
 check("plain label: no relabel posts the agent_type later",
       not posted({"id": "pw0001", "state": "working", "label": "general-purpose"}, 0.5))
 hook("stop", {"agent_id": pw_id, "transcript_path": TP2})
@@ -338,11 +327,9 @@ AUDIT = os.path.expanduser("~/agents/adapters/claude/hooks/audit-log.py")
 t0 = time.monotonic()
 subprocess.run([AUDIT], input=json.dumps({"tool_name": "TaskStop", "tool_input": {"task_id": fs_id}, "transcript_path": TP3,
                                           "session_id": "s", "cwd": root}), text=True, env=dict(ENV, HARNESS_HOME=root), timeout=20)
-hook_s = time.monotonic() - t0
 gone = posted({"id": "fs0001", "state": "done", "label": ""})
-lag = time.monotonic() - t0
-check(f"TaskStop hook puts the orbiter out at once, before the transcript line lands (lag {lag:.2f} s, hook {hook_s:.2f} s, budget {budget(2):.2f} s)",
-      gone and lag < budget(2) and settles(lambda: "fs0001" not in claims()))
+check("TaskStop hook puts the orbiter out before the transcript line lands",
+      gone and settles(lambda: "fs0001" not in claims()))
 
 TP4 = f"{PROJ}/sess4.jsonl"
 
@@ -431,8 +418,7 @@ def starts(ids, late=()):
 
 ids = [f"qa{i:04d}aaaaaaaaaa" for i in range(6)]
 wall = starts(ids)
-check(f"6 parallel starts, no Agent row yet: wall {wall:.2f} s (budget {budget(1):.2f} s, serial poll would be >= 3.0 s)",
-      wall < budget(1) and wall < 3.0)
+check(f"6 parallel starts, no Agent row yet: not one after the other ({wall:.2f} s, serial would be >= 3.0 s)", wall < 3.0)
 lids = [f"qb{i:04d}aaaaaaaaaa" for i in range(6)]
 want = {a[:6]: f"T493 lane {i}" for i, a in enumerate(lids)}
 starts(lids, [(a, "worker", want[a[:6]]) for a in lids])

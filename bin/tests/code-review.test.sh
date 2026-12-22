@@ -72,7 +72,7 @@ cp "$BIN"/{env.sh,code-review,code-review-netproxy,auditlib.py} "$RL/agents/bin/
 cp -r "$ROOT/lib" "$RL/agents/lib"; cp "$ROOT/hooks/audit-log.py" "$RL/agents/hooks/"
 for b in notify-owner plan-publish; do printf '#!/bin/sh\nexit 0\n' >"$RL/agents/bin/$b"; chmod +x "$RL/agents/bin/$b"; done
 real_runs="$(ls -A "$CODE_REVIEW_PAPERS/runs" 2>/dev/null | wc -l)"
-out="$(env -u AGENT_WORK -u FLEET_BACKUPS_DIR -u TOOLSMITH_PAPERS -u IMPROVE_PAPERS -u CODE_REVIEW_PAPERS -u ASR_CORPUS \
+out="$(env -u AGENT_WORK -u FLEET_BACKUPS_DIR -u IMPROVE_PAPERS -u CODE_REVIEW_PAPERS -u ASR_CORPUS \
   -u HARNESS_ENV_LOADED HOME="$RL" HARNESS_CONFIG="$RL/none" timeout 60 bash "$BIN/code-review-sandbox" -- \
   python3 "$RL/agents/bin/code-review" prep 2>"$WORK/rl.err")"
 { [ -f "$out" ] && case "$out" in "$RL/agent-work/code-review/runs/"*/args.json) true ;; *) false ;; esac &&
@@ -174,9 +174,9 @@ t "agents-stop stops agent@code-review service and timer"
 frun agents-stop >/dev/null 2>&1
 grep -q 'stop agent@code-review.service' "$CALLS" && grep -q 'stop agent@code-review.timer' "$CALLS" && ok || no "$(cat "$CALLS")"
 
-t "agents-start re-enables agent@code-review.timer from KB/orchestrator.md"
+t "agents-start enables the roster, not the review marked (disabled)"
 : >"$CALLS"; frun agents-start >/dev/null 2>&1
-grep -q '^systemctl --user enable --now agent@code-review.timer$' "$CALLS" && ok || no "$(grep enable "$CALLS")"
+grep -q 'enable --now sentinel-check.timer$' "$CALLS" && ! grep -q 'enable --now agent@code-review' "$CALLS" && ok || no "$(grep enable "$CALLS")"
 
 t "agent.env: Sat 03:00 schedule valid, Workflow tool, sandbox wrap with --post"
 ( . "$CR/agent.env"; systemd-analyze calendar "$SCHEDULE" >/dev/null 2>&1 && [ "$SCHEDULE" = "Sat *-*-* 03:00" ] &&
@@ -257,14 +257,14 @@ H="$WORK/home"; export CR_HOME="$H" CR_DATE=2026-09-26
 
 t "policy: bin edit, backups/research/containment forbidden, harness review-only"
 got="$(cr policy "$H/agents/bin/x" "$H/agents/backups/x" "$H/agent-work/backups/x" "$H/agent-work/research/x" "$H/moodle-harness/x" "$H/CLAUDE.md" \
-  "$H/agents/bin/code-review-sandbox" "$H/agents/bin/guards/git" "$H/agents/.git/index" "$H/agent-work/toolsmith/BACKLOG.md" | cut -f1 | tr '\n' ' ')"
-[ "$got" = "edit forbidden forbidden forbidden review-only forbidden forbidden forbidden forbidden edit " ] && ok || no "$got"
+  "$H/agents/bin/code-review-sandbox" "$H/agents/bin/guards/git" "$H/agents/.git/index" | cut -f1 | tr '\n' ' ')"
+[ "$got" = "edit forbidden forbidden forbidden review-only forbidden forbidden forbidden forbidden " ] && ok || no "$got"
 
 t "policy: owner-go paths (units, hooks, installer, guards) review-only"
 got="$(cr policy "$H/agents/units/x.timer" "$H/agents/hooks/x" "$H/agents/install.sh" "$H/agents/uninstall.sh" \
   "$H/agents/git-guard/x" "$H/agents/bin/work-repo-guard" "$H/agents/bin/protected" "$H/agents/bin/protectedlib.py" \
-  "$H/agents/toolsmith/BRIEF.md" "$H/agents/bin/protected-x" | cut -f1 | tr '\n' ' ')"
-[ "$got" = "review-only review-only review-only review-only review-only review-only review-only review-only review-only edit " ] && ok || no "$got"
+  "$H/agents/bin/protected-x" | cut -f1 | tr '\n' ' ')"
+[ "$got" = "review-only review-only review-only review-only review-only review-only review-only review-only edit " ] && ok || no "$got"
 
 t "usage: 0 uses of old-sweeper, >0 of disk-report, coverage >= 28 d"
 u="$(cr usage old-sweeper disk-report)"
@@ -358,7 +358,7 @@ out="$(CR_HOME="$WORK/state/fx/h" cr refs "$WORK/state/fx/h/agents/bin/old-sweep
 grep -q '^.config/systemd/user/sweep.service:1$' <<<"$out" && ok || no "$out"
 rm -rf "$WORK/state"
 
-t "queue-new: reserves CR-001 with the improve-gate header"
+t "queue-new: reserves CR-001 with its header"
 q="$(cr queue-new 'demo item')"
 { [ "$(basename "$q")" = CR-001.md ] && head -1 "$q" | grep -q '^# CR-001 — demo item' && grep -q '^class: owner-go' "$q"; } && ok || no "$q"
 rm -f "$q"
@@ -593,43 +593,6 @@ PY
 )"
 grep -qF -- "$want" "$f" && [ "$(grep -o '<redacted>' <<<"$want" | wc -l)" = 3 ] && ! grep -q 'abcdef123456\|ghp_\|eyJhb' "$f" && ok ||
   no "want '$want' in: $(grep leak -A2 "$f")"
-
-# Toolsmith lane (TSP-029): fixture BACKLOG.md and proposals in the fixture home only.
-TS="$H/agent-work/toolsmith"; mkdir -p "$TS/proposals"
-cat >"$TS/BACKLOG.md" <<'EOF'
-| rank | id | title | class | status | metric before → target | sessions | score |
-|---|---|---|---|---|---|---|---|
-| 1 | TSP-101 | needs the owner | owner-go | proposed | x → y | 1 | 9 |
-| 2 | TSP-102 | vetoed | auto-ok | hold | x → y | 1 | 9 |
-| 3 | TSP-103 | open and scoped | auto-ok | proposed | x → y | 1 | 6 |
-| 4 | TSP-104 | owner said go | auto-ok | go | x → y | 1 | 6 |
-| - | TSP-000 | example (reference only) | auto-ok | proposed | x → y | 1 | - |
-EOF
-for i in 101 102 103 104 000; do printf '# TSP-%s\n\n## Success check\n- metric: m\n- measured by: `grep -c x f%s`\n' "$i" "$i" >"$TS/proposals/TSP-$i.md"; done
-
-t "prep: toolsmith lane takes auto-ok go rows first, then proposed (not owner-go, hold, example)"
-targs="$(cr prep 2>/dev/null)"; RUN3="$(cat "$H/agents/code-review/state/current-run")"
-[ "$(jq -c '[.toolsmith_backlog[] | [.id, .status, .path, .accept]]' "$targs")" = "[[\"TSP-104\",\"go\",\"$TS/proposals/TSP-104.md\",\"\`grep -c x f104\`\"],[\"TSP-103\",\"proposed\",\"$TS/proposals/TSP-103.md\",\"\`grep -c x f103\`\"]]" ] &&
-  ok || no "$(jq -c '.toolsmith_backlog' "$targs")"
-
-t "swarm: one toolsmith lane per backlog item, result carries it as kind toolsmith"
-tmock="$(node "$BIN/tests/fixtures/code-review/swarm-mock.mjs" "$CR/swarm.js" "$targs" 2>>"$WORK/mock.err")"
-{ [ "$(jq -c '[.calls[] | select(startswith("toolsmith:"))]' <<<"$tmock")" = '["toolsmith:TSP-104","toolsmith:TSP-103"]' ] &&
-  [ "$(jq -r '.res.items[] | select(.id == "TSP-103") | [.kind, .verdict, .status] | join("/")' <<<"$tmock")" = toolsmith/confirmed/fixed ]; } &&
-  ok || no "$(jq -c '.calls' <<<"$tmock" | head -c 300)"
-
-t "finish: toolsmith append + status flip kept; a changed earlier line is restored"
-BR3="$H/agent-work/backups/code-review/$RUN3"
-tsb() { cr backup "TSP-$1" "$TS/proposals/TSP-$1.md" "$TS/BACKLOG.md" >/dev/null; : >"$BR3/TSP-$1/VERIFIED"; }
-tsb 103; printf '\n## Result\nlanded\n' >>"$TS/proposals/TSP-103.md"; sed -i 's/| auto-ok | proposed | x → y | 1 | 6 |/| auto-ok | measuring | x → y | 1 | 6 |/' "$TS/BACKLOG.md"
-tsb 101; sed -i 's/^- metric: m$/- metric: rewritten/' "$TS/proposals/TSP-101.md"
-jq -c '{found: 2, items: [.res.items[] | select(.id == "TSP-103")] + [.res.items[] | select(.id == "TSP-103") | .id = "TSP-101" | .key = "toolsmith|tsp-101"]}' \
-  <<<"$tmock" >"$H/agent-work/code-review/runs/$RUN3/result.json"
-cr finish >/dev/null
-{ grep -q '^## Result' "$TS/proposals/TSP-103.md" && grep -q '| TSP-103 | open and scoped | auto-ok | measuring |' "$TS/BACKLOG.md" &&
-  grep -q '^- metric: m$' "$TS/proposals/TSP-101.md" && [ -f "$BR3/TSP-101/RESTORED" ] && [ ! -f "$BR3/TSP-103/RESTORED" ] &&
-  grep -q 'earlier lines of the proposal changed' "$H/agent-work/code-review/runs/$RUN3/findings.md"; } && ok ||
-  no "$(grep -A1 TSP-10 "$H/agent-work/code-review/runs/$RUN3/findings.md" | head -c 400)"
 
 t "snapshot/snapdiff: equal trees rc 0, one changed byte rc 1"
 cr snapshot "$WORK/a.json" "$H/agents/bin" >/dev/null; cr snapshot "$WORK/b.json" "$H/agents/bin" >/dev/null

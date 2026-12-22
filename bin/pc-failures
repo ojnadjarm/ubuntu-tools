@@ -16,7 +16,7 @@ One read-only screen of what failed in the window (default 24h; 30m, 6h, 7d):
           healed (json key creative_healed with healed_at; --all lists it as `healed <time>`); a fleet
           nightly red whose log ends in a green `recheck` line is healed the same way (json key ci_healed)
   crash   /var/crash/*.crash written in the window
-  audit   ~/agents/log/actions.jsonl (+ rotations) failed tool calls / calls with an outcome; bench, sandbox hidden
+  audit   ~/agents/log/actions.jsonl (+ rotations) failed tool calls / calls with an outcome; sandbox refusals hidden
   need    open "need you" pushes (pc need)
   check   red ticket CHECKs: $AGENT_WORK/evidence/*/check.json last run in the window
 Units of protected projects (PC_NOT_OURS, else `protected ere unit`) are tagged `protected`."""
@@ -264,16 +264,13 @@ def crashes(since):
 
 
 def audit(since):
-    """Failed tool calls in the window from the live log and its rotations; bench rows and sandbox refusals are `hidden`."""
+    """Failed tool calls in the window from the live log and its rotations; sandbox refusals are `hidden`."""
     sys.path.insert(0, BIN)
-    from auditlib import rotated_rows, row_stamp, row_kind, error_class
+    from auditlib import rotated_rows, row_stamp, error_class
     calls = failed = 0
-    hidden = {'bench': 0, 'sandbox': 0}
+    hidden = {'sandbox': 0}
     for r in rotated_rows(f'{HOME}/agents/log/actions.jsonl', since):
         if 'ok' not in r or (row_stamp(r) or 0) < since:
-            continue
-        if row_kind(r) == 'bench':
-            hidden['bench'] += r['ok'] is False
             continue
         if r['ok'] is False and error_class(r) == 'guarded':
             hidden['sandbox'] += 1
@@ -347,7 +344,7 @@ def table(d, every=False):
     a = d['audit']
     h = a.get('hidden', {})
     rows.append(('audit', 'tool calls failed', a['failed'], '-', f"{a['rate'] * 100:.1f}% of {a['calls']}"
-                 f"; hidden {h.get('bench', 0)} bench, {h.get('sandbox', 0)} sandbox"))
+                 f"; hidden {h.get('sandbox', 0)} sandbox"))
     rows += [('error', k, 0, '-', v) for k, v in d['errors'].items()]
     w = max(len(r[1]) for r in rows)
     print(f"{'SOURCE':<6} {'WHAT':<{w}} {'N':>4} {'LAST':<11}  NOTE   (since {stamp(d['since'])})")

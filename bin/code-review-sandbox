@@ -3,7 +3,7 @@
 # (bwrap): the whole home read-only, writable only where the swarm may write; no network except the Claude API (through
 # code-review-netproxy); no D-Bus, systemd, docker, ssh-agent or tmux sockets; secrets and the voice corpus hidden; its own
 # pid namespace, so nothing outlives it. Real mode: ~/agents writable except .git and the swarm's own
-# containment; $AGENT_WORK read-only but $FLEET_BACKUPS_DIR/{code-review,retired}, $TOOLSMITH_PAPERS, $IMPROVE_PAPERS/queue and $CODE_REVIEW_PAPERS. Fixture mode: only the fixture home and the audit log are writable.
+# containment; $AGENT_WORK read-only but $FLEET_BACKUPS_DIR/{code-review,retired}, $IMPROVE_PAPERS/queue and $CODE_REVIEW_PAPERS. Fixture mode: only the fixture home and the audit log are writable.
 # --post: after the session, also on timeout, drop stale claims, restore unverified backups and deliver the report outside;
 # a session whose prep never wrote args.json pushes "not started" once and exits 1.
 # --selftest proves every read-only, hidden, blocked and writable path (a probe file) before anything runs.
@@ -62,8 +62,8 @@ else
 fi
 rw_after=("$H/.claude/projects/$slug")
 if [ -z "$fixture" ]; then
-  mkdir -p "$FLEET_BACKUPS_DIR/code-review" "$FLEET_BACKUPS_DIR/retired" "$TOOLSMITH_PAPERS" "$IMPROVE_PAPERS/queue" "$CODE_REVIEW_PAPERS"
-  rw_after+=("$FLEET_BACKUPS_DIR/code-review" "$FLEET_BACKUPS_DIR/retired" "$TOOLSMITH_PAPERS" "$IMPROVE_PAPERS/queue" "$CODE_REVIEW_PAPERS")
+  mkdir -p "$FLEET_BACKUPS_DIR/code-review" "$FLEET_BACKUPS_DIR/retired" "$IMPROVE_PAPERS/queue" "$CODE_REVIEW_PAPERS"
+  rw_after+=("$FLEET_BACKUPS_DIR/code-review" "$FLEET_BACKUPS_DIR/retired" "$IMPROVE_PAPERS/queue" "$CODE_REVIEW_PAPERS")
 fi
 hide_dirs=("$A/secrets" "$ASR_CORPUS" "$H/.ssh" "$H/.gnupg" "$H/.config/gh" "$H/.local/share/keyrings" "/run/user/$U"
            /run/fleet-vault /run/credentials)

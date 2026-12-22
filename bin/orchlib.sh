@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# orchlib.sh — orchestrator pane probes shared by orchestrator-pulse and orchestrator-update-restart. Source it, never execute it.
+# orchlib.sh — orchestrator pane probes shared by orchestrator-update-restart and idle-compact. Source it, never execute it.
 #   The caller defines tm (tmux wrapper) and sets PANE, MARK (orchestrator prompt file name) and CLAUDE_DIR.
 #   orch_pid <root-pid>       pid of the orchestrator claude (argv names claude and --append-system-prompt-file …$MARK) below root
 #   reg <pid> <field>         field of the Claude session registry entry $CLAUDE_DIR/sessions/<pid>.json (empty when absent)

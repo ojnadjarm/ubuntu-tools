@@ -73,8 +73,6 @@ pass; they are true only for this adapter.
   `~/agents/bin/playwright-mcp --config ~/.claude/playwright-mcp.json` (user scope); MCP config
   changes reach only **new** sessions.
 - The portable skills are symlinked into `~/.claude/skills/`.
-- `bin/baseline.sh` tars `$HARNESS_CONTEXT_DIR/{settings.json,hooks,skills,*.md}` before a config
-  change.
 - `claude agents --json` is what `agents-stop` and `pc status` use to find background runs, and
   `PushNotification` exists only in Remote Control; both are Claude-only (see the table above).
 - The orchestrator unit `$ORCHESTRATOR_UNIT` (`claude-orchestrator.service` on this install) and

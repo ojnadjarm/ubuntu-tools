@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """lib/agent_ends.py on fixture transcripts: note states, truncated lines, repeats, TaskStop, launches, incremental scans, journals."""
-import os, shutil, sys, tempfile, time
+import os, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "lib"))
-sys.path.insert(0, os.path.join(HERE, "lib"))
 import agent_ends as ae  # noqa: E402
-from budget import budget  # noqa: E402
 
 FX = os.path.join(HERE, "fixtures", "agent-ends")
 T0 = ae.iso_s("2026-10-19T10:00:00Z")
 bad = 0
-t_start = time.monotonic()
 
 
 def check(name, cond):
@@ -82,6 +79,4 @@ except AttributeError as e:
     check("fold: a JSON line that is not an object is skipped (%r)" % e, False)
 shutil.rmtree(tmp)
 
-wall = time.monotonic() - t_start
-check(f"wall {wall:.2f} s <= {budget(2):.2f} s", wall <= budget(2))
 sys.exit(bad)

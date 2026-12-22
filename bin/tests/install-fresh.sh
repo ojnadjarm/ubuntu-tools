@@ -105,8 +105,6 @@ for v in "${VERSIONS[@]}"; do
     <(X "systemctl --user list-unit-files --no-legend" | awk '{print $1}' | LC_ALL=C sort))"
   echo "  units/: $(grep -c . <<<"$shipped"), missing: [${missing//$'\n'/ }]"
   ok "every unit in units/ is a user unit file" '[ -z "$missing" ]'
-  pulse="$(X "systemctl --user is-enabled pulse-5h-reset.timer orchestrator-pulse.timer 2>/dev/null" | tr '\n' ' ')"
-  ok "pulse-5h-reset.timer enabled, orchestrator-pulse.timer off by UNITS_OFF (got $pulse)" '[ "$pulse" = "enabled disabled " ]'
   hooks="$(X "jq -r '.hooks[][].hooks[].command' ~/.claude/settings.json 2>/dev/null" | grep -c '/agents/')"
   want="$(jq -r '.hooks[][].hooks[].command' "$REAL/adapters/claude/settings.fragment.json" | grep -c .)"
   ok "hooks wired in ~/.claude/settings.json ($hooks of $want)" '[ "$hooks" -ge "$want" ]'

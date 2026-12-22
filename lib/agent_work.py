@@ -31,11 +31,6 @@ def claims_snap_dir():
     return _key("CLAIMS_SNAP") or os.path.join(agent_work(), "claims-snap")
 
 
-def toolsmith_papers():
-    """Toolsmith BACKLOG.md and proposals/: TOOLSMITH_PAPERS, default $AGENT_WORK/toolsmith."""
-    return _key("TOOLSMITH_PAPERS") or os.path.join(agent_work(), "toolsmith")
-
-
 def dash_plans_dir():
     """Pages plan-publish writes and the dashboard serves at /plans/: DASH_PLANS_DIR, default $AGENT_WORK/research/dashboard/plans."""
     return _key("DASH_PLANS_DIR") or os.path.join(agent_work(), "research", "dashboard", "plans")
@@ -44,11 +39,6 @@ def dash_plans_dir():
 def liaison_papers():
     """Discord liaison jobs, art, escalations, work: LIAISON_PAPERS, default $AGENT_WORK/discord-liaison."""
     return _key("LIAISON_PAPERS") or os.path.join(agent_work(), "discord-liaison")
-
-
-def bench_papers():
-    """pcbench runs, built arms (new/, old/), state: BENCH_PAPERS, default $AGENT_WORK/bench."""
-    return _key("BENCH_PAPERS") or os.path.join(agent_work(), "bench")
 
 
 def po_papers():
@@ -69,8 +59,3 @@ def improve_papers():
 def code_review_papers():
     """Code-review swarm runs, reports, seen findings: CODE_REVIEW_PAPERS, default $AGENT_WORK/code-review."""
     return _key("CODE_REVIEW_PAPERS") or os.path.join(agent_work(), "code-review")
-
-
-def gamedev_perf_dir():
-    """gamedev-perf runs, CSVs, skips: GAMEDEV_PERF_DIR, default $AGENT_WORK/gamedev-perf."""
-    return _key("GAMEDEV_PERF_DIR") or os.path.join(agent_work(), "gamedev-perf")

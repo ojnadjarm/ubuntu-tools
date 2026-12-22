@@ -3,7 +3,7 @@
 . "$(dirname "$(readlink -f "$0")")/lib/chat-fixture.sh"
 
 t_ask() {
-  # P15: guide hits first (exit 4, nothing posted), --post, 7-day repeat lookup, --wait on wait-for.
+  # P15: the question is posted, the id and the matching guides printed, 7-day repeat lookup, --wait on wait-for.
   local out rc id old
   rm -rf "$ST"; mkdir -p "$WORK/guides" "$WORK/skills"
   export GUIDES_DIR="$WORK/guides" SKILLS_DIR="$WORK/skills"
@@ -12,16 +12,12 @@ t_ask() {
   last() { tail -qn1 "$ST"/harness.*.jsonl | python3 -c "import json, sys; r = json.loads(sys.stdin.readlines()[-1]); print($1)"; }
 
   out=$(CHAT_SEAT=fx chat ask 'how does a seat wake?' 2>&1); rc=$?
-  is 'ask: guide hits: rc 4' "$rc" 4
+  id=$(head -1 <<<"$out")
   ev 'ask: guide hits: the hit and its summary printed' 'grep -q "^guide .*/guides/chat-wake.md" <<<"$out" && grep -q "how a seat wakes" <<<"$out"'
-  ev 'ask: guide hits: says nothing was posted' 'grep -q "nothing was posted" <<<"$out"'
-  is 'ask: guide hits: nothing stored' "$(rows)" 0
-
-  id=$(CHAT_SEAT=fx chat ask --post 'how does a seat wake?'); rc=$?
-  is 'ask --post: rc 0, prints the id' "$rc $([[ "$id" =~ ^[0-9]{13}$ ]] && echo id)" '0 id'
-  is 'ask --post: an ask in harness with the guides it saw' "$(last 'r["kind"], r["from"], r["to"], r["hop"], repr(r["text"])')" \
+  is 'ask: rc 0, prints the id' "$rc $([[ "$id" =~ ^[0-9]{13}$ ]] && echo id)" '0 id'
+  is 'ask: an ask in harness with the guides it saw' "$(last 'r["kind"], r["from"], r["to"], r["hop"], repr(r["text"])')" \
      "ask fx [] 0 'how does a seat wake?\\n(guides seen: chat-wake)'"
-  is 'ask --post: the orchestrator is woken (no session here: refused)' "$(python3 -c "import json
+  is 'ask: the orchestrator is woken (no session here: refused)' "$(python3 -c "import json
 print([(r['wake'], r['reason'], r['outcome']) for r in map(json.loads, open('$ST/audit.jsonl')) if r.get('id') == $id and 'wake' in r])")" \
      "[('orchestrator', 'ask', 'refused')]"
 
@@ -30,7 +26,7 @@ print([(r['wake'], r['reason'], r['outcome']) for r in map(json.loads, open('$ST
   is 'ask: same question pending: nothing stored' "$(rows)" 1
 
   out=$(CHAT_SEAT=fx chat ask 'is the build green' --wait 2 2>&1); rc=$?
-  is 'ask --wait: no guide hit posts at once; no answer: rc 5' "$rc" 5
+  is 'ask --wait: no answer: rc 5' "$rc" 5
   ev 'ask --wait: says the answer comes as an inbox request' 'grep -q "no answer in 2 s; it arrives as a new inbox request" <<<"$out"'
   is 'ask --wait: stored without a guides line' "$(last 'r["text"]')" 'is the build green'
 
@@ -65,7 +61,7 @@ PY
   out=$(printf -- '--help\n' | CHAT_SEAT=fx chat ask - 2>&1); rc=$?
   is 'ask: the question --help is posted, not run as a guide option' "$rc $(last 'r["text"]')" '0 --help'
   out=$(printf -- '--help how does a seat wake\n' | CHAT_SEAT=fx chat ask - 2>&1); rc=$?
-  ev 'ask: a leading --help still finds real hits, never the usage text' '[ "$rc" = 4 ] && grep -q "/guides/chat-wake.md" <<<"$out" && ! grep -q "usage" <<<"$out"'
+  ev 'ask: a leading --help still finds real hits, never the usage text' '[ "$rc" = 0 ] && grep -q "/guides/chat-wake.md" <<<"$out" && ! grep -q "usage" <<<"$out"'
   out=$(printf -- '--new zzfoo\n' | CHAT_SEAT=fx chat ask - 2>&1); rc=$?
   is 'ask: the question --new zzfoo makes no guide file' "$rc $(ls "$GUIDES_DIR")" '0 chat-wake.md'
 
@@ -74,7 +70,7 @@ PY
   rm -rf "$ST" "$P" "$WORK/systemd-run.log"; mkdir -p "$P/inbox"; : >"$P/BRIEF.md"
   (timeout 20 wait-for --label p16-q --every 0.2 --until "grep -q 'zzw waited' $ST/harness.*.jsonl" >/dev/null
    CHAT_SEAT=orchestrator chat answer "$(last 'r["id"]')" 'waited answer' >/dev/null) &
-  out=$(CHAT_SEAT=fx chat ask --post 'zzw waited' --wait 30); rc=$?
+  out=$(CHAT_SEAT=fx chat ask 'zzw waited' --wait 30); rc=$?
   wait
   ev 'ask --wait: own answer read while blocked: rc 0' '[ "$rc" = 0 ] && grep -q "(answer re .*): waited answer$" <<<"$out"'
   is 'ask --wait: the answer armed one timer for fx' "$(grep -c 'flush fx$' "$WORK/systemd-run.log")" 1

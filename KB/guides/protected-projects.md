@@ -10,7 +10,7 @@ Adding one is config only, no code. Not for owner data (`~/agent-work/owner`, ba
 | Data | `config.env` `PROTECTED_PROJECTS` + `PROTECTED_<NAME>_{REPOS,PATHS,CONTAINERS,UNITS,WORDS}` | the only place names live |
 | Matcher | `bin/pclib.sh` `protected_match`/`protected_entries`/`protected_ere` | pure bash; `PC_NOT_OURS` = the unit ERE |
 | Clients | `bin/protected` CLI, `bin/protectedlib.py` (Python, fails closed) | for hooks, Python and other shells |
-| Consumers | work-repo-guard + git-guard/guard.sh + PreToolUse hook (repo), pc docker (container), pc tmp/pc disk/tier-nightly (path, text), pc status/pc failures/pc stale/orchestrator-pulse (unit), os-survey, pc mem (text/container) | each refuses or labels by asking |
+| Consumers | work-repo-guard + git-guard/guard.sh + PreToolUse hook (repo), pc docker (container), pc tmp/pc disk/tier-nightly (path, text), pc status/pc failures/pc stale (unit), pc mem (text/container) | each refuses or labels by asking |
 
 Kinds: `repo` (git roots), `path` (repos + PATHS), `container` (globs on container, compose project, env dir), `unit`
 (systemd globs), `text` (words in free text, any case; default the name). Fallback: with `PROTECTED_PROJECTS` empty,

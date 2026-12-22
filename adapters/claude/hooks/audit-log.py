@@ -30,7 +30,7 @@ core = load('audit_core', HOOKS + '/audit-log.py')
 try:
     d = core.loads(sys.stdin.read())
     env = posix.environ
-    agent = 'bench' if env.get(b'PCBENCH_RUN') else env.get(b'AGENT_NAME', b'').decode('utf-8', 'surrogateescape')
+    agent = env.get(b'AGENT_NAME', b'').decode('utf-8', 'surrogateescape')
     failed = d.get('hook_event_name') == 'PostToolUseFailure'
     core.record(d.get('tool_name', '?'), d.get('tool_input') or {},
                 d.get('cwd', ''), d.get('session_id', ''), agent,

@@ -18,7 +18,7 @@ touch "$PC_FIXTURE/systemctl.used"
 [ -n "${BROKEN:-}" ] && { echo 'not json'; exit 0; }
 [ "$1" = --user ] && u=1 && shift
 if [ "$1" = show ]; then
-  for n in "${@:5}"; do case $n in t459-*|pcbench-*|run-*|tmux-spawn-*) echo not-found;; *) echo loaded;; esac; echo; done; exit 0
+  for n in "${@:5}"; do case $n in t459-*|oneoff-*|run-*|tmux-spawn-*) echo not-found;; *) echo loaded;; esac; echo; done; exit 0
 fi
 case ${u:+--user} in
   --user) echo '[{"unit":"agent@x.service","load":"loaded","active":"failed","sub":"failed"}]';;
@@ -39,7 +39,7 @@ EOF
   stop 0 143 400 clean-stop.service
   stop 0 1 300 stop-status1.service
   stop 30 143 200 late-sigterm.service
-  for u in t459-fleet-ci-probe.service t459-fleet-ci-probe.service pcbench-fail.service tmux-spawn-789b037a-c6aa-45dd-a0d2-bd2102d7bd6e.scope; do
+  for u in t459-fleet-ci-probe.service t459-fleet-ci-probe.service oneoff-fail.service tmux-spawn-789b037a-c6aa-45dd-a0d2-bd2102d7bd6e.scope; do
     printf '{"__REALTIME_TIMESTAMP":"%s","USER_UNIT":"%s","UNIT_RESULT":"exit-code"}\n' "$(us 900)" "$u"
   done
   printf '{"__REALTIME_TIMESTAMP":"%s","USER_UNIT":"run-p337466-i4293799.scope","UNIT_RESULT":"oom-kill"}\n' "$(us 900)"
@@ -72,7 +72,7 @@ printf '{"ticket":"T3","rc":1,"ok":false,"started":"%s"}' "$(iso 259200)" >"$AGE
 } >"$CREATIVE_CI_LOG"
 for i in 1 2 3; do printf '{"ts":"%s","ok":true}\n' "$(iso 300)"; done >"$HOME/agents/log/actions.jsonl"
 printf '{"ts":"%s","ok":false}\n{"ts":"%s"}\n' "$(iso 300)" "$(iso 300)" >>"$HOME/agents/log/actions.jsonl"
-printf '{"ts":"%s","ok":false,"agent":"bench"}\n{"ts":"%s","ok":false,"tool":"Bash","error":"Exit code 97"}\n' "$(iso 300)" "$(iso 300)" \
+printf '{"ts":"%s","ok":false,"tool":"Bash","error":"Exit code 97"}\n' "$(iso 300)" \
   >>"$HOME/agents/log/actions.jsonl"
 printf '{"ts":"%s","ok":false}\n' "$(iso 259200)" | gzip >"$HOME/agents/log/actions.jsonl.1.gz"
 
@@ -102,8 +102,8 @@ is 'creative: red runs in window only, latest first' "$(jq -r '[.creative[] | "\
 is 'creative: an unreadable summary counts as real, a /tmp summary is a dim dev run' \
   "$(jq -r '[.creative[] | select(.project == "demo") | .dim] + [.creative_dev[] | "\(.project):\(.dim)"] | join(" ")' <<<"$j")" 'false tmp:true'
 is 'crashes in window, exe from the report' "$(jq -r '[.crashes[] | .exe] | join(" ")' <<<"$j")" /usr/bin/fixture
-is 'audit rate over calls with an outcome, bench and sandbox hidden' "$(jq -c .audit <<<"$j")" \
-  '{"calls":4,"failed":1,"rate":0.25,"hidden":{"bench":1,"sandbox":1}}'
+is 'audit rate over calls with an outcome, sandbox hidden' "$(jq -c .audit <<<"$j")" \
+  '{"calls":4,"failed":1,"rate":0.25,"hidden":{"sandbox":1}}'
 is 'needs from pc need' "$(jq -r '.needs[0].text' <<<"$j")" 'disk full'
 is 'red checks in window only, runs and first run' "$(jq -r '[.checks[] | "\(.ticket):\(.runs):\(.first)"] | join(" ")' <<<"$j")" \
   "T1:2:$((now - 90000))"
@@ -117,11 +117,11 @@ grep -qE '^ci +cpp-ci demo +1 [0-9-]+ [0-9:]+ +golden,perf$' <<<"$t" && ok 'tabl
 grep -q 'game-ci old' <<<"$t" && nok 'creative window' "$t" || ok 'creative: old red run outside the window hidden'
 grep -q '^check  T1 1d ' <<<"$t" && ok 'table: check <ticket> <age since first red>' || nok 'table check' "$t"
 is 'json keeps gone units with gone: true' "$(jq -r '[.units[] | select(.gone) | .unit] | sort | join(" ")' <<<"$j")" \
-  'pcbench-fail.service run-p337466-i4293799.scope t459-fleet-ci-probe.service tmux-spawn-789b037a-c6aa-45dd-a0d2-bd2102d7bd6e.scope'
+  'oneoff-fail.service run-p337466-i4293799.scope t459-fleet-ci-probe.service tmux-spawn-789b037a-c6aa-45dd-a0d2-bd2102d7bd6e.scope'
 is 'json marks the run.sh scope oom as test_oom' "$(jq -r '[.units[] | select(.test_oom) | .unit] | join(" ")' <<<"$j")" run-p337466-i4293799.scope
-grep -q '^unit .*gone: 3 one-off units .* 4 .*(t459-fleet-ci-probe, pcbench-fail, tmux-spawn)$' <<<"$t" && ok 'table folds gone units into one row' || nok 'gone row' "$t"
+grep -q '^unit .*gone: 3 one-off units .* 4 .*(t459-fleet-ci-probe, oneoff-fail, tmux-spawn)$' <<<"$t" && ok 'table folds gone units into one row' || nok 'gone row' "$t"
 grep -q '^unit .*test oom: 1 run.sh scopes ' <<<"$t" && ok 'table counts run.sh scope oom as test oom' || nok 'test oom row' "$t"
-grep -qE 't459|pcbench|run-p' <<<"$(grep -v -e gone -e 'test oom' <<<"$t")" && nok 'gone units hidden' "$t" || ok 'gone units have no own row'
+grep -qE 't459|oneoff|run-p' <<<"$(grep -v -e gone -e 'test oom' <<<"$t")" && nok 'gone units hidden' "$t" || ok 'gone units have no own row'
 grep -q 'exit-code  protected$' <<<"$t" && ok 'NOTE parts separated by 2 spaces' || nok 'note spacing' "$t"
 mkdir -p "$WORK/sum" "$WORK/scr"
 printf '{"project":"%s"}' "$WORK/scr/game" >"$WORK/sum/game.json"

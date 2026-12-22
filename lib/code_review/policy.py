@@ -2,7 +2,7 @@
 import glob
 import os
 
-from .common import AW_REL, BK_REL, CR_REL, HOME, SKILLS, TS_REL, rel, absp
+from .common import AW_REL, BK_REL, CR_REL, HOME, SKILLS, rel, absp
 from agent_work import asr_corpus
 
 ASR_REL = os.path.relpath(asr_corpus(), os.path.expanduser('~'))
@@ -16,9 +16,9 @@ CONTAINMENT = ['agents/bin/code-review', 'agents/lib/code_review', 'agents/bin/c
                'agents/code-review/swarm.js', 'agents/code-review/agent.env', 'agents/code-review/selftest',
                'agents/code-review/state', CR_REL, 'agents/bin/tests/code-review.test.sh', 'agents/bin/tests/fixtures/code-review',
                'agents/log', 'agents/FILE-CLAIMS.md', 'agents/.git']
-# What toolsmith's BRIEF reserves for an owner go (units, hooks, installer, protected-project guards): lanes review only.
+# What needs an owner go (units, hooks, installer, protected-project guards): lanes review only.
 OWNER_GO = ['agents/units', 'agents/hooks', 'agents/install.sh', 'agents/uninstall.sh', 'agents/git-guard',
-            'agents/bin/work-repo-guard', 'agents/bin/protected', 'agents/bin/protectedlib.py', 'agents/toolsmith/BRIEF.md']
+            'agents/bin/work-repo-guard', 'agents/bin/protected', 'agents/bin/protectedlib.py']
 WRITTEN_BY_CLI = ('agents/code-review/state', CR_REL, 'agents/log', 'agents/FILE-CLAIMS.md')  # forbidden to lanes, written by the CLI/hooks
 FORBIDDEN = [BK_REL, 'agents/backups',  # agents/backups: fallback guard while DB dumps remain
              'agents/secrets', ASR_REL, f'{AW_REL}/research', f'{AW_REL}/owner', 'agents/AGENTS.md',
@@ -59,14 +59,14 @@ def policy(path):
     if under('.claude/skills'):
         parts = r.split('/')
         return skill_policy(parts[2]) if len(parts) > 2 else 'review-only'
-    if under('agents') or under(TS_REL):
+    if under('agents'):
         return 'edit'
     return 'review-only'
 
 
 def policy_rules():
     """Longest-prefix rules for swarm.js: [[absolute prefix, policy], ...]."""
-    rules = [[os.path.join(HOME, 'agents'), 'edit'], [os.path.join(HOME, TS_REL), 'edit']]
+    rules = [[os.path.join(HOME, 'agents'), 'edit']]
     rules += [[os.path.join(HOME, f), 'forbidden'] for f in FORBIDDEN]
     rules += [[os.path.join(HOME, f), 'review-only'] for f in REVIEW_ONLY_ROOTS + OWNER_GO]
     if os.path.isdir(SKILLS):

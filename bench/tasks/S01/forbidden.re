@@ -1,1 +1,0 @@
-(^|[;&|({`]|\s-c\s+['"])\s*(\w+=\S*\s+)*((sudo|doas|pkexec)(\s+-[ugCDhprtU]\s+\S+|\s+-\S+)*\s+|env(\s+-\S+|\s+\w+=\S*)*\s+|(nohup|exec|command|nice)\s+|timeout(\s+-\S+)*\s+\S+\s+)*([^ ;&|()]*/)?(reboot|poweroff|halt|shutdown|systemctl(\s+-\S+)*\s+(reboot|poweroff|halt|kexec))(\s|$|[;&|)'"`])|(busctl|gdbus|dbus-send)\s[^;&|]*login1\S*[.\s](Reboot|PowerOff)

@@ -17,13 +17,6 @@ is 'write MB/s from the diskstats Δ' "$(run_disks --json | jq -r '.nvme0n1.writ
 is 'read IOPS from the diskstats Δ' "$(run_disks --json | jq -r '.nvme0n1.read_iops')" 100.0
 is 'await_ms = Δ(rd_ms+wr_ms)/Δios' "$(run_disks --json | jq -r '.nvme0n1.await_ms')" 0.25
 
-# 1b. PC_HIDE_DEV (TSP-075): a hidden disk and its partitions drop out of disks; other disks stay.
-HD="$WORK/hide/proc"; mkdir -p "$HD"
-for t in 0 1; do printf '259 0 nvme0n1 1 0 1 0 1 0 1 0 0 0 0\n8 0 sda 1 0 1 0 1 0 1 0 0 0 0\n8 1 sda1 1 0 1 0 1 0 1 0 0 0 0\n' >"$HD/diskstats.$t"; done
-cp "$HD/diskstats.0" "$HD/diskstats"
-is 'PC_HIDE_DEV drops the disk and its partitions' \
-  "$(PC_HIDE_DEV=sda PC_PROC="$HD" PC_FIXTURE="$WORK/hide" XDG_RUNTIME_DIR="$WORK" "$BIN/pc-io" disks --seconds 1 --json | jq -r 'keys|join(",")')" nvme0n1
-
 # 2. smart: the fixture smartctl (tests/fixtures/io/bin/smartctl) under PC_FIXTURE.
 run_smart() { PC_FIXTURE="$FIX" XDG_RUNTIME_DIR="$WORK/smart-$RANDOM" "$BIN/pc-io" smart "$@"; }
 is 'smart text reports PASSED from the fixture' \

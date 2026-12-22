@@ -195,7 +195,7 @@ const fixPrompt = (f, area) => `${head}\n\nFIX LANE for finding ${f.id} (confirm
   `1. List every path you will touch or create; \`code-review policy <paths>\` must print edit for all, else status skipped.\n` +
   `2. If the change needs a package install, a new or changed systemd unit, a settings.json edit or a reboot, do not apply it: ` +
   `\`code-review queue-new "<title>" --cls owner-go\` (owner-reboot for reboot), fill every section with the evidence, a numeric ` +
-  `before/target and a rollback line, run \`improve-gate check <file>\` until it prints ok; status queued (staged for reboot), queue = the file.\n` +
+  `before/target and a rollback line; status queued (staged for reboot), queue = the file.\n` +
   `   For kind replace: migrate only if the replacement is already on this machine, every caller is policy edit, and a side-by-side ` +
   `run on the same inputs shows it does the job at least as well (save that run to ${A.run_dir}/${f.id}-proof.txt). Then ` +
   `\`code-review retire <old path> --id ${f.id} --why superseded --by <replacement> --proof ${A.run_dir}/${f.id}-proof.txt\`. Otherwise queue it.\n` +
@@ -240,40 +240,8 @@ for (const [k, list] of groups) {
 }
 if (capped.length) log(`${capped.length} confirmed findings over the per-area cap of ${A.fix_cap_per_area}: deferred to next week`)
 
-// Toolsmith lane (TSP-029): open auto-ok proposals from toolsmith/BACKLOG.md; each proposal is an owner-backlog finding.
-const tsItems = (A.toolsmith_backlog || []).map(t => ({
-  id: t.id, key: `toolsmith|${t.id}`.toLowerCase(), file: t.path, line: 1, symbol: t.id, kind: 'toolsmith',
-  title: `${t.id} — ${t.title}`, severity: 'medium', lenses: ['toolsmith-backlog'], evidence: t.path,
-  verdict: 'confirmed', votes: 'backlog', accept: t.accept,
-}))
-const backlog = `${A.toolsmith_dir}/BACKLOG.md`
-const toolsmithPrompt = t => `${head}\n\nTOOLSMITH LANE for ${t.id} (toolsmith backlog, class auto-ok, status ${t.status || 'proposed'}). ` +
-  `The finding is the proposal ${t.file}; read it whole, every "Evidence update" and "rev." note included (the newest revision ` +
-  `wins). Its Success check is the acceptance: ${t.accept || 'see the proposal'}. Follow "Toolsmith lane" in ${A.rules}.\n` +
-  `Steps, in order:\n` +
-  `1. Paths = the files the proposal names + ${t.file} + ${backlog}; \`code-review policy <paths>\` must print edit for all, ` +
-  `else status skipped. A change that needs a package, a unit, settings.json or a reboot: queue it as a fix lane does, status queued.\n` +
-  `2. \`code-review claim ${t.id} <paths>\` (rc 3 = status skipped), \`code-review backup ${t.id} <paths>\`, \`code-review tests ${t.id} before\`.\n` +
-  `3. Failing test or reproduction first (fixtures only), then the change exactly as the proposal says; your test passes.\n` +
-  `4. Re-read the Success check's before number with its measured-by command when that is read-only; never run pcbench.\n` +
-  `5. Append to ${t.file} a \`## Result\` section (files touched, validation output, before number re-read, ` +
-  `"measurement pending on the next toolsmith run"); in ${backlog} change only the ${t.id} row's status word ${t.status || 'proposed'} → measuring. ` +
-  `Never change an earlier line of either file: finish restores the whole fix if you do.\n` +
-  `6. \`code-review tests ${t.id} after\` must print "verified". If not (rc 5): \`code-review restore ${A.run} ${t.id}\`, then ` +
-  `append \`## Result: reverted <why>\` to ${t.file}, leave the row at ${t.status || 'proposed'}, status reverted.\n` +
-  `7. \`code-review unclaim ${t.id}\` whatever happened.\n` +
-  `Return status, files, test, restore (\`code-review restore ${A.run} ${t.id}\`), guide, note.`
-const toolsmithLanes = async () => {
-  const out = []
-  for (const t of tsItems) {
-    const r = await agent(toolsmithPrompt(t), { label: `toolsmith:${t.id}`, phase: 'Act', agentType: 'worker', schema: ACT })
-    out.push({ ...t, ...(r || { status: 'failed', note: 'lane returned nothing' }) })
-  }
-  return out
-}
-
 // Areas run in parallel; inside one area the lanes run one after another so two fixes never share a file.
-const acted = await parallel([toolsmithLanes, ...[...groups.entries()].map(([k, list]) => async () => {
+const acted = await parallel([...groups.entries()].map(([k, list]) => async () => {
   const area = A.areas.find(a => a.key === k)
   const out = []
   const gone = []
@@ -289,7 +257,7 @@ const acted = await parallel([toolsmithLanes, ...[...groups.entries()].map(([k, 
     if (r && r.status === 'retired') gone.push(f.file)
   }
   return out
-})])
+}))
 const done = acted.filter(Boolean).flat()
 log(`acted on ${done.length}: ${['fixed', 'retired', 'queued', 'staged', 'reverted', 'kept', 'skipped', 'deferred', 'failed']
   .map(s => `${s} ${done.filter(f => f.status === s).length}`).join(', ')}`)
@@ -310,6 +278,6 @@ const twinsOut = fresh.filter(f => mergedInto.has(f.id)).map(f => {
 })
 return {
   date: A.date, run: A.run, mode: A.mode, lanes: lanes.length, raw: raw.length, unique: unique.length, fresh: fresh.length,
-  found: distinct.length + tsItems.length, toolsmith: tsItems.length, merged: mergedInto.size,
+  found: distinct.length, merged: mergedInto.size,
   items: [...main.map(slim), ...twinsOut.map(f => ({ ...slim(f), merged_into: f.merged_into }))],
 }
