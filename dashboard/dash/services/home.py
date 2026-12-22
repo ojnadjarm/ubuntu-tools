@@ -1,10 +1,10 @@
 """The new Home (/new): GET /api/home is the whole page as words (nine agents, what needs him, sites, drops, machine); POST /api/home/answer is his reply to one need."""
-import glob, json, os, re, subprocess, time, urllib.request
+import glob, json, os, re, subprocess, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
 from dash.cache import cached, lock
 from dash.env import BIN, HERE, HOME, run
 from dash.routes import route
-from dash.services import chat, files, office, sites, system, todo
+from dash.services import chat, office, sites, system, todo
 
 AGENTS_DIR = os.path.join(HOME, "agents")
 BRIEFS = os.path.join(HOME, "agent-work", "briefs")
@@ -197,13 +197,11 @@ def needs(st, seats):
 # sites, drops, machine
 
 def drops():
-    """The newest things in ~/drop by the name he would call them: the page's title, else the ticket's."""
-    when = {f["name"]: f["mtime"] for f in files.drop().get("files", [])}
-    out = []
-    for i in files.ls_dir("")[1].get("items", []):
-        title = i.get("about") or brief_title(i["name"]) or i["name"]
-        out.append({"name": clause(title, 30), "url": i.get("site") or "/#files" + ("?p=" + i["name"] if i["dir"] else ""), "t": when.get(i["name"], i["mtime"])})
-    return sorted(out, key=lambda d: -d["t"])
+    """The newest drops by name; the address is the drop's own page, else its files. What he put away stays out."""
+    from dash.services import drops as every  # drops imports this module
+    quote = urllib.parse.quote
+    return [{"name": clause(d["name"], 30), "url": d["site"] or "/new/drop?p=" + (quote(d["id"], "") if d["dir"] else "#" + quote(d["id"], "")), "t": d["t"]}
+            for d in every.listing() if not d["away"]]
 
 
 def machine(st, everyone):

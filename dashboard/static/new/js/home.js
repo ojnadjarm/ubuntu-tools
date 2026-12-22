@@ -111,7 +111,7 @@ function draw() {
   const m = D.machine;
   $("shelf").replaceChildren(
     ...row("Sites", ...D.sites.map((s) => el("a", { ...OUT, href: s.url, textContent: s.name }))),
-    ...row("Drop", ...D.drops.map((d) => el("a", { ...OUT, href: d.url }, d.name, el("em", { textContent: d.when })))),
+    ...row("Drop", ...D.drops.map((d) => el("a", { ...(d.url.startsWith("/") ? {} : OUT), href: d.url }, d.name, el("em", { textContent: d.when })))),
     ...row("Machine", el("a", { href: "/new/vitals" }, m.word, el("em", {}, m.detail, m.more ? el("span", { className: "more", textContent: ", " + m.more }) : null))));
   words(D.parts);
   document.title = n ? `${n.name} ${HEAD[n.kind]}` : "Home";

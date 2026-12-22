@@ -47,6 +47,14 @@ class Thumbs(unittest.TestCase):
         r, body = self.get("/thumb/tall.png")
         self.assertEqual((r.status, body[8:12]), (200, b"WEBP"))
 
+    def test_whole_keeps_the_width_and_the_top(self):
+        full = os.path.join(server.DROP, "tall.png")
+        path = os.path.join(self.tmp.name, "whole.webp")
+        for src, w, want in (("sub/big.png", 640, (640, 400)), ("tall.png", 640, (40, 80))):
+            open(path, "wb").write(thumbs.thumb(os.path.join(server.DROP, src), w, True)[0])
+            self.assertEqual(Image.open(path).size, want)
+        self.assertNotEqual(thumbs.thumb(full, 160)[1], thumbs.thumb(full, 160, True)[1])
+
     def test_cached_and_304(self):
         full = os.path.join(server.DROP, "sub", "big.png")
         first = thumbs.thumb(full, 640)
