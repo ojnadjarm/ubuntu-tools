@@ -75,6 +75,9 @@ mark{background:none;color:var(--cy);font-weight:620}
 a.where:hover,.who a:hover b{color:var(--cy)}
 .re{color:var(--low);font-size:.88em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
 .sys{color:var(--low);font-size:.88em;padding-top:12px}
+.slow{animation:slow .3s .7s both}
+@keyframes slow{from{opacity:0}}
+#list .sys{padding-left:calc(14*var(--p))}
 .msg>.acts{position:absolute;right:0;top:100%;z-index:1;display:flex;gap:16px;margin-top:-4px;padding:2px 12px;background:#141b22;border-radius:99px;color:var(--dim);font-size:.86em;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
 .msg:hover>.acts,.msg:focus-within>.acts,.msg.open>.acts{opacity:1;pointer-events:auto}
 .msg.found .tx{animation:found 3s ease-out}

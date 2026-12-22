@@ -10,10 +10,11 @@ import { copyText } from "/static/js/ui/copy.js";
 const $ = (id) => document.getElementById(id), phone = matchMedia("(max-width:899px)"), ROOT = "/new/chat";
 const ROOMS = ["harness", "org"], GAP = 5 * 60000;
 let C = null, T = [], W = {}, O = [], H = { needs: [], read: [], people: {} }, paused = false;
+let known = false, missed = "", picked = false;   // known: /api/home has answered; picked: he has touched the page
 let V = null, S = null, kind = "", trouble = "", timer = 0, stuck = true, fresh = 0;
 const kept = new Map(), seen = {}, drawn = {};
 
-const get = (u) => fetch(u, { cache: "no-cache" }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => ({}))).error || "error " + r.status))));
+const get = (u) => fetch(u, { cache: "no-cache", signal: AbortSignal.timeout(20000) }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error((await r.json().catch(() => ({}))).error || "error " + r.status))));
 const put = (id, html, key = html) => { if (drawn[id] !== key) { drawn[id] = key; $(id).innerHTML = html; } };
 
 // names, faces, states
@@ -56,7 +57,7 @@ function go(url, replace) {
 /** Opens what the address says; on the desk an empty address opens whoever waits, else the last conversation. */
 function show() {
   V = read();
-  if (!key(V) && !phone.matches && C) V = { ch: first() };
+  if (!key(V) && !phone.matches) V = { ch: C ? first() : "", auto: true };
   if (V.ch) kind = other(V.ch) ? "agents" : "rooms";
   const k = key(V);
   if (!S || S.k !== k || V.at) {
@@ -109,15 +110,21 @@ async function older() {
 }
 function seenIt() {
   const c = C?.find((x) => x.ch === V.ch), last = S.msgs.at(-1)?.id;
-  if (!c?.unread || !last || seen[c.ch] >= last || document.hidden || !stuck) return;
+  if (!c?.unread || !last || seen[c.ch] >= last || document.hidden || !stuck || (V.auto && !known && !picked)) return;
   seen[c.ch] = last; c.unread = 0;
   fetch("/api/chat/seen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ch: c.ch, id: last }) }).catch(() => {});
 }
+let asking = false;
 async function home() {
-  try { H = await get("/api/home"); parts(H.parts); if (V) draw(); } catch { /* the next turn tries again */ }
+  if (asking) return;
+  asking = true;
+  const late = setTimeout(() => { if (!known) { missed = "Still asking who waits."; draw(); } }, 2000);
+  try { H = await get("/api/home"); const now = known; known = true; missed = ""; parts(H.parts); if (!now && V.auto && !picked && performance.now() < 1500 && first() !== V.ch) show(); else draw(); seenIt(); }
+  catch { missed = "Who waits cannot be read now."; draw(); }
+  clearTimeout(late); asking = false;
 }
 async function team() {
-  try { O = (await get("/api/org")).seats; if (V) draw(); } catch { /* names stay ids until the next turn */ }
+  try { O = (await get("/api/org")).seats; if (V.auto && !V.ch) show(); else draw(); } catch { if (!O.length) setTimeout(team, 3000); }
 }
 
 // the list
@@ -139,10 +146,10 @@ function row(c, i, all) {
 function drawList() {
   const ids = [...new Set([...H.needs, ...(H.read || [])].map((n) => n.who))].filter(seat), k = kind || "agents", L = rows(k);
   const one = ids.length === 1 && needs(ids[0])[0];
-  put("waits", ids.length ? `<a href="${ROOT}/${esc(ids[0])}">${one ? esc(name(ids[0]) + " " + HEAD[one.kind]) : `${COUNT[ids.length] || ids.length} agents wait for you.`}</a>` : "Nobody waits for you.");
+  put("waits", ids.length ? `<a href="${ROOT}/${esc(ids[0])}">${one ? esc(name(ids[0]) + " " + HEAD[one.kind]) : `${COUNT[ids.length] || ids.length} agents wait for you.`}</a>` : missed || (known && O.length ? "Nobody waits for you." : "Chat"));
   const news = (g) => rows(g).reduce((n, c) => n + (c.unread || 0), 0), tab = (g, t) => `<button role="tab" data-kind="${g}" aria-selected="${!V.all && k === g}">${t}${news(g) ? `<i>${news(g)} new</i>` : ""}</button>`;
   put("kinds", tab("agents", "Agents") + tab("rooms", "Channels") + `<a role="tab" href="${ROOT}/all" aria-selected="${!!V.all}">Everything</a>`);
-  if (O.length && C) put("list", L.map(row).join(""));
+  put("list", O.length && C ? L.map(row).join("") : `<li class="sys slow">${esc(trouble || "Still loading the conversations.")}</li>`);
   document.title = V.ch ? label(V.ch) : V.all ? "Everything" : "Chat";
   const hot = ids.length > 0;
   $("icon").href = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#59646f"/><path d="M${hot ? "0" : "3"} 12h26v7H${hot ? 0 : 3}z" fill="${hot ? "#19cfe0" : "#39424b"}"/></svg>`);
@@ -176,7 +183,7 @@ function drawTalk() {
   if (drawn.msgs !== k) { $("msgs").innerHTML = s.msgs.map(message).join(""); drawn.msgs = k; drawn.n = n; }
   else if (n > drawn.n) { $("msgs").insertAdjacentHTML("beforeend", s.msgs.slice(drawn.n).map((m, i) => message(m, drawn.n + i, s.msgs)).join("")); drawn.n = n; }
   const here = V.q ? [] : T.filter((t) => V.all || t.ch === V.ch);
-  put("busy", !s.k ? "" : !n ? `<li class="sys">${trouble && !s.ready ? esc(trouble) : !s.ready ? "" : V.q ? "No message has " + esc(V.q) + "." : "No messages yet."}</li>` :
+  put("busy", !n ? `<li class="sys${s.ready || trouble ? "" : " slow"}">${trouble && !s.ready ? esc(trouble) : !s.ready ? (phone.matches && !s.k ? "" : "Still loading the messages.") : V.q ? "No message has " + esc(V.q) + "." : "No messages yet."}</li>` :
     here.map((t) => `<li class="thinks">${esc(name(t.seat))} ${t.state === "thinking" ? "is thinking" : "wakes up"}${DOTS}</li>`).join(""));
   if (stuck) log.scrollTop = log.scrollHeight;
   if (s.at && s.ready) { const li = log.querySelector(`[data-id="${s.at}"]`); s.at = 0; if (li) { li.scrollIntoView({ block: "center" }); li.classList.add("found"); } }
@@ -292,5 +299,5 @@ phone.addEventListener("change", show);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { pull(); home(); } });
 setInterval(() => document.hidden || home(), 10000);
 setInterval(() => document.hidden || team(), 60000);
-await Promise.all([team(), home()]);
-show();
+for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, () => (picked = true), { once: true, passive: true });
+show(); team(); home();

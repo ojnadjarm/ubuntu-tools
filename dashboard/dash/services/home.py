@@ -1,7 +1,7 @@
 """The new Home (/new): GET /api/home is the whole page as words (nine agents, what needs him, sites, drops, machine); POST /api/home/answer is his reply to one need."""
 import glob, json, os, re, subprocess, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta
-from dash.cache import cached, lock
+from dash.cache import cached, forget, lock, swr
 from dash.env import BIN, HERE, HOME, run
 from dash.routes import route
 from dash.services import chat, office, sites, system, todo
@@ -11,6 +11,7 @@ BRIEFS = os.path.join(HOME, "agent-work", "briefs")
 HIDDEN = os.path.join(HERE, "state", "home-later.json")
 SLICES = 9
 HEALTH = 8481
+QUIET_S = 60
 LATER_S, ANSWERED_S, CHAT_S = 3 * 3600, 86400, 3 * 86400
 CEO = "orchestrator"
 COUNT = "no one two three four five six seven eight nine".split()
@@ -229,10 +230,23 @@ def machine(st, everyone):
     return {"word": word, "detail": ", ".join(detail), "more": more, "bad": bool(fails), "temp": temp}
 
 
+asked = 0
+
+
+def slow_parts():
+    """(office, drops) from the last reading while a new one runs; after a quiet minute the page waits for the new one."""
+    global asked
+    if time.time() - asked > QUIET_S:
+        forget("office", "home drops")
+    asked = time.time()
+    got = swr({"office": (office.office_payload, office.EMPTY, office.OFFICE_TTL), "home drops": (drops, [], 30)})
+    return got["office"], got["home drops"]
+
+
 def compose():
     st = system.payload()
     st["events_all"] = system.swr({"events": system.BLOCKS["events"]})["events"]
-    o = cached("office", office.OFFICE_TTL, office.office_payload, empty=office.EMPTY)
+    o, dr = slow_parts()
     everyone = people(o)
     by_id = {p["id"]: p for p in everyone}
     seats = {s["id"] for s in o.get("seats", [])}
@@ -255,7 +269,7 @@ def compose():
             p.update(line="Asks again " + at(min(put)), short="Again " + clock(min(put)))
         p["href"] = "/new/chat/" + (p["id"] if p["id"] in seats else CEO)
     live = [s for s in st["sites"] if s.get("group") in ("mine", "moodle") and s["state"] == "up" and s.get("url") and s["name"] not in OWN_TABS]
-    dr, mc = drops(), machine(st, everyone)
+    mc = machine(st, everyone)
     busy = sum(p["on"] and "on call" not in p["line"] for p in everyone)
     today = sum(1 for d in dr if datetime.fromtimestamp(d["t"]).date() == datetime.now().date())
     unread = sum(c.get("unread", 0) for c in chat.chat_store.channels(chat.OWNER) if chat.OWNER in c["ch"][3:].split("--"))
