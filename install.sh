@@ -252,26 +252,8 @@ for u in $roster_units; do
     || echo "  could not enable $u" >&2
 done
 
-## 5. Generated machine facts -------------------------------------------------
-echo "5. KB/machine.md"
-facts="$HARNESS_DIR/KB/machine.md"
-tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
-[ -r "$facts" ] && cat "$facts" >"$tmp"
-if PC_FACTS_FILE="$tmp" "$HARNESS_DIR/bin/pc" status --facts --apply >/dev/null 2>&1 && [ -s "$tmp" ]; then
-  # The header carries a generation timestamp; compare only the body so a re-run is a no-op.
-  if [ -r "$facts" ] && [ "$(grep -v '^# Machine facts (generated' "$tmp")" = "$(grep -v '^# Machine facts (generated' "$facts")" ]; then
-    skip "KB/machine.md up to date"
-  elif [ "$PLAN" = 1 ]; then
-    would config "$facts"
-  else
-    cp "$tmp" "$facts"; note "regenerated KB/machine.md"
-  fi
-else
-  echo "  could not run pc status --facts --apply — KB/machine.md left as is"
-fi
-
-## 6. Agent adapter -----------------------------------------------------------
-echo "6. adapter"
+## 5. Agent adapter -----------------------------------------------------------
+echo "5. adapter"
 agent="${HARNESS_AGENT:-}"
 if [ -z "$agent" ]; then
   for c in claude codex gemini opencode; do command -v "$c" >/dev/null && { agent="$c"; break; }; done
@@ -294,7 +276,7 @@ else
   echo "  no adapter to install (HARNESS_AGENT='${agent}')"
 fi
 
-## 7. Optional QA tooling -----------------------------------------------------
+## 6. Optional QA tooling -----------------------------------------------------
 if [ "$DEV" = 1 ]; then
   echo "7. dev tools"
   command -v shellcheck >/dev/null || echo "  install with: sudo apt install shellcheck"
@@ -304,7 +286,7 @@ if [ "$DEV" = 1 ]; then
   echo "  metrics: bin/tests/qa-metrics.sh [--baseline]"
 fi
 
-## 8. Verdict -----------------------------------------------------------------
+## 7. Verdict -----------------------------------------------------------------
 echo
 planned
 [ "$changes" = 0 ] && echo "install.sh: no changes" || echo "install.sh: $changes change(s) applied"

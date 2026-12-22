@@ -49,12 +49,11 @@ ev 'pack: ledger last 40 lines' 'grep -qx -- "- ledger line 50" <<<"$pack" && gr
 ev 'pack: po-work list' 'grep -qx "T9001 running fixture job" <<<"$pack"'
 ev 'pack: the requests heading says current/ is read-only and po-run files it (TSP-080)' 'sed -n "/^## Requests in current\//{n;p;q}" <<<"$pack" | grep -q "read-only.*po-run files"'
 ev 'pack: no REPO section without REPO.md, no Discord rules for a plain PO' '! grep -q "^## REPO\|^## Discord rules" <<<"$pack"'
-echo "HEAD abc" >"$P/state/REPO.md"; mkdir -p "$MEMORY_HOME/domains/fx/inbox"
-echo "card of fx" >"$MEMORY_HOME/domains/fx/DOMAIN.md"; echo "note to fold" >"$MEMORY_HOME/domains/fx/inbox/n1.md"
+echo "HEAD abc" >"$P/state/REPO.md"; mkdir -p "$MEMORY_HOME/domains/fx"
+echo "card of fx" >"$MEMORY_HOME/domains/fx/DOMAIN.md"
 pack=$(po_pack fx)
 ev 'pack: REPO.md when present' 'grep -qx "HEAD abc" <<<"$pack"'
 ev 'pack: the memory card wins over PROJECT.md' 'grep -q "^## card ($MEMORY_HOME/domains/fx/DOMAIN.md)" <<<"$pack" && grep -qx "card of fx" <<<"$pack"'
-ev 'pack: memory inbox notes' 'grep -qx "note to fold" <<<"$pack"'
 
 for i in $(seq 400); do printf '| F%03d | %s | open |\n' "$i" "$(printf '%040d' 0)"; done >>"$P/state/BACKLOG.md"
 ev 'pack: a long BACKLOG arrives whole' '[ "$(grep -c "^| F[0-9][0-9]* | .* | open |$" <<<"$(po_pack fx)")" = 401 ]'

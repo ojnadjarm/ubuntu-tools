@@ -12,8 +12,9 @@ usage: machine-inventory [--etc|--etc-list|--packages|--snaps|--units] [--check 
   --packages  apt packages installed by hand after the OS install
   --snaps     snaps beyond the Ubuntu desktop defaults
   --units     user units and drop-ins in ~/.config/systemd/user
-  --check     exit 1 and list every item DOC (default KB/runbooks/migration.md) does not mention; a package also
-              counts when bin/DEPS.tsv names it as apt or install.sh installs it; -v prints "documented by: <source>"
+  --check     exit 1 and list every item DOC (default KB/runbooks/migration.md) does not mention (units are left
+              out: they arrive with the home copy); a package also counts when bin/DEPS.tsv names it as apt or
+              install.sh installs it; -v prints "documented by: <source>"
 Read-only: runs `sudo -n git` on /etc/.git and `sudo -n md5sum` on root-only conffiles.
 Env for fixtures: MI_ETC (default /etc), MI_SUDO (default "sudo -n"), MI_INSTALL_END (epoch), MI_HARNESS (default ~/agents),
   MI_PRISTINE=1 (dpkg pristine check on a fixture MI_ETC; always on for /etc).
@@ -183,7 +184,6 @@ check() {
     [ -z "$verbose" ] || echo "ok package $p documented by: $src"
   done < <(packages)
   while read -r p; do grep -qwF -- "$p" "$doc" || { echo "GAP snap $p"; gaps=$((gaps+1)); }; done < <(snaps)
-  while read -r p; do grep -qF -- "$p" "$doc" || { echo "GAP unit $p"; gaps=$((gaps+1)); }; done < <(units)
   echo "gaps: $gaps (doc $doc)"
   [ "$gaps" = 0 ]
 }

@@ -37,7 +37,7 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
 - Clean context every run: BRIEF + `state/PROJECT.md`, `BACKLOG.md`, `RUNS.md`, the ledger
   `~/agent-work/decisions/<p>.md`. Requests keep his words verbatim (`quote: copy|intent`).
 - Context pack (T2270, owner 2026-12-03: "takes forever to answers simple questions"): before each `agent-run`, po-run
-  writes `state/pack.md` with `po_pack` (polib.sh): the requests in `current/`, memory inbox notes, card (DOMAIN.md, else
+  writes `state/pack.md` with `po_pack` (polib.sh): the requests in `current/`, card (DOMAIN.md, else
   PROJECT.md), Discord RULES.md when the brief names it, BACKLOG, REPO, RUNS last 20, ledger last 40, `po-work list`;
   `AGENT_PROMPT_APPEND` makes agent-run put it after BRIEF.md in the prompt (`state/prompt.md`). Each file arrives whole.
   The brief (COMMON.md): the pack is the state, his chat message is answered before the bookkeeping, `current/` is po-run's to file (said under the pack's requests heading). Fixture

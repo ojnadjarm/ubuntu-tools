@@ -2,7 +2,7 @@
 import ast, os, re, unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MACHINE_MD = os.path.join(os.path.expanduser("~"), "agents", "KB", "machine.md")
+PC_STATUS = os.path.join(os.path.dirname(HERE), "bin", "pc-status")
 SKIP_DIRS = {"tests", "research", "node_modules", "state", "__pycache__"}
 INLINE = re.compile(r"<style\b|<script\b(?![^>]*\bsrc=)[^>]*>|\sstyle=[\"']|\son[a-z]+=[\"']", re.I)
 # 2026-12-07: Python files that still write the dashboard port as a literal instead of dash.env.PORT; never grows.
@@ -66,11 +66,8 @@ class DashLint(unittest.TestCase):
     def test_routes_not_an_if_chain(self):
         self.assertEqual(if_chain_offenders(os.path.join(HERE, "dash", "http.py")), [])
 
-    def test_port_matches_machine_md(self):
-        port = env_port(HERE)
-        text = open(MACHINE_MD).read()
-        self.assertRegex(text, r"\| %d \| agents status page \|" % port)
-        self.assertIn("8498→%d" % port, text)
+    def test_port_matches_the_facts(self):
+        self.assertIn("| %d | agents status page |" % env_port(HERE), open(PC_STATUS).read())
 
     def test_port_only_from_env(self):
         found = port_literal_offenders(HERE, env_port(HERE))

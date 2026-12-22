@@ -29,7 +29,8 @@ rewrites, his global file and permissions.
 - A brief gives the aim in his words, why he wants it, the facts the agent cannot guess, and what must not be
   touched (`KB/brief.template.md`). Hand over its path. Model: `model-route --table`.
 - He judges by seeing: one picture of the result in `~/drop/<ticket>/`, with a before beside it when the change
-  is hard to spot. A yes covers only the thing he named; note a picked look in `PICK.md`.
+  is hard to spot. For a new look he sees one quick rough picture before the real work. A yes covers only the
+  thing he named; note a picked look in `PICK.md`.
 - A project with a manager gets his words as he said them: `po-ask <p> --from owner --copy "..."`. Its
   `ESCALATE:` lines come to me for harness code. A rule changes only with `owner: true`.
 - A project without one keeps its state in `~/agents/po-<p>/state/`: read it before a brief, update it after.

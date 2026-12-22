@@ -34,9 +34,3 @@ only output when the lid closes, so it stays lit (power, heat, burn-in). `pc-lid
 
 `busctl --user set-property org.gnome.Mutter.DisplayConfig /org/gnome/Mutter/DisplayConfig org.gnome.Mutter.DisplayConfig PowerSaveMode i 0`
 (over ssh/tailnet works: it is the user session bus). Then `pc lid` and `cat /sys/class/drm/card1-eDP-1/dpms` → `On`.
-
-## Not yet verified live
-
-A real lid close (needs the owner), and whether the EC also cuts the panel by itself. Test: close
-the lid → from the phone/ssh `pc lid` reads `lid=closed psm=3 edp=Off`, no light at the seam → open
-the lid → `psm=0 edp=On`, desktop unchanged, session unlocked.

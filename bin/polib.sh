@@ -39,7 +39,6 @@ po_pack() {
   printf '\n## Requests in current/ (oldest first)\n'
   printf '`current/` is read-only in this run: po-run files each request to `done/` after you exit; do not move or edit them.\n'
   for f in "$d"/current/*.md; do [ -e "$f" ] && po_part "request $(basename "$f")" "$f"; done
-  for f in "$mem"/inbox/*; do [ -f "$f" ] && po_part "memory inbox note to fold" "$f"; done
   card="$mem/DOMAIN.md"; [ -r "$card" ] || card="$d/state/PROJECT.md"
   po_part card "$card"
   grep -q 'discord-liaison/RULES.md' "$d/BRIEF.md" 2>/dev/null && po_part "Discord rules" "$HARNESS_HOME/discord-liaison/RULES.md"

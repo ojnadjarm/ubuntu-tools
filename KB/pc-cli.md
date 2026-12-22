@@ -22,7 +22,7 @@ Regenerate: `pc help --md > ~/agents/KB/pc-cli.md`. Never hand-edit.
 | `pc selftest` | drives gnome-calculator with type/key/clip and a screenshot; prints PASS or FAIL. | `pc selftest` | — |
 | `pc shot` | screenshot the screen or a region; --diff reports what changed since the previous shot. | `pc shot [out.png] [--scale F] [--region X,Y,W,H] [--diff [PREV]] [--ignore X,Y,W,H] [--changed-only] [--quiet]` | — |
 | `pc spotify` | drive the Spotify desktop app over MPRIS; no screenshots, ever. | `pc spotify <command> [args]` | — |
-| `pc status` | live health snapshot of this machine (text, --json, --check, --brief, --facts [--apply], --fresh, --timing). | `pc status [--json\|--check\|--brief\|--facts [--apply]] [--fresh] [--timing]` | 0.11 s |
+| `pc status` | live health snapshot of this machine (text, --json, --check, --brief, --facts, --fresh, --timing). | `pc status [--json\|--check\|--brief\|--facts] [--fresh] [--timing]` | 0.11 s |
 | `pc tree` | AT-SPI UI tree. | `pc tree [app-substring] [--depth N] [--json] [--max N] [--interactive] [--find "name"] [--role R]` | — |
 | `pc type` | type text via mutter RemoteDesktop keysyms ("\n" = Enter, "\t" = Tab). | `pc type [--force] "text"` | — |
 | `pc wait` | sleep S seconds, then take a screenshot; prints its path. | `pc wait SECONDS [shot args]` | — |

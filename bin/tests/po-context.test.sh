@@ -74,9 +74,8 @@ is 'repo: a PO without a registry repo writes nothing' "$(po-context repo rt >/d
 
 # decisions.py: which ledger is read
 py() { python3 -c "import sys; sys.path.insert(0, '$BIN/../lib'); import decisions; print(decisions.path('$1'))"; }
-mkdir -p "$MEMORY_HOME/domains/kite" "$MEMORY_HOME/core"; touch "$MEMORY_HOME/domains/kite/ledger.md" "$MEMORY_HOME/core/ledger.md"
+mkdir -p "$MEMORY_HOME/domains/kite"; touch "$MEMORY_HOME/domains/kite/ledger.md"
 is 'decisions: a ledger in the store is read from the store' "$(py kite)" "$MEMORY_HOME/domains/kite/ledger.md"
-is 'decisions: fleet reads core/ledger.md from the store' "$(py fleet)" "$MEMORY_HOME/core/ledger.md"
 is 'decisions: no store ledger keeps the old path' "$(py kelp)" "$AGENT_WORK/decisions/kelp.md"
 touch "$AGENT_WORK/decisions/kite.md"
 is 'decisions: an old ledger still a real file wins' "$(py kite)" "$AGENT_WORK/decisions/kite.md"

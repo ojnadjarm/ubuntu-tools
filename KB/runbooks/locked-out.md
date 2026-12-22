@@ -1,10 +1,8 @@
 # Runbook — locked out of the machine
 
 This machine's host name, user, tailnet name, node IP and LAN IP are the `HARNESS_*` values in
-`~/.config/pc-harness/config.env`, and the generated `~/agents/KB/machine.md` prints them all.
+`~/.config/pc-harness/config.env`; `pc status --facts` prints them all.
 Below, `$HOST` / `$USER` / `$TSIP` / `$LANIP` stand for them. Written by T06.
-
-> Print them from a working shell first: `pc status --facts | head -20`.
 
 ## Access paths (in order of preference)
 
@@ -74,19 +72,10 @@ Never `systemctl restart ssh` — `reload` only, so live sessions survive a bad 
   (`sudo systemctl stop revert-x.timer`) only after a login on the new path has been verified.
   Check none are left behind: `systemctl list-timers --all | grep revert-`.
 
-## Known gaps (T06, still true after T25)
-- Tailscale SSH cannot be tested from this machine: a connection from the machine to its own
-  tailnet IP is handled by the local OpenSSH, not by the Tailscale SSH server (verified — the
-  banner is `SSH-2.0-OpenSSH`, not `SSH-2.0-Tailscale`). It must be tested from a second device.
-- The tailnet currently has **only this node** (0 peers). Until the owner installs Tailscale on
-  the user's phone or laptop, path 1 has no client.
-- `~/.ssh/authorized_keys` holds only this machine's own key
-  (`$USER@<this machine>`). No key from an external owner device is installed.
-
 ## T25 notes
 - ufw is **active** since T25: default deny incoming, allow outgoing, all in on `tailscale0`,
-  and 22/4444/8025/8052/8452/19998/19999 tcp from `192.168.1.0/24`. Exposure table in
-  `~/agents/KB/machine.md`.
+  and 22/4444/8025/8052/8452/19998/19999 tcp from `192.168.1.0/24`. Exposure table:
+  `pc status --facts`.
 - Docker publishes ports through DNAT and never touches ufw's INPUT chain, so the same policy is
   enforced in `DOCKER-USER` (`/etc/ufw/after.rules`). Match on `-m conntrack --ctorigdstport`,
   **not** `--dport`: DNAT rewrites 8052 to the container's port 80 before FORWARD, so a
@@ -94,6 +83,5 @@ Never `systemctl restart ssh` — `reload` only, so live sessions survive a bad 
 - `tailscale ssh $USER@$HOST` cannot be run **from this machine** — a connection to
   its own tailnet IP is served by the local OpenSSH, and the wrapper's host-key check against the
   coordination server then fails ("No ED25519 host key is known"). Test it from a second device.
-- Because password auth is now off and `~/.ssh/authorized_keys` still holds only this machine's
-  own key, the only remote way in from a *new* device is Tailscale SSH. Install Tailscale on that
-  device first, or add its public key from a local console.
+- Password login is off: a *new* device gets in through Tailscale SSH (install Tailscale on it first), or once its public
+  key is in `~/.ssh/authorized_keys`.

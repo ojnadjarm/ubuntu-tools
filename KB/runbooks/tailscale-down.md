@@ -8,4 +8,4 @@
    `notify-owner -p urgent -t "tailscale" "auth needed: <url>"` and stop.
 5. Never run `tailscale down` / `logout`: it is the owner's remote path in. LAN SSH
    (`$HARNESS_LAN_IP`) is the only fallback, and only from the same WiFi.
-6. Verify: `pc status --check` exit 0 and `tailscale ip -4` returns the node IP in `KB/machine.md`.
+6. Verify: `pc status --check` exit 0 and `tailscale ip -4` prints an address.

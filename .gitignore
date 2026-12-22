@@ -11,7 +11,7 @@
 /browser/
 /state/
 
-# Generated machine facts: `pc status --facts > KB/machine.md`.
+# Hand notes about this one machine.
 /KB/machine.md
 
 # Old generated preamble copies: agent-run and pcbench build the preamble at run time (T2378, T2416).

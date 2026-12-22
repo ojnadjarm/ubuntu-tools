@@ -11,11 +11,9 @@ cp "$REAL/install.sh" "$H/"; cp "$REAL/bin/env.sh" "$H/bin/"
 printf '#!/bin/sh\n' >"$H/bin/toolx"; printf '#!/bin/sh\n' >"$H/bin/pc-foo"; chmod +x "$H/bin/toolx" "$H/bin/pc-foo"
 cat >"$H/bin/pc" <<'EOF'
 #!/bin/sh
-[ "$1 $2" = "status --facts" ] && echo "facts new" >"$PC_FACTS_FILE"
 exit 0
 EOF
 chmod +x "$H/bin/pc"
-echo "facts old" >"$H/KB/machine.md"
 # Tab-separated rows; the apt column of zzfake1 and the gamedev-cpp list carry a double space.
 printf '%s\n' '# test-also: zzfake2' '# gamedev-cpp: aa  bb cc' \
   "$(printf 'bash\tbash\tx\trequired')" "$(printf 'zzfake1\tzzpkg1  zzpkg1b\tx\ttest')" \
@@ -56,11 +54,11 @@ snap() { (cd "$W" && find h home -printf '%p %s %l\n' | sort; find h home -type 
 
 before="$(snap)"; out="$(run "$S" --plan)"; rc=$?
 is "plan rc" "$rc" 0
-is "plan last line" "$(tail -1 <<<"$out")" "plan: 16 changes"
-is "plan would lines" "$(grep -c '^would: ' <<<"$out")" 16
+is "plan last line" "$(tail -1 <<<"$out")" "plan: 15 changes"
+is "plan would lines" "$(grep -c '^would: ' <<<"$out")" 15
 for l in "would: config $FH/.config/pc-harness/config.env" "would: link toolx" "would: link pc" "would: unit demo.timer" \
          "would: unit agent@agentx.timer.d/schedule.conf = daily" "would: unit agent@agentx.service.d/timeout.conf = 60 s" \
-         "would: unit daemon-reload" "would: unit enable agent@agentx.timer" "would: config $H/KB/machine.md"; do
+         "would: unit daemon-reload" "would: unit enable agent@agentx.timer"; do
   grep -qxF "$l" <<<"$out" && ok "$l" || nok "$l" "missing"
 done
 grep -qxF 'would: unit enable demo.path' <<<"$out" && ok "path unit with [Install] enabled" || nok "path unit with [Install] enabled" "missing"
@@ -81,7 +79,7 @@ is "flag plans wrote nothing" "$(snap)" "$before"
 is "flag plans called no writer" "$(cat "$CALLED" 2>/dev/null)" ""
 
 applied="$(run "$A" | grep -oE '^install.sh: [0-9]+ change')"
-is "apply count = plan count" "$applied" "install.sh: 16 change"
+is "apply count = plan count" "$applied" "install.sh: 15 change"
 out="$(run "$S" --plan)"
 is "second plan" "$(tail -1 <<<"$out")" "plan: 0 changes"
 is "second plan called no writer" "$(cat "$CALLED" 2>/dev/null)" ""

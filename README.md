@@ -5,7 +5,7 @@ scheduled agents run by systemd user timers, a shared contract every agent reads
 that wire it to whichever agent CLI is installed.
 
 - **The contract:** `AGENTS.md` (`FLEET.md` is a symlink to it). Every agent reads it.
-- **The machine:** `KB/toolbox.md`, `KB/quirks.md`, `KB/runbooks/`, `KB/guides/`; `KB/machine.md` is generated.
+- **The machine:** `KB/toolbox.md`, `KB/quirks.md`, `KB/runbooks/`, `KB/guides/`; `KB/machine.md` holds the hand notes about yours (`pc status --facts` prints the rest).
 - **Results** (local, untracked): `bench/BASELINE-PCBENCH.md`, `bench/QA-REPORT.md`.
 
 ## Layout
@@ -38,11 +38,10 @@ git clone <this repo> ~/agents
 3. symlinks the harness commands into `~/.local/bin` (not the `pc-*` subcommands, which `pc` dispatches);
 4. installs `units/*` into `~/.config/systemd/user/`, reloads systemd and enables exactly the
    agents whose `agent.env` says `ENABLED=yes`, on their `SCHEDULE=`;
-5. generates `KB/machine.md` from `pc status --facts`;
-6. runs `adapters/$HARNESS_AGENT/install` to wire the agent CLI in use;
-7. finishes with `pc doctor --quick`.
+5. runs `adapters/$HARNESS_AGENT/install` to wire the agent CLI in use;
+6. finishes with `pc doctor --quick`.
 
-`uninstall.sh` reverses steps 3, 4 and 6 and keeps `secrets/`, `log/`, `backups/` and
+`uninstall.sh` reverses steps 3, 4 and 5 and keeps `secrets/`, `log/`, `backups/` and
 `config.env`. Reinstalling after it restores the same roster.
 
 **Prerequisites this repo does not install** (they are system-wide, one per machine):
@@ -126,7 +125,7 @@ git commit && git push
 
 `.gitignore` keeps out credentials (`secrets/`, `config.env`), run artefacts (`log/`, `backups/`,
 `browser/`, `state/`, every agent's `logs/`, `state/`, `REPORT.md`), working papers (`briefs/`,
-`research/`, `KB/orchestrator.md`), the generated `KB/machine.md`, build output
+`research/`, `KB/orchestrator.md`), `KB/machine.md`, build output
 (`node_modules/`, `kits/**/dist/`, `kits/**/out/`) and `__pycache__/`.
 Agent working papers (briefs, research, evidence, archive, owner material) live outside the repo in `$AGENT_WORK`
 (default `~/agent-work`, guide `agent-work-layout`).

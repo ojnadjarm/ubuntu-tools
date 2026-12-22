@@ -54,13 +54,13 @@ out=$(run bash "$BIN" --etc-list 2>&1)
 [ "$(run bash "$BIN" --units | paste -sd' ')" = "a.service b.timer c.service.d" ] && ok "--units: fixture units and drop-ins" \
   || nok "--units" "$(run bash "$BIN" --units | paste -sd' ')"
 
-printf 'Restore `/etc/mod.conf`, `/etc/new.conf`, `/etc/pre.conf` and `/etc/gone*`.\nsnap myapp; units a.service b.timer c.service.d\n' >"$WORK/doc.md"
+printf 'Restore `/etc/mod.conf`, `/etc/new.conf`, `/etc/pre.conf` and `/etc/gone*`.\nsnap myapp\n' >"$WORK/doc.md"
 out=$(run bash "$BIN" --check "$WORK/doc.md" 2>&1); rc=$?
 [ "$rc" = 0 ] && [[ $out == "gaps: 0"* ]] && ok "--check: full doc, exit 0" || nok "--check full" "rc=$rc $out"
 
-sed -i 's|`/etc/new.conf`, ||; s| b.timer||' "$WORK/doc.md"
+sed -i 's|`/etc/new.conf`, ||' "$WORK/doc.md"
 out=$(run bash "$BIN" --check "$WORK/doc.md" 2>&1); rc=$?
-[ "$rc" = 1 ] && [[ $out == *"GAP etc A /etc/new.conf"* && $out == *"GAP unit b.timer"* && $out == *"gaps: 2"* ]] \
+[ "$rc" = 1 ] && [[ $out == *"GAP etc A /etc/new.conf"* && $out == *"gaps: 1"* ]] \
   && ok "--check: missing items listed, exit 1" || nok "--check gaps" "rc=$rc $out"
 
 # Packages: one in the doc, one in a DEPS.tsv apt column, one in an install.sh-read DEPS list, one in a literal apt line, one nowhere.
@@ -69,7 +69,7 @@ printf '# gamedev-cpp: inlist\nfoo\tdepspkg other\tverb\toptional:media\nbar\t-\
 printf 'pkgs="$(sed -n '"'"'s/^# gamedev-cpp: //p'"'"' bin/DEPS.tsv)"\necho "install with: sudo apt install literalpkg"\n' >"$WORK/harness/install.sh"
 printf 'Start-Date: 2099-01-01  10:00:00\nCommandline: apt-get install x\nInstall: docpkg:amd64 (1), depspkg:amd64 (1), inlist:amd64 (1), literalpkg:amd64 (1), lonely:amd64 (1)\n' >"$WORK/apt-history"
 printf 'docpkg\ndepspkg\ninlist\nliteralpkg\nlonely\n' >"$WORK/apt-manual"
-printf 'Restore `/etc/mod.conf`, `/etc/new.conf`, `/etc/pre.conf` and `/etc/gone*`.\nsnap myapp; units a.service b.timer c.service.d; apt docpkg\n' >"$WORK/doc.md"
+printf 'Restore `/etc/mod.conf`, `/etc/new.conf`, `/etc/pre.conf` and `/etc/gone*`.\nsnap myapp; apt docpkg\n' >"$WORK/doc.md"
 out=$(run bash "$BIN" --check -v "$WORK/doc.md" 2>&1); rc=$?
 [ "$rc" = 1 ] && [[ $out == *"GAP package lonely"* && $out == *"gaps: 1"* \
   && $out == *"ok package docpkg documented by: doc"* && $out == *"ok package depspkg documented by: DEPS.tsv"* \
