@@ -1,9 +1,9 @@
 [Unit]
 Description=Nightly (T2855): the full suite of every project of ours that changed since the last night; failed = a red row
+After=fleet-ci-daily.service
 
 [Service]
 Type=oneshot
 TimeoutStartSec=14400
 Slice=fleet-heavy.slice
-Environment=CI_QUIET_CAP=3600
 ExecStart=/bin/bash -lc 'exec %h/agents/bin/tier-nightly'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixtures for ~/agents/bin/ailearning-ci-daily: the failure push names the failed e2e jobs; declutter runs only on units changed since their
-# last green run (--full: all, --mark: record); nightly runs the playthrough gate report-only. Fake HOME, a throwaway git repo, stub npm and notify-owner.
+# last green run (--full: all, --mark: record); nightly plays the changed units report-only; nothing runs when no file changed since the last green night. Fake HOME, a throwaway git repo, stub npm and notify-owner.
 set -uo pipefail
 SRC="$HOME/agents/bin/ailearning-ci-daily"
 WORK=$(mktemp -d)
@@ -9,10 +9,8 @@ bad=0
 ok() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (want $2, got $3)"; bad=$((bad+1)); fi; }
 
 H="$WORK/home"; mkdir -p "$H/agents/bin" "$H/agents/log" "$H/.nvm" "$WORK/repo/tests/lib" "$WORK/path"
-cp "$SRC" "$HOME/agents/bin/ci-window" "$HOME/agents/bin/quiet-gate" "$HOME/agents/bin/wait-for" "$H/agents/bin/"; : >"$H/agents/bin/env.sh"
-unset CI_DEADLINE CI_BUDGET CI_RUN_NEED CI_AUTOFIX   # a nightly under ci-autofix exports its own budget
-export CI_UNITS= CI_LOADAVG="$WORK/loadavg" WAIT_FOR_DIR="$WORK/waits" CI_QUIET_EVERY=1
-echo "1.00 1 1 1/100 1" >"$CI_LOADAVG"
+cp "$SRC" "$H/agents/bin/"; : >"$H/agents/bin/env.sh"
+unset CI_AUTOFIX
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\n' "$WORK/pushes" >"$H/agents/bin/notify-owner"
 echo 'nvm() { :; }' >"$H/.nvm/nvm.sh"
 echo 'const ARGS = [];' >"$WORK/repo/tests/lib/browser.mjs"
@@ -36,7 +34,7 @@ case "\$2" in
     [ -n "\${CORE_FAIL:-}" ] || exit 0
     echo "e2e: 17 jobs in 419 s (${JOBS}lesson:lesson 210, sheet-cold 12), 2 failed: \${CORE_RED:-lesson:lesson, sheet-cold}"
     exit 1;;
-  playthrough) printf '01-a bench k1 never-completes\n02-b bench e2 unnamed\n' >"\$5/fails.txt"; exit 1;;
+  playthrough) for d in "\$@"; do :; done; printf '01-a bench k1 never-completes\n02-b bench e2 unnamed\n' >"\$d/fails.txt"; exit 1;;
   declutter) [ "\$4" = "\${DECLUTTER_FAIL:-}" ] && { echo "declutter \$4: 9 steps, 1 with faults FAIL"; exit 1; }; exit 0;;
 esac
 EOF
@@ -60,33 +58,22 @@ case "$(cat "$WORK/copied")" in *HEAD*unit.md*) r=yes;; *) r=no;; esac
 ok "copy keeps content and .git" yes "$r"
 case "$(cat "$WORK/copied")" in *a.wav*|*shots*) r=no;; *) r=yes;; esac
 ok "copy skips content/.render and out/" yes "$r"
-grep -q '^run playthrough -- --out' "$WORK/calls"; ok "a core failure still runs the playthrough" 0 $?
+grep -q playthrough "$WORK/calls"; ok "no playthrough after a core failure" 1 $?
 
 : >"$WORK/pushes"; CI_AUTOFIX=1 CORE_FAIL=1 run; ok "under ci-autofix: rc is npm's" 1 $?
 ok "under ci-autofix: the runner leaves the push to the wrapper" 0 "$(grep -c . "$WORK/pushes")"
 grep -q '^✖ ci failed at ci (rc 1): e2e: 17 jobs in 419 s, 2 failed: lesson:lesson' "$WORK/ci.log"; ok "the log ends with the failure line" 0 $?
-grep -Eq '^ci-window: 1-min load 1.00 < 4 after [0-9]+ s' "$WORK/ci.log"; ok "the log records the load before ci:core" 0 $?
-grep -q '^ci-load: contention' "$WORK/ci.log"; ok "a quiet machine: no contention line" 1 $?
-CI_AUTOFIX=1 CORE_FAIL=1 CORE_RED="home-perf, sheet-change" run
-grep -q '^ci-load: contention' "$WORK/ci.log"; ok "only perf jobs red at load 1: no contention line" 1 $?
-echo "14.02 9 9 1/100 1" >"$CI_LOADAVG"
-CI_QUIET_CAP=1 CI_AUTOFIX=1 CORE_FAIL=1 CORE_RED="home-perf, sheet-change" run
-grep -q '^ci-window: 1-min load 14.02, still ≥ 4 after' "$WORK/ci.log"; ok "a busy machine past the cap: the load is logged, the run goes on" 0 $?
-grep -q '^ci-load: contention (1-min load 14.02 before, 14.02 after; only perf jobs red: home-perf, sheet-change)' "$WORK/ci.log"; ok "only perf jobs red at load 14: contention line" 0 $?
-CI_QUIET_CAP=1 CI_AUTOFIX=1 CORE_FAIL=1 run
-grep -q '^ci-load: contention' "$WORK/ci.log"; ok "a non-perf job red at load 14: no contention line" 1 $?
-t=$(date +%s); CI_DEADLINE=$(( t + 100 )) CI_AUTOFIX=1 CORE_FAIL=1 run
-grep -q '^ci-window: no wait budget left (.* s to the deadline, a run needs 2700 s); going on' "$WORK/ci.log"; ok "shared budget spent: no load wait, the log says so" 0 $?
-ok "  and ci:core starts at once" yes "$( [ $(( $(date +%s) - t )) -lt 5 ] && echo yes || echo no)"
-echo "1.00 1 1 1/100 1" >"$CI_LOADAVG"
 
 run; ok "first nightly: rc 0" 0 $?
 ok "first nightly declutters every CHECKED unit at 1366" "01-a 02-b " "$(decl)"
 grep -q -- '--size 1366x768' "$WORK/calls"; ok "declutter at 1366" 0 $?
 ok "a failing playthrough leaves the run green (rc above) and writes its fail list" 2 "$(grep -c . "$H/agents/log/ailearning-playthrough/fails.txt")"
 grep -q '^playthrough (report only): rc 1, 2 failing cases' "$WORK/ci.log"; ok "the log says the playthrough's count" 0 $?
-run; ok "unchanged: nothing declutters" "" "$(decl)"
-grep -q 'ci:core' "$WORK/calls"; ok "nightly still runs ci:core" 0 $?
+grep -q '^run playthrough -- 01-a 02-b --out' "$WORK/calls"; ok "the playthrough plays the changed units" 0 $?
+run; ok "no file changed since the green night: rc 0, npm never called" "0 0" "$? $(grep -c . "$WORK/calls")"
+echo x >"$WORK/repo/other.md"
+run; ok "another file changed: nothing declutters" "" "$(decl)"
+grep -q 'ci:core' "$WORK/calls"; ok "another file changed: ci:core runs" 0 $?
 echo x >>"$WORK/repo/units/02-b/main.ts"
 run; ok "a changed unit: only it declutters" "02-b " "$(decl)"
 echo x >>"$WORK/repo/src/kit/k.ts"
@@ -95,7 +82,7 @@ echo y >>"$WORK/repo/units/02-b/main.ts"; : >"$WORK/pushes"
 DECLUTTER_FAIL=02-b run; ok "a failing unit: rc 1" 1 $?
 case "$(cat "$WORK/pushes")" in *"declutter failed: 02-b"*) r=yes;; *) r=no;; esac
 ok "push names the failed unit" yes "$r"
-run; ok "a failed unit is not marked green" "02-b " "$(decl)"
+run; ok "a failed unit is not marked green, the red night runs again" "02-b " "$(decl)"
 run --full; ok "--full: rc 0" 0 $?
 ok "--full declutters every unit" "01-a 02-b " "$(decl)"
 grep -q 'ci:core' "$WORK/calls"; ok "--full skips ci:core" 1 $?
@@ -104,11 +91,6 @@ case "$(tail -1 "$H/agents/log/ailearning-ci.jsonl")" in *'"mode":"full"'*) r=ye
 ok "jsonl row carries the mode" yes "$r"
 echo z >>"$WORK/repo/units/01-a/main.ts"
 run --mark 01-a >/dev/null; run; ok "--mark records the current files as green" "" "$(decl)"
-M="$H/agents/state/ailearning-declutter"
-echo stale >"$M/02-b"; echo stale >"$M/01-a"; touch -d '2 days ago' "$M/02-b"; touch -d '1 day ago' "$M/01-a"
-run; ok "nightly runs the oldest marker first, so a deferred unit goes first next night" "02-b 01-a " "$(decl)"
-echo stale >"$M/01-a"; rm "$M/02-b"
-run; ok "nightly runs a unit without a marker first" "02-b 01-a " "$(decl)"
 
 L="$H/agents/log"; echo green >"$L/ailearning-ci.log"; : >"$WORK/pushes"
 run --bogus 2>/dev/null; ok "an unknown flag: rc 2" 2 $?
@@ -119,7 +101,7 @@ ok "a run already going: rc 75" 75 "$(cat "$WORK/rc")"
 grep -q 'ci:core' "$WORK/calls"; ok "a run already going: nothing runs" 1 $?
 # Kill a run mid ci:core with TERM; $1 is the cgroup line the run sees.
 killed() {
-  echo "$1" >"$WORK/cgroup"; : >"$WORK/calls"
+  echo x >>"$WORK/repo/other.md"; echo "$1" >"$WORK/cgroup"; : >"$WORK/calls"
   CORE_SLEEP=1 HOME="$H" PATH="$WORK/path:$PATH" AILEARNING_REPO="$WORK/repo" AILEARNING_CI_CGROUP="$WORK/cgroup" bash "$H/agents/bin/ailearning-ci-daily" & pid=$!
   for _ in $(seq 50); do grep -q 'ci:core' "$WORK/calls" && break; sleep 0.1; done
   kill -TERM "$pid"; wait "$pid"

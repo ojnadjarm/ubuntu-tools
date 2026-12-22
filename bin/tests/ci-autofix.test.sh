@@ -8,30 +8,26 @@ trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
 H="$WORK/home"; B="$H/agents/bin"; mkdir -p "$B" "$H/agents/ci-fix" "$WORK/path" "$WORK/repo"
-cp "$SRC/ci-autofix" "$SRC/auditlib.py" "$SRC/ci-window" "$SRC/quiet-gate" "$SRC/wait-for" "$B/"
-unset CI_DEADLINE CI_BUDGET CI_RUN_NEED CI_AUTOFIX CI_AUTOFIX_RERUN   # a nightly under ci-autofix exports its own budget
-export CI_UNITS= CI_LOADAVG="$WORK/loadavg" WAIT_FOR_DIR="$WORK/waits" CI_QUIET_EVERY=1
-echo "1.00 1 1 1/100 1" >"$CI_LOADAVG"
+cp "$SRC/ci-autofix" "$SRC/auditlib.py" "$B/"
+unset CI_AUTOFIX CI_AUTOFIX_RERUN
 cp "$SRC/../ci-fix/BRIEF.template.md" "$SRC/../ci-fix/agent.env" "$H/agents/ci-fix/"
 for s in agent-run notify-owner pc; do
   printf '#!/bin/sh\n# STUB\nprintf "%%s\\n" "$*" >>"%s/%s.calls"\n' "$WORK" "$s" >"$B/$s"
   cp "$B/$s" "$WORK/path/$s"
 done
 printf 'cp "%s/agents/ci-fix/BRIEF.md" "%s/brief.seen"\n' "$H" "$WORK" >>"$B/agent-run"
-printf '[ -n "${FIXER_REPORT:-}" ] && printf "%%s\\n" "$FIXER_REPORT" >"%s/agents/ci-fix/REPORT.md"\n' "$H" >>"$B/agent-run"
 printf 'echo "AGENT_RUN_NO_PUSH=${AGENT_RUN_NO_PUSH:-}" >"%s/agent-env.seen"; exit "${FIXER_RC:-0}"\n' "$WORK" >>"$B/agent-run"
 printf '[ -z "${FAIL_PC:-}" ] || exit 6\n' >>"$B/pc"; printf '[ -z "${FAIL_PUSH:-}" ] || exit 7\n' >>"$B/notify-owner"
 # Fixture CI: FAILS=n red runs, then green; the failure line comes from FIXTURE_MSG.
 cat >"$WORK/fixture-ci" <<EOF
 #!/bin/sh
 n=\$(cat "$WORK/count" 2>/dev/null || echo 0); n=\$((n + 1)); echo \$n >"$WORK/count"
-echo "CI_AUTOFIX=\${CI_AUTOFIX:-}" >>"$WORK/env.seen"; echo "\${CI_DEADLINE:-}" >"$WORK/deadline.seen"
+echo "CI_AUTOFIX=\${CI_AUTOFIX:-}" >>"$WORK/env.seen"
 echo "rerun=\${CI_AUTOFIX_RERUN:-}" >>"$WORK/rerun.seen"
 exec >"$WORK/ci.log" 2>&1
 echo "fixture ci run \$n"
 [ -n "\${FIXTURE_RC:-}" ] && exit "\$FIXTURE_RC"
 [ "\$n" -le "\${FAILS:-0}" ] || { echo "all green"; exit 0; }
-[ -n "\${FIXTURE_CONTENTION:-}" ] && echo "ci-load: contention (1-min load 14.02 before, 9.10 after; only perf jobs red: sheet-change)"
 echo "\${FIXTURE_MSG:-e2e: 3 jobs in 1\$n s, 1 failed: lesson:lesson}"
 echo "✖ ci failed at ci (rc 1): \${FIXTURE_MSG:-e2e: 3 jobs in 1\$n s, 1 failed: lesson:lesson}"
 exit 1
@@ -105,31 +101,7 @@ done
 HOME="$H" bash "$B/ci-autofix" --repo x --log y label "$WORK/fixture-ci" 2>/dev/null; eq "no -- : usage rc 2" 2 $?
 HOME="$H" bash "$B/ci-autofix" --repo 2>/dev/null; eq "a flag without value: rc 2" 2 $?
 
-# Contention (T407): the fixer's verdict or the CI's own log line waits for a quiet load, then re-runs once instead of pushing.
 note() { cat "$H/agents/state/ci-fix/$(date +%F).md"; }
-echo "14.02 9 9 1/100 1" >"$CI_LOADAVG"; ( sleep 1; echo "2.00 9 9 1/100 1" >"$CI_LOADAVG" ) &
-FAILS=1 FIXER_REPORT="Cause: CPU contention, not a code bug." FIXTURE_MSG="e2e: 1 failed: sheet-change" run; eq "fixer says contention: rc 0" 0 $?
-eq "fixer says contention: no push" 0 "$(calls notify-owner)"
-eq "fixer says contention: waited for a quiet load" yes "$(has 'ci-window: 1-min load 2.00 < 4' "$(note)")"
-eq "fixer says contention: need resolved" yes "$(has 'need resolve' "$(cat "$WORK/pc.calls" 2>/dev/null)")"
-touch -d '1 hour ago' "$H/agents/ci-fix/REPORT.md"; : >"$H/agents/state/ci-fix/$(date +%F).md"
-FAILS=2 FIXTURE_MSG="unit: 1 failed: maths" run; eq "an old contention report is not this verdict: rc 1" 1 $?
-eq "an old contention report: no quiet wait" no "$(has 'contention:' "$(note)")"
-FAILS=2 FIXTURE_CONTENTION=1 FIXTURE_MSG="e2e: 1 failed: home-perf" run; eq "log contention, still red when quiet: rc 1" 1 $?
-eq "log contention, still red: one attempt, CI ran twice, one push" "1 2 1" "$(calls agent-run) $(cat "$WORK/count") $(calls notify-owner)"
-FAILS=1 FIXTURE_CONTENTION=1 FIXTURE_MSG="e2e: 1 failed: home-perf" run; eq "log contention, cause tried in 24 h: quiet re-run green, rc 0" 0 $?
-eq "log contention, tried in 24 h: no attempt, CI ran twice, no push" "0 2 0" "$(calls agent-run) $(cat "$WORK/count") $(calls notify-owner)"
-eq "contention re-run unchanged: full re-run, no CI_AUTOFIX_RERUN, first log kept" "rerun= rerun= yes" "$(paste -sd ' ' "$WORK/rerun.seen") $(test -s "$WORK/ci.first.log" && echo yes)"
-eq "log contention, tried in 24 h: need resolved" yes "$(has 'green after a quiet re-run' "$(cat "$WORK/pc.calls" 2>/dev/null)")"
-
-# Shared budget (T408): no re-run when the unit timeout would cut it; the note and the push say so.
-: >"$H/agents/state/ci-fix/$(date +%F).md"
-FAILS=1 CI_DEADLINE=$(( $(date +%s) + 600 )) FIXTURE_MSG="declutter 11-q: 1 FAIL" run; eq "budget short: rc 1, no re-run" "1 1" "$? $(cat "$WORK/count")"
-eq "budget short: the note says why" yes "$(has 's left before the unit timeout, a re-run needs 2700 s; skipped' "$(note)")"
-eq "budget short: one push that says so" "1 yes" "$(calls notify-owner) $(has 'no time left for a re-run' "$(cat "$WORK/notify-owner.calls")")"
-FAILS=1 FIXTURE_MSG="declutter 12-w: 1 FAIL" run; eq "default budget: the re-run happens" "0 2" "$? $(cat "$WORK/count")"
-eq "ci-autofix exports one deadline about 10500 s out" yes "$(d=$(cat "$WORK/deadline.seen"); [ $(( d - $(date +%s) )) -gt 10400 ] && [ $(( d - $(date +%s) )) -le 10500 ] && echo yes || echo "no: $d")"
-
 # A failing resolve or push (T911): the note says so, the run's rc is unchanged.
 : >"$H/agents/state/ci-fix/$(date +%F).md"
 FAILS=1 FAIL_PC=1 FIXTURE_MSG="declutter 21-r: 1 FAIL" run; eq "resolve fails: still rc 0" 0 $?

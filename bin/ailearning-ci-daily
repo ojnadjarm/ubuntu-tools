@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ailearning-ci-daily — the once-a-day ailearning suite on a throwaway copy, headless and muted (T140): `npm run ci:core`, then the
 # declutter check (1366) of each reviewed unit changed since its last green declutter run (T340); `--full` declutters every reviewed unit.
-# Nightly also runs the playthrough gate report-only (T406): its fail list goes to ~/agents/log/ailearning-playthrough/fails.txt, never red.
+# Nightly also plays the changed units, report-only (T406): the fail list goes to ~/agents/log/ailearning-playthrough/fails.txt, never red.
+# Files unchanged since the last green night: nothing runs.
 set -uo pipefail
 . "$HOME/agents/bin/env.sh"
 
@@ -9,10 +10,11 @@ REPO="${AILEARNING_REPO:-$HOME/projects/personal/ailearning}"
 RESULTS="$HOME/agents/log/ailearning-ci.jsonl"
 MARKS="$HOME/agents/state/ailearning-declutter"
 SHARED="src/kit src/core src/site/sheet tools/declutter.mjs tools/declutter vite.config.ts package-lock.json"
-START_BY=1500
 MODE=nightly
-PERF_JOBS="home-perf sheet-change sheet-cold"
+GREEN="$HOME/agents/state/ailearning-ci-green"
 
+# Hash of every file in the repo, committed or not.
+tree_hash() { (cd "$REPO" && git ls-files -co --exclude-standard -z | sort -z | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -c1-64); }
 # Hash of a unit's files plus the shared kit and tool files, in checkout $1 for unit slug $2.
 unit_hash() {
   (cd "$1" && git ls-files -co --exclude-standard -z -- $SHARED "units/$2" "u/$2" "public/bundles/$2" | sort -z \
@@ -59,21 +61,12 @@ finish() {
   fi
   rm -rf "$WORK"
 }
-# The playthrough gate over every unit, report only: tables and fails.txt in ~/agents/log/ailearning-playthrough, one log line, rc untouched.
+# The playthrough gate over the units given, report only: tables and fails.txt in ~/agents/log/ailearning-playthrough, one log line, rc untouched.
 playthrough() {
   local pt="$HOME/agents/log/ailearning-playthrough" t=$(date +%s) rc
   rm -rf "$pt"; mkdir -p "$pt"
-  npm run playthrough -- --out "$pt" >"$pt/run.log" 2>&1; rc=$?
+  npm run playthrough -- "$@" --out "$pt" >"$pt/run.log" 2>&1; rc=$?
   echo "playthrough (report only): rc $rc, $(wc -l <"$pt/fails.txt" 2>/dev/null || echo "?") failing cases, $(( $(date +%s) - t )) s → ${pt/#$HOME/\~}/fails.txt"
-}
-# After a red ci:core: a `ci-load: contention` line when only perf jobs went red and the 1-min load before or after was > 6 (T407).
-contention() {
-  local l2 red j
-  read -r l2 _ <"${CI_LOADAVG:-/proc/loadavg}"
-  red="$(sed -nE 's/^e2e: .*[0-9]+ failed: (.*)$/\1/p' "$LOG" | tail -1)"
-  [ -n "$red" ] || return 0
-  for j in ${red//,/ }; do [[ " $PERF_JOBS " == *" $j "* ]] || return 0; done
-  awk -v a="$LOAD0" -v b="$l2" 'BEGIN {exit !(a > 6 || b > 6)}' && echo "ci-load: contention (1-min load $LOAD0 before, $l2 after; only perf jobs red: $red)"
 }
 trap finish EXIT
 trap 'RC=143; exit 143' TERM INT
@@ -81,6 +74,7 @@ trap 'RC=143; exit 143' TERM INT
 exec >"$LOG" 2>&1
 echo "ailearning-ci-daily $MODE $(date -Is) copy=$WORK"
 
+[ "$MODE" = nightly ] && H0="$(tree_hash)" && [ "$H0" = "$(cat "$GREEN" 2>/dev/null)" ] && { RC=0 STEP=unchanged; echo "unchanged since the last green run"; exit 0; }
 rsync -a --exclude=/content/.render --exclude=/out "$REPO/" "$WORK/" || exit
 STEP=mute
 BR="$WORK/tests/lib/browser.mjs"
@@ -96,30 +90,23 @@ STEP=ci
 export E2E_DUMP_DIR="${AILEARNING_CI_DUMPS:-$HOME/agents/log/ailearning-ci-dumps}/$(date +%F-%H%M)"
 cd "$WORK" || exit
 if [ "$MODE" = nightly ]; then
-  "$HOME/agents/bin/ci-window" --quiet; read -r LOAD0 _ <"${CI_LOADAVG:-/proc/loadavg}"; T0Q=$(date +%s)
-  npm run ci:core || { RC=$?; contention; playthrough; exit "$RC"; }
+  npm run ci:core || { RC=$?; exit "$RC"; }
 fi
 
 STEP=declutter
 mkdir -p "$MARKS"
 units="$(node --input-type=module -e "import { CHECKED } from './tools/declutter/rules.mjs'; console.log(CHECKED.join(' '))")"
 [ -n "$units" ] || { echo "✖ could not read CHECKED from tools/declutter/rules.mjs"; exit 1; }
-if [ "$MODE" = nightly ]; then
-  # Oldest green marker first (none = 0), so a unit deferred last night goes first.
-  units="$(for n in $units; do s="$(basename "$(ls -d u/"$n"-*/ 2>/dev/null | head -1)")"
-    echo "$(stat -c %Y "$MARKS/$s" 2>/dev/null || echo 0) $n"; done | sort -s -n -k1,1 | cut -d' ' -f2)"
-fi
-RC=0; ran=0; failed=""
+RC=0; ran=(); failed=""
 for n in $units; do
   slug="$(basename "$(ls -d u/"$n"-*/ 2>/dev/null | head -1)")"
   [ -f "u/$slug/index.html" ] || continue
   h="$(unit_hash "$WORK" "$slug")"
   if [ "$MODE" = nightly ] && [ "$(cat "$MARKS/$slug" 2>/dev/null)" = "$h" ]; then echo "declutter $slug: unchanged since its last green run, skipped"; continue; fi
-  if [ "$MODE" = nightly ] && [ "$ran" -gt 0 ] && [ $(( $(date +%s) - ${T0Q:-$T0} )) -gt "$START_BY" ]; then echo "declutter $slug: deferred to the next run (past $START_BY s)"; continue; fi
-  ran=$((ran + 1))
+  ran+=("$slug")
   if npm run declutter -- "$slug" --size 1366x768; then echo "$h" >"$MARKS/$slug"; else RC=1; failed="$failed $slug"; fi
 done
 [ -n "$failed" ] && echo "✖ declutter failed:$failed"
-[ "$MODE" = nightly ] && playthrough
-[ "$RC" -eq 0 ] && STEP=done
+[ "$MODE" = nightly ] && [ "${#ran[@]}" -gt 0 ] && playthrough "${ran[@]}"
+[ "$RC" -eq 0 ] && STEP=done && [ "$MODE" = nightly ] && echo "$H0" >"$GREEN"
 exit "$RC"

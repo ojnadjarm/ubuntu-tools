@@ -9,7 +9,6 @@ P="$T/projects" W="$T/envs/5.2/www"; mkdir -p "$T/bin" "$P" "$W/local" "$T/envs/
 printf '#!/bin/sh\n[ "$1" = root ] && exit\necho "npm $1 $(basename "$PWD")" >>"%s/calls"\n[ "$1" = ci ] || exit "${RED_NPM:-0}"\n' "$T" >"$T/bin/npm"
 printf '#!/bin/sh\necho "mci $1 $(pwd -P)" >>"%s/calls"\nexit "${RED_MCI:-0}"\n' "$T" >"$T/mci"
 printf '#!/bin/sh\necho "gut $1" >>"%s/calls"\n' "$T" >"$T/gut"; chmod +x "$T/bin/npm" "$T/mci" "$T/gut"
-echo '0.10 0.10 0.10 1/100 1' >"$T/loadavg"
 repo() { git -C "$1" init -q; git -C "$1" add -A; git -C "$1" commit -qm base --date "${2:-now}"; }
 plugin() { mkdir -p "$1"; echo "<?php \$plugin->component = '$2';" >"$1/version.php"; }
 
@@ -24,7 +23,7 @@ git -C "$T/envs/acme/www" init -q; plugin "$T/envs/acme/www/local/v" local_v
 cp -r "$P/web/moodle/local/w" "$W/local/w"; echo 'older notes' >"$W/local/w/CLAUDE.md"; plugin "$W/local/s" local_s; echo old >"$W/local/s/lib.php"; echo '//' >>"$W/local/s/version.php"
 plugin "$W/local/only" local_only; plugin "$W/local/quiet" local_quiet; touch -d '3 days ago' "$W/local/quiet/version.php"
 
-run() { : >"$T/calls"; env PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls" CI_UNITS= CI_LOADAVG="$T/loadavg" CI_QUIET_EVERY=1 TIER_REPOS="$P/*" \
+run() { : >"$T/calls"; env PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls" TIER_REPOS="$P/*" \
   TIER_ENVS="$T/envs" TIER_MCI="$T/mci" TIER_GUT="$T/gut" TIER_STATE="$T/st" TIER_LOGDIR="$T/log" TIER_OWNER=me TIER_NEVER="$T/envs/acme" \
   "$@" >"$T/out" 2>&1; echo $?; }
 N="$BIN/tier-nightly"
@@ -32,7 +31,7 @@ N="$BIN/tier-nightly"
 is 'dry run: rc 0, nothing run, no state' "$(run "$N" --dry-run; cat "$T/calls"; ls "$T/st" 2>/dev/null)" 0
 is 'dry run names the plugin nobody ran mci on' "$(grep -c "^would run: local_only-5.2: mci full \[$W/local/only\]" "$T/out")" 1
 is 'first night: rc 0' "$(run "$N")" 0
-is 'each project its own suite' "$(sort "$T/calls" | sed "s|/tmp.*/stale|TMP/stale|; s|$T/||")" "$(printf '%s\n' 'gut --all' 'mci full TMP/stale' 'mci full envs/5.2/www/local/only' 'mci full envs/5.2/www/local/w' 'npm ci client' 'npm test client' ran)"
+is 'each project its own suite' "$(sed "s|/tmp.*/stale|TMP/stale|; s|$T/||" "$T/calls" | LC_ALL=C sort)" "$(printf '%s\n' 'gut --all' 'mci full TMP/stale' 'mci full envs/5.2/www/local/only' 'mci full envs/5.2/www/local/w' 'npm ci client' 'npm test client' ran)"
 is 'last line: what ran, red, no suite' "$(tail -1 "$T/out")" 'tier-nightly: PASS · ran: game (Godot GUT), shell (tests/*.test.sh), stale (mci full local_s, style only: no env has HEAD), web (mci full local_w), web (npm test in client), local_only-5.2 (mci full) · red: none · no suite: bare'
 is 'the day log ends with it' "$(tail -1 "$T/log/$(date +%F).txt")" "$(tail -1 "$T/out")"
 is 'second night, nothing changed: nothing runs' "$(run "$N"; cat "$T/calls"; tail -1 "$T/out")" $'0\ntier-nightly: PASS · ran: none · red: none · no suite: none'

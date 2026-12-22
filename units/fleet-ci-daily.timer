@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly fleet suite (02:10, after the 00:50-01:50 CI window)
+Description=Nightly fleet suite (02:10, after ailearning-ci-daily)
 
 [Timer]
 OnCalendar=*-*-* 02:10

@@ -34,7 +34,6 @@ if [ -z "$DRY" ]; then
   mkdir -p "$STATE" "$OUTDIR"
   exec > >(tee -a "$OUTDIR/$(date +%F).txt") 2>&1
   echo "tier-nightly $(date '+%F %T')"
-  "$BIN/ci-window" --quiet
 fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 start=$(date +%s) since=$(( $(date +%s) - 86400 ))
