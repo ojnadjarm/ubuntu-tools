@@ -8,6 +8,6 @@
 
 ## Owner taste and standing rules (his words, dated)
 
-## Standards (tests, budgets, deploy)
+## How it is built and deployed
 
 ## Links (repo, plan, decisions ledger, common rules, live site)

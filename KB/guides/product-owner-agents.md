@@ -27,24 +27,20 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   (ticket, key = brief slug, asked_by, thread, started, status starting|running|done|failed|lost, filed) and launches
   the transient unit `po-work-<p>-T<n>` (systemd-run, `ExecStopPost=po-work <p> reap`, RuntimeMaxSec WORK_TIMEOUT+300):
   `run` holds `state/work/T<n>.lock`, runs `agent-exec` (model and effort from `--class`: `guide model-routing`)
-  in the PO folder with the fleet preamble, logs `logs/work/T<n>.{out,log,json}`, then files the report once as
+  in the PO folder with the fleet contract, logs `logs/work/T<n>.{out,log,json}`, then files the report once as
   `po-ask <p> --from worker` (that wakes the PO to relay it). `reap` (ExecStopPost + start of every po-run) turns a
   `running` job whose lock is free into `lost` and files that once. `po-work <p> list` = open work; `po-status`
   shows `workers N`. Inside a PO run (`PO_RUN=<p>`) agent-run drops the Agent tool and `bin/guards/agent-exec` refuses,
-  so workers start only through `po-work`. Both templates render `po-template/COMMON.md` at `{{COMMON}}` (delegate,
-  read list, each request, the 8-item brief) and `OWN-DOMAIN.md` at `{{OWN_DOMAIN}}`.
-  Roll a template change out with `po-new <p> --refresh` (re-renders BRIEF.md above "## Project"; po-discord is
-  hand-written and refused, exit 2; since T1694 it starts its own workers for Discord-domain work). ARCH: `$AGENT_WORK/research/2026-11-11/T1626/done.md`.
-- Clean context every run: BRIEF + `state/PROJECT.md` (≤ 80 lines, 6 KB), `BACKLOG.md`, `RUNS.md`, the ledger
+  so workers start only through `po-work`. Both templates render `po-template/COMMON.md` at `{{COMMON}}` (a run,
+  each request) and `OWN-DOMAIN.md` at `{{OWN_DOMAIN}}`.
+  Roll a template change out with `po-new <p> --refresh` (re-renders BRIEF.md above "## Project"). ARCH: `$AGENT_WORK/research/2026-11-11/T1626/done.md`.
+- Clean context every run: BRIEF + `state/PROJECT.md`, `BACKLOG.md`, `RUNS.md`, the ledger
   `~/agent-work/decisions/<p>.md`. Requests keep his words verbatim (`quote: copy|intent`).
 - Context pack (T2270, owner 2026-12-03: "takes forever to answers simple questions"): before each `agent-run`, po-run
   writes `state/pack.md` with `po_pack` (polib.sh): the requests in `current/`, memory inbox notes, card (DOMAIN.md, else
-  PROJECT.md), Discord RULES.md when the brief names it, BACKLOG, REPO, RUNS last 20, ledger last 40, `context:` lines of
-  REPORT.md (agent-run empties REPORT.md at its start, so the pack is the only way the run sees them), `po-work list`;
-  `AGENT_PROMPT_APPEND` makes agent-run put it after BRIEF.md in the prompt (`state/prompt.md`). Each file is cut at
-  `PO_PACK_CAP` (8 KB: every capped state file fits whole) at a line, with a pointer; po-carlos's pack is ~10 KB. The
-  brief's "Answer first" block (COMMON.md, hand-copied into po-discord): the pack is the state, an owner chat message's
-  first tool call is the `chat post` answer, bookkeeping after it in one call, `current/` is po-run's to file (said under the pack's requests heading). Fixture
+  PROJECT.md), Discord RULES.md when the brief names it, BACKLOG, REPO, RUNS last 20, ledger last 40, `po-work list`;
+  `AGENT_PROMPT_APPEND` makes agent-run put it after BRIEF.md in the prompt (`state/prompt.md`). Each file arrives whole.
+  The brief (COMMON.md): the pack is the state, his chat message is answered before the bookkeeping, `current/` is po-run's to file (said under the pack's requests heading). Fixture
   measure (one opus run each, "is anything running?"): reply 20.1 s -> 4.4 s, tool calls 5 -> 2; what is left is the
   CLI cold start and the first model turn (~3 s). Evidence: `$AGENT_WORK/evidence/T2270/`.
 - No plan-usage stop (owner ruling 2, T1754): po-run reads no plan usage; a stop or a burn is his call. `po-status`
@@ -91,34 +87,31 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   `chat post @owner` line. Each step checks first, so a re-run is a no-op; `--repo` later fills a null repo and
   re-renders the block. Then `po-ask <id> --from router` the request. ARCH: `$AGENT_WORK/research/2026-11-10/T1547/ARCH.md`.
 - Manager layout (T1557, every PO since C1; `po-template/PROJECT.md`, `HISTORY.md`): one home per fact.
-  | file | holds | cap | read |
-  |---|---|---|---|
-  | `BRIEF.md` | template + "## Project" block from `projects.json` (8 standing Discord rules) | | every run |
-  | `state/PROJECT.md` | 6 sections in order: What it is · People · Where requests come from · Owner taste and standing rules · Standards · Links | 80 lines, 6 KB | every run |
-  | `state/BACKLOG.md` | open asks only, 1 row per waiting decision (no per-PR rows) | 30 rows | every run |
-  | `state/REPO.md` | HEAD, unpushed branches, worktrees, open PRs; written by `po-context repo`, never by hand | 40 lines | every run |
-  | `state/RUNS.md` | one line per run | | last 20 lines |
-  | `state/HISTORY.md` | the past: one section per thread + "Archive" pointers (liaison jobs, transcripts) | 150 lines | on demand |
-  | `state/refs/` + `INDEX.md` | files people posted (`file \| who \| date \| what`; gone from Discord = `lost`) | INDEX names every file | on demand |
-  | `~/agent-work/decisions/<id>.md` | his words, dated, append-only; "## Before 2026-11-10" block = migrated past | | last 40 lines |
-- `po-context` (T1557-C2/C3): `check <p>` = files, caps, `refs/INDEX.md` covers `refs/`; managers (`PARENT=`) also the 6
-  headings in order, HISTORY.md, ledger, REPO.md under 24 h when a clone exists, the 8 rules in BRIEF. `repo <p>` rewrites
-  REPO.md (temp + mv) from the clone: read-only git + `gh pr list` (20 s), no fetch. po-run calls `repo` before and
-  `check` after each manager run; each miss is one `context:` line in REPORT.md that the manager fixes first next run.
+  | file | holds | read |
+  |---|---|---|
+  | `BRIEF.md` | template + "## Project" block from `projects.json` (the Discord rules: RULES.md, in the pack) | every run |
+  | `state/PROJECT.md` | 6 sections in order: What it is · People · Where requests come from · Owner taste and standing rules · How it is built and deployed · Links | every run |
+  | `state/BACKLOG.md` | open asks only, 1 row per waiting decision (no per-PR rows) | every run |
+  | `state/REPO.md` | HEAD, unpushed branches, worktrees, open PRs; written by `po-context repo`, never by hand | every run |
+  | `state/RUNS.md` | one line per run | last 20 lines |
+  | `state/HISTORY.md` | the past: one section per thread + "Archive" pointers (liaison jobs, transcripts) | on demand |
+  | `state/refs/` + `INDEX.md` | files people posted (`file \| who \| date \| what`; gone from Discord = `lost`), every file named | on demand |
+  | `~/agent-work/decisions/<id>.md` | his words, dated, append-only; "## Before 2026-11-10" block = migrated past | last 40 lines |
+- `po-context repo <p>` rewrites REPO.md (temp + mv) from the clone: read-only git + `gh pr list` (20 s), no fetch. po-run
+  calls it before each manager run.
   The old liaison job folders stay as a cold archive: managers never read `discord-liaison/state/`, only the digest.
 - Context map (who reads what): `~/agent-work/research/2026-11-09/T1515/P31-architecture.md`. A manager reads its BRIEF,
   inbox, state and ledger only; `test_managers.py` proves a request for project A never reaches manager B.
 - `deploy-lock <env> --version '<cmd>' -- <cmd>`: one deployer per live env, second one waits and gets `DEPLOY_LIVE_BEFORE`.
 
 - Own domain (T1694, owner 2026-11-12: "He is the PO of discord he manage stuff there"): every PO brief carries
-  `po-template/OWN-DOMAIN.md` verbatim (`po-new` renders it at `{{OWN_DOMAIN}}`; po-discord quotes it by hand;
-  `test_managers.py` TestOwnDomain pins every copy). Domain = its folder, repo/clone, memory card, ledger, briefs, papers;
+  `po-template/OWN-DOMAIN.md` (`po-new` renders it at `{{OWN_DOMAIN}}`). Domain = its folder, repo/clone, memory card, ledger, briefs, papers;
   po-discord also `discord-liaison/` (+ `RULES.md`, the Discord rules every Discord agent reads), `discord-bot/`,
   `MANAGER.tmpl.md` and the managers' project blocks, `DISCORD_*` keys (not the owner/guild/channel ids). Inside it a PO
   decides and does (`po-work` workers, a few lines itself); outside: one `ESCALATE:` line. Gates: a rule or permission
   change only with `owner: true` (code: `po.ask` on `DISCORD_OWNER_ID`; `po-picks` on a matched ntfy tap; `chat_wake.flush` when every batched message is
-  the `owner` seat's; the chat CLI refuses `CHAT_SEAT=owner`); §5 whole; harness code outside the domain and budget stops
-  go up; owner-only decisions go to him with `po-push`, not via the orchestrator. ARCH: `$AGENT_WORK/research/2026-11-12/T1694/ARCH.md`.
+  the `owner` seat's; the chat CLI refuses `CHAT_SEAT=owner`); §5 whole; harness code outside the domain
+  goes up; owner-only decisions go to him with `po-push`, not via the orchestrator. ARCH: `$AGENT_WORK/research/2026-11-12/T1694/ARCH.md`.
 
 ## Projects the orchestrator runs (no PO yet, T2076, last verified 2026-12-01)
 - Same layout, same place: `~/agents/po-<p>/state/{PROJECT,BACKLOG,RUNS}.md` and no BRIEF.md or inbox/ (so `po_list`,
@@ -126,9 +119,6 @@ orchestrator relays with `po-ask`. Not for fleet tooling, work repos (the work p
   else a real file in the template's 6 sections (fourd: the games card spans ai-avatars and fourd). BACKLOG.md starts with
   `Folders: <dir>, <dir>` (folders outside a `domains.map` row of the same name), `Where we are (<date>):` and `Next:`
   lines, then one row per open ticket with its state; done tickets go to RUNS.md.
-- `brief-lint` fails a brief that names one of its folders (deepest `domains.map` row or `Folders:` entry) without
-  `po-<p>/state`, and a brief that names a mapped project folder no status and no PO covers (protected and `~/agents`
-  itself are quiet). Brief line: `Status: ~/agents/po-<p>/state/BACKLOG.md`.
 - Handover to a PO: `po-new <p> "<Name>"` adopts the folder (refuses only when BRIEF.md exists), prints `kept state/<f>.md`
   for each file in place and makes the rest (BRIEF, agent.env, inbox, HISTORY.md); the PO's first run reads the same files.
   A Discord hire (`discord-hire` -> `po-new --parent`) adopts the same way.
@@ -155,7 +145,6 @@ po-ask <p> --from owner --copy "<his words>"      # or --intent; prints the inbo
 po-ask <p> --image <png|jpg|gif|webp> … "<text>"  # copies each into po-<p>/state/images/, `images:` line (P32)
 po-ask <p> --audio <mp3|wav|flac|ogg|m4a> … "<text>"  # <= 25 MB each, into po-<p>/state/audio/, `audio:` line (T2092)
 po-ask <p> --file <zip|md|txt> … "<text>"  # zip (PK magic) <= 10 MB, .md/.txt UTF-8 no NUL <= 1 MB, into po-<p>/state/files/, `files:` line, never extracted (T2242)
-po-context check <p>                    # ok <p>, else miss: lines, exit 1 (layout + caps)
 po-context repo <p>                     # rewrite state/REPO.md from the clone (read-only)
 wait-for --label po-lock --until 'flock -n ~/agents/po-<p>/.po-run.lock true'   # before swapping state files
 po-status                               # last run, inbox, running, open items, pushes today, workers, ESCALATE lines
@@ -208,5 +197,5 @@ bash ~/agents/bin/tests/po.test.sh      # fixture: bwrap no-net, fake ntfy, fake
 ## Links
 - Code: `~/agents/bin/po-{ask,run,new,status,push,picks,context,work}`, `bin/outbox-post`, `bin/spawn-gate`, `bin/polib.sh`, `lib/po_count.py`, `discord-liaison/liaison/managers.py`, `bin/discord-hire`, `bin/deploy-lock`, `units/po@.{path,service}`,
   `units/po-picks.service`, `po-template/` (`MANAGER.tmpl.md`), `discord-liaison/liaison/po.py`
-- Tests: `bin/tests/po.test.sh`, `bin/tests/po-pack.test.sh` (T2270), `bin/tests/brief-check.test.sh` (section 8, T2076), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
+- Tests: `bin/tests/po.test.sh`, `bin/tests/po-pack.test.sh` (T2270), `bin/tests/po-work.test.sh` (T1626), `bin/tests/po-context.test.sh`, `discord-liaison/tests/test_po.py`, `test_hire.py` (`bin/tests/discord-liaison.test.sh`), `bin/tests/orchestrator-pulse.test.sh`
 - Design: `~/agent-work/research/2026-10-27/T1410/PLAN.md`; manager context `~/agent-work/research/2026-11-10/T1557/PLAN.md`; pilot `~/agents/po-mooblox/`

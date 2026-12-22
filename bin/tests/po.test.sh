@@ -205,7 +205,6 @@ po-new bad "x" --parent 'a b' >/dev/null 2>&1; is 'manager: bad --parent exits 2
 is 'manager (T1557-C1): PROJECT.md has the 6 sections' "$(grep -c '^## ' "$M/state/PROJECT.md")" 6
 ev 'manager (T1557-C1): People and Where requests come from' 'grep -q "^## People" "$M/state/PROJECT.md" && grep -q "^## Where requests come from" "$M/state/PROJECT.md"'
 ev 'manager (T1557-C1): HISTORY.md copied, filled, with an Archive section' 'grep -q "^# mgr: history" "$M/state/HISTORY.md" && grep -q "^## Archive" "$M/state/HISTORY.md" && ! grep -q "{{" "$M/state/HISTORY.md"'
-is 'manager (T1557-C1): 8 standing rules for Discord work' "$(sed -n '/^## Standing rules for Discord work/,/^## /p' "$M/BRIEF.md" | grep -c '^[1-8]\. ')" 8
 ev 'manager (T1557-C1, T2419): the context pack is its state (REPO.md, ledger tail: po-pack.test.sh), HISTORY on demand' 'grep -q "# Context pack" "$M/BRIEF.md" && grep -q "state/HISTORY.md" "$M/BRIEF.md"'
 for i in $(seq 12); do po-ask mgr --from router "routed $i" >/dev/null || nok "manager: routed $i"; done
 po-ask mgr --from router "routed 13" >/dev/null 2>&1; is 'manager: no daily limit (P38): the 13th router wake today exits 0' "$?" 0
@@ -235,19 +234,6 @@ is 'escalate (T2646): a PO without PARENT posts its ESCALATE line to @orchestrat
   "$(grep -c '^fx|post @orchestrator --needs ESCALATE: fx decision$' "$WORK/chat.log" 2>/dev/null) $(grep -vc '^fx|' "$WORK/chat.log" 2>/dev/null)" '1 0'
 echo "ESCALATE: repo create a public GitHub repo" >"$WORK/report"; po-ask fx "r" >/dev/null; po-run fx >/dev/null 2>&1; rm -f "$WORK/report"
 is 'escalate (T2646): a new ESCALATE line is a second post' "$(grep -c '^fx|post @orchestrator --needs ESCALATE: repo create a public GitHub repo$' "$WORK/chat.log")" 1
-
-# T1557-C3: a manager's run is wrapped by `po-context repo` before and `po-context check` after; misses -> REPORT.md
-touch "$AGENT_WORK/decisions/mgr.md"; po-ask mgr --from liaison "f" >/dev/null; po-run mgr >/dev/null 2>&1
-is 'context (T1557-C3): a clean manager run adds no context: line' "$(grep -c '^context: ' "$M/REPORT.md")" 0
-grep -q '^context: ' "$P/REPORT.md"; is 'context (T1557-C3): a PO without PARENT gets no check' "$?" 1
-cp "$M/state/PROJECT.md" "$WORK/project.bak"
-for i in $(seq 10); do printf '%0700d\n' 0; done >>"$M/state/PROJECT.md"
-po-ask mgr --from liaison "g" >/dev/null; po-run mgr >/dev/null 2>&1
-is 'context (T1557-C3): a 7 KB PROJECT.md gives one context: line' "$(grep -c '^context: ' "$M/REPORT.md") $(grep -c '^context: PROJECT.md [0-9]* bytes > 6 KB' "$M/REPORT.md")" '1 1'
-echo "## stale" >"$WORK/report"; echo "context: old miss" >>"$WORK/report"
-po-ask mgr --from liaison "h" >/dev/null; po-run mgr >/dev/null 2>&1; rm -f "$WORK/report"
-is 'context (T1557-C3): old context: lines are replaced, not stacked' "$(grep -c '^context: ' "$M/REPORT.md") $(grep -c 'old miss' "$M/REPORT.md")" '1 0'
-cp "$WORK/project.bak" "$M/state/PROJECT.md"
 
 # P34: a running po-run survives an in-place edit of its own file (bash parses the whole body before it runs it).
 mkdir -p "$WORK/edit/bin" "$WORK/edit/stubs"; cp "$BIN/po-run" "$BIN/polib.sh" "$WORK/edit/bin/"

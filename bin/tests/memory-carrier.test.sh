@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture test for the Claude memory carrier (T1599-M08): `memory install [--plan]`, the worker seat guard, the adapter's
-# memory, brief-lint's Memory: warning. Fake HOME and a synthetic store copied from
+# memory. Fake HOME and a synthetic store copied from
 # fixtures/memory-carrier (every fact invented); never the real store (the selftest proves it first).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,19 +93,7 @@ printf 'go\n' >"$WORK/p.md"
 ev "adapter run: marked worker, gets core + its folder's card, never the owner's PRIVATE card" \
   'grep -qx MEMORY_WORKER=1 "$H/env.log" && grep -q Pemberton "$H/args.log" && grep -q "teal" "$H/args.log" && ! grep -q marmalade "$H/args.log"'
 
-# 6. brief-lint: a brief naming a domains.map project folder and no Memory: line warns; rc unchanged.
-#    zebra gets a PO so the project-status rule (T2076, brief-check.test.sh) stays out of these cases.
-mkdir -p "$H/agents/po-zebra"; printf '# po-zebra\n' >"$H/agents/po-zebra/BRIEF.md"
-#    T2382: the brief is the PO's own (T<n>-zebra-…) and carries the other items, so only the Memory: rule speaks.
-bl() { printf '# %s\nClaims on FILE-CLAIMS, test changes none. Report: max 5 lines.\nGoal (*intent*): x\nWhere: x\nOut of scope: x\nReport: x\nGuides: none\n%s\nCHECK: true\n' "$1" "$2" >"$WORK/T1-zebra-$1.md"
-       fx "$BIN/brief-lint" "$WORK/T1-zebra-$1.md"; }
-out=$(bl B1 'Edit ~/proj/zebra/src/a.py.'); rc=$?
-ev "brief-lint: project named, no Memory: line -> WARN, rc 0" \
-  '[ "$rc" = 0 ] && grep -q "^WARN .*B1.md: names the zebra project but has no \`Memory:\` line; add \`Memory: memory load zebra\`" <<<"$out"'
-out=$(bl B2 $'Edit ~/proj/zebra/src/a.py.\nMemory: memory load zebra'); ev "brief-lint: Memory: line present -> quiet" '! grep -q WARN <<<"$out"'
-out=$(bl B3 'See ~/agents/FILE-CLAIMS.md and ~/proj/zebra-two/x.'); ev "brief-lint: harness folder and look-alike paths -> quiet" '! grep -q WARN <<<"$out"'
-
-# 7. A served build (a folder holding the `sites publish` stamp build.json) gets no stub and asks no approval.
+# 6. A served build (a folder holding the `sites publish` stamp build.json) gets no stub and asks no approval.
 mkdir -p "$H/sites/blog"; printf '{"commit":"abc"}\n' >"$H/sites/blog/build.json"; printf '~/sites/blog  zebra\n' >>"$S/domains.map"
 out=$(fx "$BIN/memory" install); rc=$?
 ev "install: served build skipped, no stub, rc 0" \

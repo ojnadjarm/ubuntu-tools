@@ -31,7 +31,7 @@ Read before building anything. Usage: `<cli> --help`, `pc help`, `KB/pc-cli.md` 
 Briefs and tickets:
 - `harness context [--brief] [--worker] [--full] [--json] [--moodle]` — the session entry point: brief, output rules, guidelines.
 - `ticket-id {next,check,dups,release} ...` — free ticket ids, double uses.
-- `brief-lint [--tests [DIR]] [--summary] [--backlog FILE] [--min MIN] [--top TOP] [briefs ...]` — a brief needs a CHECK; warns on a time limit, a missing `Memory:`, a refused `Secrets:` name; shape: `KB/brief.template.md`.
+- `brief-lint briefs [briefs ...]` — FAIL: ticket id used twice, a folder of a project with a PO; WARN: a `Secrets:` name the vault will not lease, a whole-suite CHECK. Form: `KB/brief.template.md`.
 - `plan-lint plans [plans ...]` — a plan: no placeholder words, a Verify cell on every ticket row, a common-rules file named.
 - `film-scaffold <style> <name>` — the 7 film steps of the code-art skills (copy, narrate, timeline, render in heavy, score, encode, deliver); `--plan` prints them.
 - `sentinel-digest-gather [--dry-run] [--report FILE]` — the 24 h numbers of the daily digest (incidents, runs, tokens, disk, battery); `--dry-run` prints, sends nothing.
@@ -63,7 +63,7 @@ Runner, orchestrator, CI:
   `orchestrator-update-restart` (nightly move onto the installed Claude Code).
 - `agent-preflight [--brief]` — Dark-Eye state, rules, commands; --brief: state only (the Eye is retired since 2026-11-28).
 - `idle-compact` (5-min timer: `/compact` into an idle tmux Claude session before its cache expires; `idle-compact status`).
-- `fleet-ci-daily` (nightly `bin/tests/run.sh -j 8`), `tier-nightly` (what tiered tickets skipped), `ci-autofix <cmd>`
+- `fleet-ci-daily` (nightly `bin/tests/run.sh --all -j 8`), `tier-nightly` (the full suite of every project of ours that changed), `ci-autofix <cmd>`
   (one fixer per cause on red), `ailearning-ci-daily` (ailearning suite on a throwaway copy).
 - `code-review` (weekly swarm, skill /weekly-code-review), `code-review-sandbox` (its allowlist sandbox),
   `code-review-netproxy` (the sandbox's only way out).

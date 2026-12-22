@@ -18,7 +18,7 @@ trap 'touch "$WORK/release"; pkill -f "$WORK/stubs" 2>/dev/null; sleep 0.2; rm -
 export HARNESS_ENV_LOADED=1 HARNESS_HOME="$WORK/agents" AGENT_WORK="$WORK/agent-work" HARNESS_CONFIG=/dev/null PO_PAPERS="$WORK/agent-work/po"
 mkdir -p "$HARNESS_HOME" "$AGENT_WORK/decisions" "$AGENT_WORK/briefs" "$WORK/stubs"
 cp -r "$BIN/../po-template" "$HARNESS_HOME/po-template"
-: >"$HARNESS_HOME/AGENT-PREAMBLE.head.md"; : >"$HARNESS_HOME/AGENTS.md"
+echo "# contract" >"$HARNESS_HOME/AGENTS.md"
 
 # Fake systemd-run: run the command detached (own session), then its ExecStopPost 0.5 s later (systemd kills the
 # whole unit cgroup first; the pause lets stray children such as the stub's `sleep` end), like a transient unit.
@@ -65,9 +65,8 @@ printf '#!/bin/sh\nexit 0\n' >"$WORK/stubs/plan-usage"
 chmod +x "$WORK"/stubs/*
 export PATH="$WORK/stubs:$BIN:$PATH" WORK
 export SPAWN_GATE=off   # the real CPU never decides a fixture start; the D183 cases set their own stat files
-# a brief brief-lint passes (start runs it, T2388); brief <path> [extra lines]
-printf '1. Goal (*intent*): a fixture ticket.\n2. Where: the fixture.\n3. Steps: none.\n4. Out of scope: all else.\n5. Claim: none.\n6. Memory: mg. Guides: none.\n7. Check below.\nCHECK: true\n8. Report: max 6 lines.\n' >"$WORK/brief.ok"
-brief() { { cat "$WORK/brief.ok"; [ $# -lt 2 ] || printf '%s\n' "${@:2}"; } >"$1"; }
+# brief <path> [extra lines]
+brief() { printf '%s\n' '# fixture ticket' 'Done when: it is done.' "${@:2}" >"$1"; }
 
 # selftest
 if curl -sS -m 3 -o /dev/null https://ntfy.sh 2>/dev/null; then echo 'FAIL selftest: sandbox reaches the network'; exit 1; fi
@@ -160,11 +159,8 @@ po-work mg start T9 --brief /nope >/dev/null 2>&1; is 'start: missing brief exit
 po-work mg start 9 --brief "$AGENT_WORK/briefs/T303-mg-launch.md" >/dev/null 2>&1; is 'start: bad ticket exits 2' "$?" 2
 po-ask mg --from worker "x" >/dev/null; is 'po-ask: --from worker accepted' "$?" 0
 
-# (g, step 8) delegate, never work: the generated prompts carry the rule; a "build X" request gives a brief and a
-# detached worker, and the manager run ends while the work runs (the fake manager stands in for the LLM)
-for b in "$M/BRIEF.md" "$HARNESS_HOME/po-rt/BRIEF.md"; do
-  ev "(g) $(basename "$(dirname "$b")") prompt carries the delegate rule" 'grep -q "^## Delegate, never work" "$b" && grep -q "You never do the work yourself: no code" "$b" && grep -q "a task of a few lines and under a minute or" "$b"'
-done
+# (g, step 8) a "build X" request gives a brief and a detached worker, and the manager run ends while the work runs (the
+# fake manager stands in for the LLM)
 n=$(wc -l <"$WORK/units.log")
 ask 18 $'build X please\nwork: build-x'
 t0=$(date +%s.%N); po-run mg >/dev/null 2>&1; secs=$(echo "$(date +%s.%N) - $t0" | bc)
@@ -242,15 +238,13 @@ SPAWN_GATE= SPAWN_GATE_STAT1="$WORK/stat.a" SPAWN_GATE_STAT2="$WORK/stat.calm" P
   po-work mg start T601 --brief "$AGENT_WORK/briefs/T601-mg-gate.md" >/dev/null 2>&1
 is '(D183) calm CPU: started' "$?" 0
 
-# (T2388) start gates: brief-lint (a FAIL starts nothing, a WARN starts), the BACKLOG row, one task per manager
-printf 'goal only\n' >"$AGENT_WORK/briefs/T701-mg-red.md"
-out=$(PATH="$WORK/argstub:$PATH" po-work mg start T701 --brief "$AGENT_WORK/briefs/T701-mg-red.md" 2>&1); rc=$?
-is '(T2388) a brief brief-lint fails: exit 5' "$rc" 5
-ev '(T2388) it prints the FAIL line and records or launches nothing' 'printf "%s\n" "$out" | grep -q "^FAIL .*T701-mg-red.md: missing" && [ ! -e "$M/state/work/T701.json" ] && ! grep -q T701 "$WORK/args.log" && ! grep -q "| T701 |" "$M/state/BACKLOG.md"'
-brief "$AGENT_WORK/briefs/T702-mg-warn.md" 'CHECK: false'
-out=$(PATH="$WORK/argstub:$PATH" po-work mg start T702 --brief "$AGENT_WORK/briefs/T702-mg-warn.md" 2>&1); rc=$?
-is '(T2388) a brief with only a WARN starts' "$rc" 0
-ev '(T2388) start adds one BACKLOG row for the ticket' '[ "$(grep -c "^| T702 | warn " "$M/state/BACKLOG.md")" = 1 ]'
+# (T2388) what brief-lint sees is printed and the start goes on; the BACKLOG row; one task per manager
+mkdir -p "$WORK/memory"; printf '%s other\n' "$WORK/other" >"$WORK/memory/domains.map"; mkdir -p "$HARNESS_HOME/po-other"; : >"$HARNESS_HOME/po-other/BRIEF.md"
+echo "Fix $WORK/other/a. CHECK: true" >"$AGENT_WORK/briefs/T702-mg-warn.md"
+out=$(MEMORY_HOME="$WORK/memory" PATH="$WORK/argstub:$PATH" po-work mg start T702 --brief "$AGENT_WORK/briefs/T702-mg-warn.md" 2>&1); rc=$?
+is '(T2388) a brief with a FAIL line starts' "$rc" 0
+ev '(T2388) and the line is printed' 'grep -q "^FAIL .*T702-mg-warn.md: refused: .* belongs to po-other" <<<"$out"'
+ev '(T2388) start adds one BACKLOG row for the ticket' '[ "$(grep -c "^| T702 | warn .*Done when" "$M/state/BACKLOG.md")" = 1 ]'
 po-new m2 "M2" --parent rt >/dev/null; brief "$AGENT_WORK/briefs/T711-m2-one.md"; brief "$AGENT_WORK/briefs/T712-m2-two.md"
 PATH="$WORK/argstub:$PATH" po-work m2 start T711 --brief "$AGENT_WORK/briefs/T711-m2-one.md" >/dev/null 2>&1
 is '(T2388) manager: the first task starts' "$?" 0

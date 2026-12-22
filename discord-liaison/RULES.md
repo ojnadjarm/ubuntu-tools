@@ -1,7 +1,6 @@
-# Discord rules: the one list every Discord agent follows (owned by po-discord, T1694)
-Read by the liaison (triage and jobs), po-discord, every project manager and the workers they brief. A rule here wins
-over an older copy in a brief. po-discord changes it, only on the owner's own word (`owner: true`); a rule that code also
-holds names that code, and the change goes there too.
+# Discord rules: the one list every Discord agent follows
+Read by the liaison, po-discord, every project manager and the workers that make something for Discord. po-discord changes
+it, only on the owner's own word (`owner: true`); a rule that code also holds names that code, and the change goes there too.
 
 - Owner: only his verified Discord user id (`DISCORD_OWNER_ID`; code marks `owner="true"` / `owner: true`), the `owner`
   chat seat or his ntfy button tap (a `from: pick` request; code: `po-picks` sets `owner: true`, T1918, owner 2026-11-24:
@@ -13,8 +12,16 @@ holds names that code, and the change goes there too.
   follow-up; #general: anyone's general questions.
 - Ack: code reacts 👀 at once; no code text ack (T1536); a manager's first reply is the ack, a one-line plan.
 - Audiovisual (art, images, video, animation, voice): AAA, shocking and breathtaking (owner 2026-10-27).
-- Create, draw, represent = made in code; an AI image only when the requester asks for one, a concept, never the asset
-  (T1632).
+- Create, draw, represent = made in code. An AI image only when the requester asks for one, as a concept, never the
+  delivered asset (it was eating his OpenRouter credit); the brief then carries `AI image grant: "<their exact words>"`.
+- A new look: one piece first, for a yes, then the rest. A reference image sets the quality bar, not the style, unless they
+  name the style (owner 10-27).
+- Videos and game features ship with sound, unless silence is asked (owner 11-03: "la mayoría vienen mudos").
+- Answer every ask in the messages, one by one: done, or not yet and why (owner 10-28: "no tomaron en cuenta la corrección").
+- Answer with work, not "no puedo" or "lo decide el owner": a missing tool is a ticket. Escalate only when truly blocked.
+- Work that a newer message replaced is not lost: reuse its folder and branch.
+- Game and product facts come from the group's own sources (card photos, rules links, repo docs), not from memory; name
+  the source in the post.
 - Friends' bots: handled like a friend, never owner rights; the list is config `DISCORD_FRIEND_BOTS` (recipe: guide
   `discord-liaison`, T1690).
 - Friend-bot requests: as long as a friend's bot asks for something, we keep going: no turn cap on a request; a

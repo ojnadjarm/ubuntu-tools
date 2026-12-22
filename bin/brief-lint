@@ -1,274 +1,77 @@
 #!/usr/bin/env python3
-"""Lint agent briefs: the 8 items of KB/brief.template.md fail when missing: Goal marked copy/intent, Where, Out of scope, Claim, Report, a `Memory:` line naming the guides or skills, a CHECK command (T381, T2382); an id `ticket-id check` finds double-used, or a folder of a project that has a PO (relay with `po-ask`; its own briefs are `T<n>-<p>-<slug>.md`), fails; warn on a second CHECK line or a relative path in the CHECK (it runs in the caller's cwd), /dev/zero fed into script/tmux (T401), a time limit (T1631), a project named without a `Memory:` line (T1599), an orchestrator-run project folder without its `po-<p>/state/` status (T2076), a `Secrets:` line the vault will not lease (T1634-V5) or a full-tier CHECK without `Class:` (T1399); `--backlog` checks a planner BACKLOG.md (T913)."""
+"""Print what a script can see wrong in an agent brief. FAIL (exit 1): its ticket id is used twice, or it works in the folder of a project that has a PO (relay with `po-ask`; the PO's own briefs are `T<n>-<p>-<slug>.md`). WARN: a `Secrets:` name the vault will not lease, a CHECK that runs a whole suite."""
 import argparse, glob, os, re, subprocess, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+BIN = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(BIN, "..", "lib"))
 import memory_store  # noqa: E402
 from vault import briefline, registry, wire  # noqa: E402
 
-ITEM = r'^[#\s\d.*-]*'
-RULES = [
-    ('goal (copy/intent)', re.compile(ITEM + r'Goal\b(?:[^\n]|\n(?!\s*(?:\d+\.|#|[A-Z][\w ]*:)))*?\b(?i:copy|intent)\b', re.M)),
-    ('where', re.compile(ITEM + r'Where\b', re.M)),
-    ('out of scope', re.compile(ITEM + r'(?i:out of scope)\b', re.M)),
-    ('claim', re.compile(ITEM + r'(?:Claims?|Files to claim)\b', re.M)),
-    ('report', re.compile(ITEM + r'Report\b', re.M)),
-    ('guides', re.compile(ITEM + r'(?:(?:Guides?|Skills?)\b|(?:Memory\b|6\.).*\b(?i:guides?|skills?)\b)', re.M)),
-    ('check', re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*\S', re.M)),
+CHECK_LINE = re.compile(r'^\s*(?:[-*]\s*)?(?:CHECK|Done when):\s*(.+?)\s*$', re.M)
+WHOLE_SUITE = [
+    (re.compile(r'\brun\.sh\b(?![^;&|]*--only)'), 'run.sh --only <name>.test.sh'),
+    (re.compile(r'\bmci\b(?!\s+(?:auto|quick)\b)'), 'mtest phpunit <file>'),
+    (re.compile(r'\bnpm (?:run )?test(?::all|:perf)?(?![\w:-])(?!\s+--\s+\S)'), 'npx vitest related <files> --run'),
+    (re.compile(r'\bpytest\b(?![^;&|]*(?:/|\.py|\s-k\s))'), 'pytest <file>'),
+    (re.compile(r'\bgodot-test\.sh\b(?!\s+[^\s;&|])'), 'godot-test.sh <test>'),
 ]
-BIN = os.path.dirname(os.path.realpath(__file__))
-INCLUDE = re.compile(r'(_common[\w-]*\.md)')
-FULLRUN = re.compile(r'\b(test:perf|test:all)\b|\btests/run\.sh\b(?![^;&|]*--only)')
-ENGINE = re.compile(r'^\s*(?:[-*]\s*)?Class:\s*(?:engine|full)\b', re.M)
-DEVZERO = re.compile(r'\b(?:script|tmux)\b[^\n;&|]*<\s*/dev/zero|/dev/zero[^\n;]*\|\s*(?:script|tmux)\b')
-TIME_LIMIT = re.compile(r'\btime[ -]?box(?:ed)?\b|\byou have (?:about |~)?\d+(?:\.\d+)?\s*(?:h|hours?|min(?:ute)?s?)\b'
-                        r'|\bat ~?\d+(?:\.\d+)?\s*(?:h|hours?|min(?:ute)?s?)\b[^\n.;]*?\bstop\b', re.I)
-NEGATED = re.compile(r'\b(?:no|not|never|without)\b[^.;:\n]{0,30}$', re.I)
-TESTS = os.path.expanduser('~/agents/bin/tests')
-TICKET = re.compile(r'^##[ \t]+(?:(\d+)\.[ \t]*)?T(\d+)\b.*$', re.M)
-CHECK_LINE = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*(.+?)\s*$', re.M)
-FIELDS = [
-    ('Size', re.compile(r'^- Size [SM]\b', re.M)),
-    ('gate', re.compile(r'^- Size\b.*\b(?:auto-ok|owner-go)\b', re.M)),
-    ('Files', re.compile(r'^- Files:\s*\S', re.M)),
-    ('Success', re.compile(r'^- Success:\s*\S', re.M)),
-]
-HEAVY = {'run.sh', 'blender', 'cpp-ci', 'mv-render', 'godot', 'godot4', 'build.sh', 'ffmpeg', 'make.sh'}
-SEGMENT = re.compile(r'&&|\|\||[;|`]|\$\(|\b(?:do|then|else)\b')
-WRAPPERS = {'!', '(', '{', 'time', 'env', 'bash', 'sh', 'dash', 'exec', 'timeout', 'sudo', 'nohup', 'xvfb-run'}
-
-
-def backlog_tickets(text):
-    """(k, id, body) per `## [k.] T<n>` heading; a body ends at the next `## `."""
-    heads = list(re.finditer(r'^## ', text, re.M))
-    out = []
-    for i, h in enumerate(heads):
-        m = TICKET.match(text, h.start())
-        if m:
-            end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
-            out.append((m.group(1), int(m.group(2)), text[m.end():end]))
-    return out
-
-
-def unniced_heavy(cmd):
-    """Heavy commands a CHECK calls without `nice -n 19` in front, unless gated by `ci-window &&`."""
-    if re.search(r'\bci-window\s*&&', cmd):
-        return []
-    hits = []
-    for seg in SEGMENT.split(cmd):
-        toks, niced = seg.split(), False
-        while toks:
-            if toks[0] == 'nice' and toks[1:2] == ['-n'] and toks[2:3]:
-                niced, toks = niced or toks[2] == '19', toks[3:]
-            elif toks[0] == 'nice' and toks[1:2] and re.match(r'-n?\d', toks[1]):
-                niced, toks = niced or toks[1] in ('-n19', '-19'), toks[2:]
-            elif toks[0] in WRAPPERS | {'nice'} or re.match(r'\w+=|\d+(\.\d+)?[smhd]?$', toks[0]) or (toks[0].startswith('-') and len(toks[0]) > 1):
-                toks = toks[1:]
-            else:
-                break
-        if not toks:
-            continue
-        name = os.path.basename(toks[0])
-        if not niced and (name in HEAVY or '--measure' in toks):
-            hits.append(name if name in HEAVY else f'{name} --measure')
-    return hits
-
-
-def braces(item):
-    """`a/{b,c}/d` → [`a/b/d`, `a/c/d`]."""
-    m = re.search(r'\{([^{}]*)\}', item)
-    return [x for alt in m.group(1).split(',') for x in braces(item[:m.start()] + alt + item[m.end():])] if m else [item]
-
-
-def claim_paths(line):
-    """Files line → normalised paths; `(…)` notes, backticks and prose items dropped, `{a,b}` expanded."""
-    line = line.replace('`', '')
-    while re.search(r'\([^()]*\)', line):
-        line = re.sub(r'\([^()]*\)', '', line)
-    out = []
-    for item in re.split(r'[,;](?![^{]*\})', line):
-        tok = (item.split() or [''])[0]
-        if '/' in tok:
-            out += [os.path.normpath(os.path.expanduser(x)) for x in braces(tok)]
-    return out
-
-
-def covers(a, b):
-    return a == b or b.startswith(a.rstrip('/') + '/')
-
-
-def backlog_problems(tickets, min_checks, top):
-    """One line per broken backlog rule (T913)."""
-    probs, checks, seen, files = [], 0, set(), []
-    for i, (k, tid, body) in enumerate(tickets):
-        name = f'#{k or i + 1} T{tid}'
-        miss = [f for f, rx in FIELDS if not rx.search(body)]
-        if miss:
-            probs.append(f'{name}: missing {", ".join(miss)}')
-        cmds = CHECK_LINE.findall(body)
-        checks += len(cmds)
-        if len(cmds) != 1:
-            probs.append(f'{name}: {len(cmds)} CHECK lines, want 1')
-        for cmd in cmds:
-            for h in unniced_heavy(cmd.strip('`')):
-                probs.append(f'{name}: CHECK calls {h} without `nice -n 19` or `ci-window &&`')
-        if tid in seen:
-            probs.append(f'{name}: duplicate id')
-        elif i and tid != tickets[i - 1][1] + 1:
-            probs.append(f'{name}: id not consecutive after T{tickets[i - 1][1]}')
-        seen.add(tid)
-        m = re.search(r'^- Files:\s*(.+)$', body, re.M)
-        files.append((name, claim_paths(m.group(1)) if m else []))
-    if checks < min_checks:
-        probs.append(f'backlog: {checks} CHECKs < {min_checks}')
-    head = files[:top]
-    for i, (na, pa) in enumerate(head):
-        for nb, pb in head[i + 1:]:
-            for x in sorted({b if covers(a, b) else a for a in pa for b in pb if covers(a, b) or covers(b, a)}):
-                probs.append(f'{na} and {nb}: both claim {x}')
-    return probs
-
-
-def text_of(path):
-    """Brief text plus any `_common-*.md` block it names from the same folder."""
-    with open(path, encoding='utf-8', errors='replace') as f:
-        text = f.read()
-    for name in sorted(set(INCLUDE.findall(text))):
-        inc = os.path.join(os.path.dirname(path), name)
-        if os.path.isfile(inc) and os.path.abspath(inc) != os.path.abspath(path):
-            with open(inc, encoding='utf-8', errors='replace') as f:
-                text += '\n' + f.read()
-    return text
-
-
-def missing(path):
-    text = text_of(path)
-    return [name for name, rx in RULES if not rx.search(text)] + status_misses(text, os.path.basename(path)) + id_misses(path)
-
-
-def id_misses(path):
-    """`id T<n> double-used` when `ticket-id check` finds the brief's id used by another owner."""
-    m = re.match(r'T(\d+)\b', os.path.basename(path))
-    if not m:
-        return []
-    r = subprocess.run([os.path.join(BIN, 'ticket-id'), 'check', f'T{m.group(1)}'], capture_output=True, text=True)
-    return [f'id T{m.group(1)} double-used (`ticket-id check T{m.group(1)}`, take a new one with `ticket-id next --reserve`)'] if r.returncode == 1 else []
-
-
-def check_warns(text):
-    """A second CHECK line (only the first runs) and relative paths in the first one (it runs in the caller's cwd)."""
-    cmds = CHECK_LINE.findall(text)
-    out = [f'{len(cmds)} CHECK lines; only the first runs, chain with &&'] if len(cmds) > 1 else []
-    if cmds:
-        cmd = re.sub(r"'[^']*'|\"[^\"]*\"", '', re.sub(r'^`([^`]*)`.*', r'\1', cmds[0]).strip('`'))
-        if not re.match(r'\s*cd\s+[~/$]', cmd):
-            toks = re.split(r'[\s;&|()<>`]+', cmd)
-            rel = [t for i, t in enumerate(toks) if '/' in t and not re.match(r'[~/$\d]|\w+://|refs/|origin/|[A-Z_]+=|--(?:repo|head|base)=', t)
-                   and not (i and toks[i - 1] in ('-R', '--repo', '--head', '--base'))
-                   and not (i > 2 and toks[i - 3:i - 1] == ['gh', 'pr'])]  # git refs, gh repo slugs and branches
-            if rel:
-                out.append(f'CHECK names relative path {rel[0]}; it runs in the caller\'s cwd, use an absolute path')
-    return out
-
-
 PATHS = re.compile(r'(?:~|\$\{?HOME\}?)(?:/[^\s`\'"()<>|;,*]*)+|(?<![\w:/.~}-])/[\w.@+-]+(?:/[^\s`\'"()<>|;,*]*)*')
 FOLDERS = re.compile(r'^Folders:(.*)$', re.M)
-OUT_OF_SCOPE = re.compile(r'^\s*\d+\.\s*\**\s*(?i:out of scope).*(?:\n(?!\s*\d+\.\s|[A-Z][\w-]*:).*)*', re.M)
+OUT_OF_SCOPE = re.compile(r'^(?:\s*\d+\.\s*\**\s*|#+\s*)(?i:out of scope).*(?:\n(?!\s*\d+\.\s|#|Done when:|[A-Z][\w-]*:).*)*', re.M)
 
 
 def _abs(w):
     return os.path.normpath(os.path.expanduser(re.sub(r'^\$\{?HOME\}?', '~', w)))
 
 
-def status_misses(text, name=''):
-    """`status <path>` for each orchestrator-run project (a po-<p>/state/BACKLOG.md with no BRIEF.md) whose folder the brief names
-    without naming its state; a domains.map project folder no status and no PO covers is a miss too (T2076)."""
+def id_fails(path):
+    """The brief's ticket id when `ticket-id check` finds another owner using it."""
+    m = re.match(r'T\d+\b', os.path.basename(path))
+    if not m or subprocess.run([os.path.join(BIN, 'ticket-id'), 'check', m[0]], capture_output=True).returncode != 1:
+        return []
+    return [f'id {m[0]} double-used (`ticket-id check {m[0]}`, take a new one with `ticket-id next --reserve`)']
+
+
+def folder_owners():
+    """{folder: its PO, or None for a project the orchestrator runs}, from domains.map and the `Folders:` lines of po-*/state/BACKLOG.md."""
     harness = os.path.abspath(os.environ.get('HARNESS_HOME') or os.path.expanduser('~/agents'))
     try:
-        rows = [(w, d, f) for w, d, f in memory_store.Store(memory_store.home()).map() if not w.startswith('seat:')]
+        rows = [(_abs(w), d) for w, d, _ in memory_store.Store(memory_store.home()).map() if not w.startswith('seat:')]
     except OSError:
         rows = []
 
     def po(p):
-        return os.path.isfile(os.path.join(harness, f'po-{p}', 'BRIEF.md'))
+        return p if os.path.isfile(os.path.join(harness, f'po-{p}', 'BRIEF.md')) else None
 
-    def backlog(p):
-        return os.path.join(harness, f'po-{p}', 'state', 'BACKLOG.md')
+    seats = {d: os.path.basename(w)[3:] for w, d in rows if os.path.dirname(w) == harness and os.path.basename(w).startswith('po-')}
+    owners = {}
+    for w, d in rows:
+        run_here = os.path.isfile(os.path.join(harness, f'po-{d}', 'state', 'BACKLOG.md'))
+        owners[w] = po(d) if run_here else po(seats.get(d, d))
+    for b in glob.glob(os.path.join(harness, 'po-*', 'state', 'BACKLOG.md')):
+        with open(b, encoding='utf-8', errors='replace') as f:
+            folders = [w.strip().strip('`') for line in FOLDERS.findall(f.read()) for w in line.split(',')]
+        owners.update({_abs(w): po(b.split(os.sep)[-3][3:]) for w in folders if w})
+    return owners
 
-    owners = {}  # folder -> ('status', project) or ('domain', domain, flags)
-    for w, d, f in rows:
-        owners[_abs(w)] = ('domain', d, f)
-    for w, d, f in rows:
-        if os.path.isfile(backlog(d)):
-            owners[_abs(w)] = ('status', d)
-    for b in sorted(glob.glob(backlog('*'))):
-        p = b.split(os.sep)[-3][3:]
-        with open(b, encoding='utf-8', errors='replace') as fh:
-            for line in FOLDERS.findall(fh.read()):
-                for w in line.split(','):
-                    if w.strip():
-                        owners[_abs(w.strip().strip('`'))] = ('status', p)
-    po_of = {d: d for _, d, _ in rows if po(d)}
-    po_of.update({d: os.path.basename(_abs(w))[3:] for w, d, _ in rows if os.path.dirname(_abs(w)) == harness
-                  and os.path.basename(_abs(w)).startswith('po-') and po(os.path.basename(_abs(w))[3:])})
-    out = []
+
+def folder_fails(text, name):
+    """Folders the brief works in (Out of scope left out) that belong to a PO other than the brief's own."""
+    owners, out = folder_owners(), []
     for m in PATHS.finditer(OUT_OF_SCOPE.sub('', text)):
-        path = _abs(m.group(0).rstrip('.:'))
+        path = _abs(m[0].rstrip('.:'))
         hits = [k for k in owners if path == k or path.startswith(k.rstrip('/') + '/')]
-        if not hits:
-            continue
-        top = max(hits, key=len)
-        who = owners[top]
-        owner = who[1] if who[0] == 'status' and po(who[1]) else po_of.get(who[1]) if who[0] == 'domain' else None
-        if owner:
-            if not re.match(rf'T\d+-{re.escape(owner)}-', name):
-                out.append(f'refused: {top} belongs to po-{owner}; relay with `po-ask {owner} --from owner --copy`, no briefs for it from here')
-        elif who[0] == 'status':
-            if not po(who[1]) and f'po-{who[1]}/state' not in text:
-                out.append(f'status {backlog(who[1])}')
-        elif top != harness and 'protected' not in who[2]:
-            out.append(f'status (no project status covers {top}: make {harness}/po-<p>/state/ from po-template, guide product-owner-agents)')
+        top = max(hits, key=len, default=None)
+        p = owners.get(top)
+        if p and not re.match(rf'T\d+-{re.escape(p)}-', name):
+            out.append(f'refused: {top} belongs to po-{p}; relay with `po-ask {p} --from owner --copy`, no briefs for it from here')
     return list(dict.fromkeys(out))
 
 
-def tier_warn(text):
-    """What a CHECK runs at the full tier (perf gate, whole suite) when the brief declares no `Class: engine` (T1399), else None."""
-    if ENGINE.search(text):
-        return None
-    for cmd in CHECK_LINE.findall(text):
-        m = FULLRUN.search(cmd)
-        if m:
-            return m.group(1) or 'tests/run.sh without --only'
-    return None
-
-
-MEMORY_LINE = re.compile(r'^\s*(?:[-*]\s*)?Memory:\s*\S', re.M)
-
-
-def memory_domains(text):
-    """Domains whose domains.map folder the brief names (the harness folder itself left out), when it has no `Memory:` line (T1599)."""
-    if MEMORY_LINE.search(text):
-        return []
-    try:
-        rows = memory_store.Store(memory_store.home()).map()
-    except OSError:
-        return []
-    harness = os.path.abspath(os.environ.get('HARNESS_HOME') or os.path.expanduser('~/agents'))
-    out = []
-    for w, d, _ in rows:
-        full = os.path.abspath(os.path.expanduser(w))
-        if w.startswith('seat:') or full == harness:
-            continue
-        forms = {w, full} | ({'$HOME' + full[len(os.path.expanduser('~')):]} if w.startswith('~/') else set())
-        if any(re.search(re.escape(f) + r'(?![\w.-])', text) for f in forms):
-            out.append(d)
-    return list(dict.fromkeys(out))
-
-
-def time_limits(text):
-    """Time limits the brief sets for the agent, negated mentions left out (owner 2026-11-11: tokens are the only cap)."""
-    return [m.group(0) for m in TIME_LIMIT.finditer(text)
-            if not NEGATED.search(text[text.rfind('\n', 0, m.start()) + 1:m.start()])]
+def suite_warns(text):
+    """Whole-suite commands the brief asks for, each with its narrow form."""
+    return [f'CHECK runs a whole suite (`{m[0]}`); the night does that, a ticket needs only its own test: `{narrow}`'
+            for cmd in CHECK_LINE.findall(text) for rx, narrow in WHOLE_SUITE for m in [rx.search(cmd)] if m]
 
 
 def vault_classes():
@@ -280,7 +83,7 @@ def vault_classes():
     except (OSError, ValueError):
         pass
     for path in (os.environ.get('FLEET_VAULT_REGISTRY', '/etc/fleet-vault/registry.toml'),
-                 os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'vault', 'registry.toml')):
+                 os.path.join(BIN, '..', 'vault', 'registry.toml')):
         try:
             return {n: e.cls for n, e in registry.load(path).items()}
         except (OSError, ValueError):
@@ -306,71 +109,19 @@ def secret_warns(text):
     return out
 
 
-def devzero_hits(path):
-    """Line numbers where /dev/zero feeds script or tmux (T399: 34 GB OOM)."""
-    with open(path, encoding='utf-8', errors='replace') as f:
-        return [i for i, line in enumerate(f, 1) if DEVZERO.search(line)]
-
-
-def scan_tests(folder):
-    for name in sorted(os.listdir(folder)):
-        p = os.path.join(folder, name)
-        if name.endswith('.sh') and os.path.isfile(p):
-            for n in devzero_hits(p):
-                print(f"WARN {p}:{n}: /dev/zero feeds script/tmux; use </dev/null or `sleep inf |`")
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('briefs', nargs='*')
-    ap.add_argument('--tests', nargs='?', const=TESTS, metavar='DIR', help='warn on /dev/zero fed to script/tmux in DIR/*.sh (default %(const)s)')
-    ap.add_argument('--summary', action='store_true', help='print per-rule pass counts only')
-    ap.add_argument('--backlog', metavar='FILE', help='check a planner BACKLOG.md: fields, one CHECK each, ids, --min CHECKs, top --top files disjoint, heavy CHECKs niced')
-    ap.add_argument('--min', type=int, default=20, help='--backlog: minimum CHECK count (default %(default)s)')
-    ap.add_argument('--top', type=int, default=8, help='--backlog: first K tickets need disjoint Files (default %(default)s)')
-    a = ap.parse_args()
-    if a.backlog:
-        with open(a.backlog, encoding='utf-8', errors='replace') as f:
-            tickets = backlog_tickets(f.read())
-        probs = backlog_problems(tickets, a.min, a.top)
-        for p in probs:
-            print(p)
-        print(f'backlog: {len(tickets)} tickets, {len(probs)} problems')
-        sys.exit(1 if probs else 0)
-    if a.tests:
-        scan_tests(a.tests)
-    if not a.briefs:
-        if a.tests:
-            sys.exit(0)
-        ap.error('give briefs or --tests')
-    passed, rule_ok = 0, {n: 0 for n, _ in RULES}
-    for p in a.briefs:
-        miss = missing(p)
-        for n in rule_ok:
-            rule_ok[n] += n not in miss
-        passed += not miss
-        if not a.summary:
-            lack = [x for x in miss if x in rule_ok or x.startswith('status')]
-            said = ([f"missing {', '.join(lack)}"] if lack else []) + [x for x in miss if x not in lack]
-            print(f"{'ok  ' if not miss else 'FAIL'} {p}" + (f": {'; '.join(said)}" if miss else ''))
-            for w in check_warns(text_of(p)):
-                print(f'WARN {p}: {w}')
-            for n in devzero_hits(p):
-                print(f"WARN {p}:{n}: /dev/zero feeds script/tmux; use </dev/null or `sleep inf |`")
-            for hit in time_limits(text_of(p)):
-                print(f'WARN {p}: sets a time limit "{hit}"; briefs carry none (owner 2026-11-11: tokens are the only cap)')
-            doms = memory_domains(text_of(p))
-            if doms:
-                print(f"WARN {p}: names the {', '.join(doms)} project but has no `Memory:` line; add `Memory: memory load {' '.join(doms)}`")
-            for w in secret_warns(text_of(p)):
-                print(f'WARN {p}: {w}')
-            full = tier_warn(text_of(p))
-            if full:
-                print(f"WARN {p}: CHECK runs {full} but the brief has no `Class: engine` line; test at the change's tier (change-class)")
-    n = len(a.briefs)
-    if a.summary:
-        print(f"pass {passed}/{n} · " + ' · '.join(f"{k} {v}/{n}" for k, v in rule_ok.items()))
-    sys.exit(0 if passed == n else 1)
+    ap.add_argument('briefs', nargs='+')
+    red = False
+    for p in ap.parse_args().briefs:
+        with open(p, encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        fails = folder_fails(text, os.path.basename(p)) + id_fails(p)
+        red |= bool(fails)
+        print(f"FAIL {p}: {'; '.join(fails)}" if fails else f'ok   {p}')
+        for w in secret_warns(text) + suite_warns(text):
+            print(f'WARN {p}: {w}')
+    sys.exit(red)
 
 
 if __name__ == '__main__':

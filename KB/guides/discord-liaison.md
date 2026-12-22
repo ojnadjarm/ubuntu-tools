@@ -217,9 +217,7 @@ check `DISCORD_OWNER_ID` only.
 - Postmortem T1482 (119 jobs, 2026-10-27..11-04, doc pruned with the T1482 drop folder by T1505): 82 done, 36 superseded, 1 lost;
   median 16 min, p90 47 min; 5 escalations, none after 10-28. Superseded jobs had run 320 min (12 over 5 min, one 115 min)
   and the next job did not know them: `JOB.md` now sends it to the predecessor's folder and branch. Process lessons
-  (every ask numbered, one subject first, sound by default, facts from the group's sources) live in `JOB.md` "Lessons";
-  craft lessons stayed in their guides (`hd2d-sprite-character`, `web-audio-sound-kit`). A new lesson: a `JOB.md` line
-  plus an anchor in `tests/test_lessons.py`.
+  live in `RULES.md`, craft lessons in their guides (`hd2d-sprite-character`, `web-audio-sound-kit`).
 
 ## Links
 - Code: `~/agents/discord-liaison/` (`liaison/`, `projects.json`, `BRIEF.md`, `JOB.md`, `agent.env`), CLI `~/agents/bin/discord-liaison`,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T2386 po-run before the run: `memory check` runs before the model starts and a red one is named; po-run never writes
+# T2386 po-run before the run: po-run never writes
 # the card or the memory inbox (the model folds); current/ is read-only while the model runs. T2386_PO_RUN=<file> tests another po-run (the red proof).
 # Fixture-only (FLEET §5.6): bwrap --unshare-net, the real agents tree read-only, HARNESS_HOME, AGENT_WORK and
 # MEMORY_HOME in a temp dir, a stub agent-run and po-work (no LLM); the selftest proves it.
@@ -46,13 +46,8 @@ cp "$C" "$WORK/card.before"
 
 po-ask fx "first request" >/dev/null; run; is 'po-run: exit 0' "$?" 0
 ev 'card: po-run does not write the card; the note stays in the inbox for the model' 'cmp -s "$C" "$WORK/card.before" && cmp -s "$C" "$WORK/card.seen" && [ -f "$I/20261205-a.md" ] && [ ! -e "$MEMORY_HOME/archive" ]'
-ev 'memory check: run before the model, green findings file' '[ -f "$P/state/memory-check.txt" ] && [ ! -s "$P/state/memory-check.txt" ] && ! grep -q "memory check" "$WORK/run.out"'
 is 'current/: a write while the model runs fails (create, append, delete)' "$(paste -sd, "$WORK/writes.log")" 'create fail,append fail,delete fail'
 ev 'current/: po-run files the request after the run and current/ is writable again' 'grep -lq "first request" "$PO_PAPERS"/fx/done/*.md && [ -z "$(ls "$P/current")" ] && [ -w "$P/current" ]'
-
-printf -- '- The same id again. ^fx01\n' >>"$C"; cp "$C" "$WORK/card.before"
-po-ask fx "second request" >/dev/null; run
-ev 'memory check: a red card is named on stderr and its findings kept; the card is not touched' 'grep -q "memory check domains/fx red" "$WORK/run.out" && grep -q "duplicate id" "$P/state/memory-check.txt" && cmp -s "$C" "$WORK/card.before"'
 
 chmod a-w "$P/current"; po-ask fx "after a killed run" >/dev/null; run
 ev 'current/: a read-only current/ left by a killed run still takes the inbox' 'grep -lq "after a killed run" "$PO_PAPERS"/fx/done/*.md && [ -z "$(ls "$P/inbox")" ]'

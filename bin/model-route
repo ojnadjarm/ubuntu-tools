@@ -29,7 +29,7 @@ TABLE = {
             'film, sound identity'),
 }
 RULES = '''1. No class is build. Unsure between two rows: take the Opus row.
-2. Lead: the planner writes the plan and one brief per piece, hands the pieces to Opus workers (its own `worker` sub-agents for up to 3 file-disjoint pieces, else the caller starts each as build), reviews their diffs and reports. It edits no product file.
+2. The planner writes the plan and builds nothing; the caller starts the pieces as build.
 3. Art runs on Opus xhigh and does the work itself (owner 2026-12-15, T2629): a look cannot be split. A restyle changes the look, so it is art; a touch-up keeps it (owner 2026-11-17). In a mixed job the art pieces are art; the code, encodes, tests and skill round them are build.
 4. A request for Fable on an Opus row is downgraded to Opus with one log line. The owner's own words naming a model win: --owner-said "<his words>".
 5. High is the top effort, but art and plan run on Opus xhigh; orchestrators and POs on medium, set in agent.env (owner 2026-12-22). No dollar caps.'''

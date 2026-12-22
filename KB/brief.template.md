@@ -1,19 +1,14 @@
 # T<n> · <title>
 
 ## Goal
-<his words, dated> (*copy*); <what he means> (*intent*)
+<his words, dated>
+<what he is after, and why now>
 
-## Where
-<repo or path, environment>
-
-## Do
-1. <the steps of this task only>
+## What you need to know
+<facts the agent cannot guess: where it lives, decisions already made, traps>
 
 ## Out of scope
 <what stays untouched>
 
-Claim: <files>
-Memory: memory load <domain> · Guides: <guides or skills of this task>
-CHECK: <one command, green when done>
-Report: <what the lines count>
-`Secrets:` and `Class:` lines only when needed.
+Done when: <what is true or visible when it works; name a test only if it covers just this change>
+Memory: memory load <domain>

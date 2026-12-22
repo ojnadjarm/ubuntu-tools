@@ -811,7 +811,7 @@ class App:
             os.makedirs(logs, exist_ok=True)
             pre = os.path.join(logs, f'{job["id"]}.system.md')
             with open(pre, 'w') as f:
-                f.write(''.join(open(os.path.join(os.path.dirname(ME), n)).read() for n in ('AGENT-PREAMBLE.head.md', 'AGENTS.md')))
+                f.write(open(os.path.join(os.path.dirname(ME), 'AGENTS.md')).read())
             if route:
                 with open(os.path.join(logs, f'{job["id"]}.log'), 'a') as f:
                     f.write(route + '\n')

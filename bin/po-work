@@ -13,10 +13,10 @@
 # `Secrets: openrouter` with that quote). Without a lease no worker reaches the image model: the key lives only in the
 # vault (T1634-V10: no key path, no mask).
 # `list`: open work, one line per ticket. No cap on workers at once (owner 2026-11-11), except a manager (PARENT= in
-# agent.env): one task at a time (owner 2026-11-17). `start` runs `brief-lint` (a WARN starts) and adds a
+# agent.env): one task at a time (owner 2026-11-17). `start` prints what `brief-lint` sees in the brief and adds a
 # state/BACKLOG.md row for a ticket it has none for (T2388). Start exits 3 when the same key or ticket is open, or a
-# manager has a task open, 4 when `spawn-gate` finds the CPU busy (SPAWN_GATE=off passes one light ticket), 5 when
-# brief-lint FAILs the brief (nothing starts on 3, 4, 5), 1 when the launch fails, 2 on bad usage.
+# manager has a task open, 4 when `spawn-gate` finds the CPU busy (SPAWN_GATE=off passes one light ticket; nothing
+# starts on 3, 4), 1 when the launch fails, 2 on bad usage.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 set -uo pipefail
@@ -68,7 +68,7 @@ case "$verb" in
     [[ $t =~ ^T[0-9]+$ ]] || { echo "po-work: ticket must be T<n>, got '$t'" >&2; exit 2; }
     [ -r "$brief" ] || { echo "po-work: cannot read brief '$brief'" >&2; exit 2; }
     brief=$(readlink -f "$brief")
-    lint=$("$(dirname "$SELF")/brief-lint" "$brief" 2>&1) || { printf '%s\npo-work: %s not started: brief-lint fails the brief; fix it and start again\n' "$lint" "$t"; exit 5; }
+    "$(dirname "$SELF")/brief-lint" "$brief" 2>&1 | grep -v '^ok '
     [ -n "$key" ] || key=$(basename "$brief" .md | sed -E "s/^T[0-9]+-($p-)?//")
     [[ $key =~ ^[a-z0-9-]+$ && $channel$thread =~ ^[A-Za-z0-9_.-]*$ ]] ||
       { echo "po-work: --key takes [a-z0-9-], --channel/--thread [A-Za-z0-9_.-]" >&2; exit 2; }
@@ -93,7 +93,7 @@ case "$verb" in
         unit:$u, status:"starting", filed:false} + if $r == "" then {} else {route:$r} end' >"$W/.$t.tmp" && mv "$W/.$t.tmp" "$W/$t.json"
     [ -z "$note" ] || { echo "$note"; echo "$note" >>"$L/$t.log"; }
     grep -qw "$t" "$dir/state/BACKLOG.md" 2>/dev/null ||
-      echo "| $t | $key (brief $brief) | the brief's CHECK | started $(date '+%F %H:%M') by po-work |" >>"$dir/state/BACKLOG.md"
+      echo "| $t | $key (brief $brief) | the brief's \"Done when\" | started $(date '+%F %H:%M') by po-work |" >>"$dir/state/BACKLOG.md"
     tmo=$(envkey WORK_TIMEOUT); tmo=${tmo:-14400}
     if ! systemd-run --user --quiet --collect --unit="po-work-$p-$t" --setenv=PATH="$PATH" \
          --property=RuntimeMaxSec=$((tmo + 300)) --property=ExecStopPost="$SELF $p reap" \
@@ -108,10 +108,12 @@ case "$verb" in
     exec 9>"$W/$t.lock"; flock -n 9 || { echo "po-work: $t runs already" >&2; exit 0; }
     [ "$(jget "$t" status)" = starting ] || exit 0
     jset "$t" '.status = "running"'
-    printf 'You are a worker for po-%s, ticket %s, started detached: nobody waits on you.\nYour brief: %s. Read it and follow it.\nYour last message is your report (max 6 lines, numbers only); po-work files it to po-%s, who relays it.\n' \
-      "$p" "$t" "$(jget "$t" brief)" "$p" >"$W/$t.prompt.md"
+    { printf 'You are a worker for po-%s, ticket %s; nobody can answer questions during the run.\nYour brief: %s\n' "$p" "$t" "$(jget "$t" brief)"
+      ! grep -q '^PARENT=' "$dir/agent.env" 2>/dev/null || echo 'What you make goes on Discord; its rules: ~/agents/discord-liaison/RULES.md'
+      printf 'Your last message goes to po-%s: say what changed, what you saw when you looked at it, and what is left.\n' "$p"
+    } >"$W/$t.prompt.md"
     tmo=$(envkey WORK_TIMEOUT)
-    cat "$HARNESS_HOME/AGENT-PREAMBLE.head.md" "$HARNESS_HOME/AGENTS.md" >"$W/$t.system.md" &&
+    cat "$HARNESS_HOME/AGENTS.md" >"$W/$t.system.md" &&
     MODEL="$(jget "$t" model)" EFFORT="$(jget "$t" effort)" agent-exec --prompt-file "$W/$t.prompt.md" \
       --system-file "$W/$t.system.md" --cwd "$dir" --name "po-$p-$t" --timeout "${tmo:-14400}" \
       --secrets-from "$(jget "$t" brief)" --ticket "$t" \

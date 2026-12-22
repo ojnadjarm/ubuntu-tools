@@ -6,14 +6,12 @@
 # tool and bin/guards/agent-exec refuse inside the run: workers start with `po-work <p> start` (P016). CHAT_SEAT=<p> lets the run post with `chat` (a manager only in its direct message with the owner, T1515 P34). For a
 # manager (PARENT=<seat> in agent.env, T1515 P31) each new REPORT.md `ESCALATE:` line goes to its parent with
 # `po-ask <seat> --from manager` once; a PO without PARENT (not a Discord project, T2646) posts it once to the
-# orchestrator with `chat post @orchestrator --needs`. state/escalated keeps a sha1 per sent line (newest 50). A manager's run is
-# wrapped by `po-context repo <p>` before (state/REPO.md) and `po-context check <p>` after: each miss becomes one
-# `context: ...` line at the end of REPORT.md, which the next run reads and fixes first (T1557-C3).
+# orchestrator with `chat post @orchestrator --needs`. state/escalated keeps a sha1 per sent line (newest 50). `po-context repo <p>`
+# writes state/REPO.md before a manager's run.
 # Workers run detached (`po-work`, T1626): each po-run starts with `po-work <p> reap`, which files a dead worker's end once.
 # Context pack (T2270): before each run `po_pack` (polib.sh) writes state/pack.md (requests, card, state tails, open work)
 # and agent-run appends it to BRIEF.md in the prompt, so the run answers without reading its files first.
-# Before each run (T2386): `memory check domains/<p>` (findings in state/memory-check.txt, a red one named on stderr;
-# the inbox notes stay for the run to fold); current/ is read-only during the run.
+# current/ is read-only during the run.
 # After each run (T2387) po-run writes the bookkeeping the run left out: one state/RUNS.md line when RUNS.md did not
 # change, one ledger line per `owner: true` request whose words no new ledger line quotes, one $AGENT_WORK/history.md
 # line per `po-work: worker T<n> ... done` request no new history line names. It never writes the memory card.
@@ -36,16 +34,6 @@ escalate() {
     echo "$h" >>"$mark"
   done
   [ -e "$mark" ] && tail -n 50 "$mark" >"$mark.tmp" && mv "$mark.tmp" "$mark"
-}
-context() {
-  local r="$dir/REPORT.md"
-  { grep -v '^context: ' "$r" 2>/dev/null; po-context check "$1" 2>&1 | sed -n "s/^miss: $1: /context: /p"; } >"$r.tmp"
-  mv "$r.tmp" "$r"
-}
-memcheck() {
-  [ -f "${MEMORY_HOME:-$HOME/memory}/domains/$1/DOMAIN.md" ] || return 0
-  memory check "domains/$1" >"$dir/state/memory-check.txt" 2>&1 ||
-    echo "po-run: memory check domains/$1 red (state/memory-check.txt)" >&2
 }
 # snap: RUNS, ledger and history before the run; after: the lines the run did not write.
 aw=${AGENT_WORK:-$HOME/agent-work}; hist="$aw/history.md"; ledger="$aw/decisions/$1.md"
@@ -94,7 +82,6 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   reqs=("$dir"/inbox/*.md)
   [ ${#reqs[@]} -gt 0 ] || break
   mv -n "${reqs[@]}" "$dir/current/"
-  memcheck "$1" 9>&-
   [ -z "$parent" ] || po-context repo "$1" >/dev/null 2>&1 9>&-
   po_pack "$1" >"$dir/state/pack.md" 2>/dev/null 9>&-
   chmod -R a-w "$dir/current"
@@ -103,7 +90,6 @@ for _ in $(seq "${PO_MAX_LOOPS:-5}"); do
   chmod -R u+w "$dir/current"
   after "$1"
   escalate "$1"
-  [ -z "$parent" ] || context "$1"
   for f in "$dir"/current/*.md; do
     printf '\noutcome: left in current/ by the run (agent-run exit %s); see REPORT.md\n' "$rc" >>"$f"
     mv -n "$f" "$done_dir/"

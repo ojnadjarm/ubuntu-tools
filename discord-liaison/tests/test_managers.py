@@ -248,7 +248,7 @@ class TestManagers(Base):
             brief = f.read()
         self.assertNotIn('{{', brief)
         self.assertIn('po-ten, the manager of Ten Game', brief)
-        self.assertIn('ESCALATE:` goes to po-r', brief)
+        self.assertIn('Your router is po-r', brief)
         self.assertTrue(os.path.exists(os.path.join(self.tmp.name, 'work', 'decisions', 'ten.md')))
         self.assertEqual(managers.make('nope', dict(self.env)), 2)
 
@@ -299,7 +299,7 @@ class TestLanguage(unittest.TestCase):
         self.assertIn(f'  - language: {LANGUAGE_RULE}\n', managers.block(managers.entry('x', 'X', None, {}, ())))
 
     def test_briefs_and_registry_quote_the_rule(self):
-        for rel in ('discord-liaison/BRIEF.md', 'po-discord/BRIEF.md', 'po-template/BRIEF.tmpl.md'):
+        for rel in ('discord-liaison/BRIEF.md', 'discord-liaison/RULES.md'):
             with open(os.path.join(AGENTS, rel)) as f:
                 text = ' '.join(f.read().split())
             self.assertIn(LANGUAGE_RULE, text, rel)
@@ -315,20 +315,12 @@ class TestOwnDomain(unittest.TestCase):
         with open(os.path.join(AGENTS, rel)) as f:
             return ' '.join(f.read().split())
 
-    def test_every_po_brief_carries_the_rule_and_its_gates(self):
+    def test_both_templates_carry_the_rule_and_its_gates(self):
         with open(os.path.join(AGENTS, 'po-template', 'OWN-DOMAIN.md')) as f:
             rule = f.read()
-        briefs = sorted(d for d in os.listdir(AGENTS) if d.startswith('po-') and d != 'po-template'
-                        and os.path.exists(os.path.join(AGENTS, d, 'BRIEF.md')))
-        self.assertGreaterEqual(len(briefs), 7, briefs)
-        for d in briefs:
-            text = self.flat(f'{d}/BRIEF.md')
-            self.assertIn(' '.join(rule.replace('{{P}}', d.removeprefix('po-')).split()), text, d)
-            self.assertNotIn('{{', text, d)
         for tpl in ('BRIEF.tmpl.md', 'MANAGER.tmpl.md'):
             self.assertIn('\n{{OWN_DOMAIN}}\n', open(os.path.join(AGENTS, 'po-template', tpl)).read(), tpl)
-        for gate in ('owner: true', 'the work project, Moodle Workplace', 'AGENTS.md, ORCHESTRATOR.md', 'no secret values',
-                     'never via the orchestrator', 'ESCALATE: budget', '`lib/`'):
+        for gate in ('owner: true', 'Contract section 5', 'AGENTS.md, ORCHESTRATOR.md', '`lib/`'):
             self.assertIn(gate, rule)
 
     def test_po_discord_owns_the_discord_domain(self):

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# T2270 context pack: `po_pack` (polib.sh) content and cap, po-run hands it to agent-run, agent-run puts it after
-# BRIEF.md in the prompt, the PO template carries the answer-first rule.
+# T2270 context pack: `po_pack` (polib.sh) content, po-run hands it to agent-run, agent-run puts it after
+# BRIEF.md in the prompt.
 # Fixture-only (FLEET §5.6): bwrap --unshare-net, the real agents tree read-only, HARNESS_HOME, AGENT_WORK and
 # MEMORY_HOME in a temp dir, fake agent-run / agent-exec / po-work (no LLM); the selftest proves it.
 set -uo pipefail
@@ -39,7 +39,6 @@ printf -- '---\nfrom: worker\n---\nsecond report\n' >"$P/current/20261203T100100
 for i in $(seq 30); do echo "run line $i"; done >"$P/state/RUNS.md"
 for i in $(seq 50); do echo "- ledger line $i"; done >"$AGENT_WORK/decisions/fx.md"
 echo "| F1 | backlog row | v | open |" >>"$P/state/BACKLOG.md"
-printf 'start: x\ncontext: PROJECT.md too big\nother\n' >"$P/REPORT.md"
 . "$BIN/polib.sh"
 pack=$(po_pack fx)
 ev 'pack: both requests, oldest first' '[ "$(grep -n "first question\|second report" <<<"$pack" | cut -d: -f2 | paste -sd,)" = "first question,second report" ]'
@@ -47,7 +46,6 @@ ev 'pack: card is state/PROJECT.md without a memory domain' 'grep -q "^## card (
 ev 'pack: BACKLOG' 'grep -q "backlog row" <<<"$pack"'
 ev 'pack: RUNS last 20 lines' 'grep -qx "run line 30" <<<"$pack" && grep -qx "run line 11" <<<"$pack" && ! grep -qx "run line 10" <<<"$pack"'
 ev 'pack: ledger last 40 lines' 'grep -qx -- "- ledger line 50" <<<"$pack" && grep -qx -- "- ledger line 11" <<<"$pack" && ! grep -qx -- "- ledger line 10" <<<"$pack"'
-ev 'pack: context: lines of REPORT.md, nothing else of it' 'grep -qx "context: PROJECT.md too big" <<<"$pack" && ! grep -qx "other" <<<"$pack"'
 ev 'pack: po-work list' 'grep -qx "T9001 running fixture job" <<<"$pack"'
 ev 'pack: the requests heading says current/ is read-only and po-run files it (TSP-080)' 'sed -n "/^## Requests in current\//{n;p;q}" <<<"$pack" | grep -q "read-only.*po-run files"'
 ev 'pack: no REPO section without REPO.md, no Discord rules for a plain PO' '! grep -q "^## REPO\|^## Discord rules" <<<"$pack"'
@@ -58,20 +56,8 @@ ev 'pack: REPO.md when present' 'grep -qx "HEAD abc" <<<"$pack"'
 ev 'pack: the memory card wins over PROJECT.md' 'grep -q "^## card ($MEMORY_HOME/domains/fx/DOMAIN.md)" <<<"$pack" && grep -qx "card of fx" <<<"$pack"'
 ev 'pack: memory inbox notes' 'grep -qx "note to fold" <<<"$pack"'
 
-# cap: a file over PO_PACK_CAP is cut at a line with a pointer; a tail keeps its newest lines
-for i in $(seq 400); do printf 'big line %03d %s\n' "$i" "$(printf '%040d' 0)"; done >"$P/current/20261203T100200Z-chat-c.md"
-size=$(wc -c <"$P/current/20261203T100200Z-chat-c.md")
-for i in $(seq 40); do printf -- '- ledger %02d %s\n' "$i" "$(printf '%0300d' 0)"; done >"$AGENT_WORK/decisions/fx.md"
-pack=$(po_pack fx)
-sec=$(sed -n '/^## request 20261203T100200Z-chat-c.md/,/^## /p' <<<"$pack")
-ev 'cap: a request over 8 KB is cut to at most 8 KB' '[ "$(grep -c "^big line" <<<"$sec")" -lt 400 ] && [ "$(grep "^big line" <<<"$sec" | wc -c)" -le 8192 ]'
-ev 'cap: the cut keeps whole lines from the start' 'grep -q "^big line 001 " <<<"$sec" && [ -z "$(grep "^big line" <<<"$sec" | awk "length(\$0) != 53")" ]'
-ev 'cap: the pointer names the size and the file' 'grep -qx "\[cut at 8192 of $size bytes; read $P/current/20261203T100200Z-chat-c.md for the rest\]" <<<"$sec"'
-led=$(sed -n '/^## ledger, last 40 lines/,/^## /p' <<<"$pack")
-ev 'cap: a cut tail keeps the newest line and says so' 'grep -q "^- ledger 40 " <<<"$led" && ! grep -q "^- ledger 01 " <<<"$led" && grep -q "^\[cut: the newest 8192 of [0-9]* bytes below; read $AGENT_WORK/decisions/fx.md" <<<"$led"'
-PO_PACK_CAP=100 po_pack fx >"$WORK/small"
-ev 'cap: PO_PACK_CAP sets the cap' 'grep -q "^\[cut at 100 of $size bytes" "$WORK/small"'
-rm "$P/current/20261203T100200Z-chat-c.md"
+for i in $(seq 400); do printf '| F%03d | %s | open |\n' "$i" "$(printf '%040d' 0)"; done >>"$P/state/BACKLOG.md"
+ev 'pack: a long BACKLOG arrives whole' '[ "$(grep -c "^| F[0-9][0-9]* | .* | open |$" <<<"$(po_pack fx)")" = 401 ]'
 ev 'pack: Discord rules when the brief names them (managers, po-discord)' 'mkdir -p "$HARNESS_HOME/discord-liaison" && echo "rule one" >"$HARNESS_HOME/discord-liaison/RULES.md" && echo "Read ~/agents/discord-liaison/RULES.md first" >>"$P/BRIEF.md" && grep -qx "rule one" <<<"$(po_pack fx)"'
 
 # po-run writes the pack and hands it to agent-run
@@ -89,12 +75,6 @@ HARNESS_AGENT=fake AGENT_PROMPT_APPEND="$WORK/p.md" "$BIN/agent-run" po-fx >/dev
 is 'agent-run: prompt = BRIEF.md + pack' "$(cat "$WORK/prompt.seen")" "$(cat "$P/BRIEF.md" "$WORK/p.md")"
 HARNESS_AGENT=fake "$BIN/agent-run" po-fx >/dev/null 2>&1
 is 'agent-run: no AGENT_PROMPT_APPEND, prompt = BRIEF.md' "$(cat "$WORK/prompt.seen")" "$(cat "$P/BRIEF.md")"
-
-# the rule reaches both templates
-po-new mg "Mgr" --parent fx >/dev/null
-for b in "$P/BRIEF.md" "$HARNESS_HOME/po-mg/BRIEF.md"; do
-  ev "rule: $(basename "$(dirname "$b")") brief has answer-first, pack is the state (current/ read-only: po-run-before.test.sh)" 'grep -q "^## Answer first" "$b" && grep -q "first tool call is the .chat post. answer" "$b" && grep -q "is your state: open a file only where the pack says it was cut" "$b"'
-done
 
 touch "$REAL_HOME/.po-pack-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 exit $bad

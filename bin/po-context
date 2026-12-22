@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# usage: po-context check <p> | repo <p> — a PO's context against the manager layout (T1557, po-template/PROJECT.md).
-#   check: state/PROJECT|BACKLOG|RUNS.md exist; caps: PROJECT <= 80 lines and 6 KB, BACKLOG <= 30 rows, REPO <= 40 lines,
-#          HISTORY <= 150 lines, no PR number in PROJECT, refs/INDEX.md names every file in refs/. A manager (PARENT= in agent.env) also: the 6
-#          template headings in order, HISTORY.md, its ledger, a REPO.md under 24 h old when its clone exists, the 8
-#          standing rules in BRIEF.md. Prints `ok <p>`, else one `miss: ...` line each and exits 1.
-#          PROJECT.md and the ledger are read from $MEMORY_HOME/domains/<p>/{DOMAIN,ledger}.md once the old path is
-#          moved (gone or a link); an old path still a real file wins (T1599-M06).
-#   repo:  rewrites state/REPO.md (temp + mv) from the clone in discord-liaison/projects.json: HEAD, branches with
+# usage: po-context repo <p>
+#   rewrites state/REPO.md (temp + mv) from the clone in discord-liaison/projects.json: HEAD, branches with
 #          commits on no remote, worktrees, open PRs (`gh pr list`, 20 s). Read-only in the clone: no fetch, no lock.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
-case "${1:-}" in -h|--help) help; exit 0 ;; check|repo) ;; *) help >&2; exit 2 ;; esac
+case "${1:-}" in -h|--help) help; exit 0 ;; repo) ;; *) help >&2; exit 2 ;; esac
 set -uo pipefail
 . "$(dirname "$(readlink -f "$0")")/polib.sh"
 cmd="$1"; p="${2:-}"
@@ -20,53 +14,6 @@ export GIT_OPTIONAL_LOCKS=0
 registry() { jq -r --arg po "po-$p" ".projects[]? | select(.po == \$po) | .$1 // empty" \
   "$HARNESS_HOME/discord-liaison/projects.json" 2>/dev/null | head -1; }
 clone=$(registry clone); clone="${clone/#\~/$HOME}"
-
-# pick <old> <store> — the store file once the old path is moved (gone or a link), else the old path.
-pick() { if { [ -f "$1" ] && [ ! -L "$1" ]; } || [ ! -f "$2" ]; then echo "$1"; else echo "$2"; fi; }
-mem="${MEMORY_HOME:-$HOME/memory}/domains/$p"
-card=$(pick "$s/PROJECT.md" "$mem/DOMAIN.md")
-ledger=$(pick "$AGENT_WORK/decisions/$p.md" "$mem/ledger.md")
-
-check() {
-  local miss=() f n want got rule parent
-  parent=$(grep -c '^PARENT=' "$d/agent.env" 2>/dev/null)
-  local files=(PROJECT BACKLOG RUNS); [ "$parent" = 0 ] || files+=(HISTORY)
-  for f in "${files[@]}"; do
-    [ -f "$s/$f.md" ] || { [ "$f" = PROJECT ] && [ -f "$card" ]; } || miss+=("state/$f.md missing")
-  done
-  if [ -f "$card" ]; then
-    n=$(wc -l <"$card"); [ "$n" -le 80 ] || miss+=("PROJECT.md $n lines > 80 (oldest lines to HISTORY.md)")
-    n=$(wc -c <"$card"); [ "$n" -le 6144 ] || miss+=("PROJECT.md $n bytes > 6 KB (oldest lines to HISTORY.md)")
-    ! grep -qiE '\bPR ?#?[0-9]+|pull request #?[0-9]+|/pull/[0-9]+' "$card" || miss+=("PROJECT.md holds a PR number (state/REPO.md has them)")
-  fi
-  if [ -f "$s/BACKLOG.md" ]; then
-    n=$(grep -E '^\|' "$s/BACKLOG.md" | grep -vcE '^\|[-:| ]+$|^\| *id *\|')
-    [ "$n" -le 30 ] || miss+=("BACKLOG.md $n rows > 30 (done rows to RUNS.md)")
-  fi
-  [ ! -f "$s/REPO.md" ] || { n=$(wc -l <"$s/REPO.md"); [ "$n" -le 40 ] || miss+=("REPO.md $n lines > 40"); }
-  [ ! -f "$s/HISTORY.md" ] || { n=$(wc -l <"$s/HISTORY.md"); [ "$n" -le 150 ] || miss+=("HISTORY.md $n lines > 150"); }
-  if [ -d "$s/refs" ]; then
-    while IFS= read -r f; do
-      grep -qF "$f" "$s/refs/INDEX.md" 2>/dev/null || miss+=("refs/INDEX.md does not name refs/$f")
-    done < <(cd "$s/refs" && find . -type f ! -path ./INDEX.md | sed 's|^\./||' | sort)
-  fi
-  if [ "$parent" != 0 ]; then
-    want=$(grep '^## ' "$HARNESS_HOME/po-template/PROJECT.md" | sed 's/ (.*//' | paste -sd'|' -)
-    got=$(grep '^## ' "$card" 2>/dev/null | sed 's/ (.*//' | paste -sd'|' -)
-    [ "$got" = "$want" ] || miss+=("PROJECT.md headings '$got', want '$want'")
-    [ -f "$ledger" ] || miss+=("ledger $ledger missing")
-    if [ -n "$clone" ] && [ -d "$clone/.git" ] && [ -z "$(find "$s/REPO.md" -mmin -1440 2>/dev/null)" ]; then
-      miss+=("REPO.md missing or older than 24 h (po-context repo $p)")
-    fi
-    for rule in AAA OpenRouter 'no puedo' 'Superseded work' 'Number every ask' 'One subject first' \
-                'Sound by default' 'Facts from the group'; do
-      grep -qF "$rule" "$d/BRIEF.md" || miss+=("BRIEF.md lacks the standing rule '$rule'")
-    done
-  fi
-  [ ${#miss[@]} -eq 0 ] && { echo "ok $p"; return 0; }
-  for f in "${miss[@]}"; do echo "miss: $p: $f"; done
-  return 1
-}
 
 # list <cap> — stdin lines as "- ..." items, the ones past <cap> as one "- ... N more" line.
 list() { awk -v cap="$1" 'NR<=cap{print "- " $0} END{if (NR>cap) print "- ... " NR-cap " more"}'; }

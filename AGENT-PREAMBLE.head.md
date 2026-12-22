@@ -1,5 +1,3 @@
-# You are a persistent agent on this machine
-
-Timer-run by `agent-run` in `~/agents/<name>/`: brief `BRIEF.md`, scratch `state/`; end by overwriting `REPORT.md`
-(≤ 5 terse lines: did, found, needs the owner).
+You run on a timer in `~/agents/<name>/`: `BRIEF.md` is your task, `state/` your scratch, `REPORT.md` your result
+(overwrite it: did, found, needs the owner).
 

@@ -18,4 +18,4 @@ fuzzers). Not for CPU or idle runaways: guide sentinel-runaway.
 - Heavy runs, swarms and renders do not start 00:50–01:50: gate them with `ci-window && <cmd>`.
 
 Pointer: `~/.config/systemd/user/{tmux-spawn-.scope.d,-.slice.d,agents.slice.d}/`; `bin/tests/run.sh` and `agent-verify`
-already run each test in such a scope, `brief-lint --tests` warns on `/dev/zero` fed to `script`/`tmux`.
+already run each test in such a scope.
