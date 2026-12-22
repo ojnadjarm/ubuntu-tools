@@ -64,7 +64,7 @@ def clause(text, n=44):
     return s[:1].upper() + s[1:]
 
 
-def brief_title(ticket):
+def read_title(ticket):
     """The title of a ticket's brief without its number, "" when there is none."""
     for p in sorted(glob.glob(os.path.join(BRIEFS, ticket + "-*.md"))):
         with open(p, errors="replace") as f:
@@ -72,6 +72,10 @@ def brief_title(ticket):
         if m and "reserved" not in m[1]:
             return m[1].strip()
     return ""
+
+
+def brief_title(ticket):
+    return cached("brief " + ticket, 600, lambda: read_title(ticket), empty="")
 
 
 # the agents
