@@ -1,0 +1,20 @@
+/* Style: the guide. Everything it shows is drawn by shell.css and machine.css; here is only its own order. */
+#colours{display:grid;grid-template-columns:repeat(4,1fr);gap:max(20px,34*var(--p)) max(14px,24*var(--p));margin-top:max(14px,24*var(--p))}
+#colours button{min-width:0;align-self:start}
+#colours i{display:block;height:max(64px,104*var(--p));border-radius:max(8px,12*var(--p));box-shadow:inset 0 0 0 1px rgb(200 220 240/.07);margin-bottom:max(8px,12*var(--p))}
+#colours b{font-weight:560}
+#colours span,.type span,.parts>div>span{display:block;color:var(--low);font-size:max(13px,16*var(--p))}
+.type{margin-top:max(10px,18*var(--p))}
+.type li{display:grid;grid-template-columns:minmax(0,1fr) calc(300*var(--p));align-items:baseline;column-gap:24px;padding:max(11px,17*var(--p)) 0;border-top:1px solid rgb(200 220 240/.07)}
+.type .num{font-size:max(24px,34*var(--p));letter-spacing:0}
+.type .soft,.parts .soft{color:var(--low)}
+.parts>div{padding:max(18px,28*var(--p)) 0}.parts>div+div{border-top:1px solid rgb(200 220 240/.07)}
+.parts .act,.parts .rows,.parts details{margin-top:0}.parts>div>span{margin-top:max(10px,14*var(--p))}
+.parts .rows li:first-child{border-top:0}
+.rules li{grid-template-columns:calc(180*var(--p)) minmax(0,1fr)}.rules p{color:var(--text)}
+code{font:.9em ui-monospace,Menlo,monospace}
+@media (max-width:899px){
+  #colours{grid-template-columns:repeat(2,1fr)}
+  .type li{grid-template-columns:1fr;row-gap:4px}
+  .rules li{grid-template-columns:96px minmax(0,1fr)}
+}
