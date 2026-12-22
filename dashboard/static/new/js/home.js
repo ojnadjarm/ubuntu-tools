@@ -21,7 +21,8 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids.filter((k) => k != null));
   return e;
 }
-const links = (text) => text.split(/(https?:\/\/[^\s)]+)/).map((p, i) => (i % 2 ? el("a", { href: p, textContent: p.replace(/^https?:\/\/[^/]+\/?/, "") || p }) : p));
+const OUT = { target: "_blank", rel: "noopener" };
+const links = (text) => text.split(/(https?:\/\/[^\s)]+)/).map((p, i) => (i % 2 ? el("a", { ...OUT, href: p, textContent: p.replace(/^https?:\/\/[^/]+\/?/, "") || p }) : p));
 
 // layout: the sphere where the picture has it, each name beside its slice
 function layout() {
@@ -109,8 +110,8 @@ function draw() {
   const row = (name, ...items) => [el("dt", { textContent: name }), el("dd", {}, ...items)];
   const m = D.machine;
   $("shelf").replaceChildren(
-    ...row("Sites", ...D.sites.map((s) => el("a", { href: s.url, textContent: s.name }))),
-    ...row("Drop", ...D.drops.map((d) => el("a", { href: d.url }, d.name, el("em", { textContent: d.when })))),
+    ...row("Sites", ...D.sites.map((s) => el("a", { ...OUT, href: s.url, textContent: s.name }))),
+    ...row("Drop", ...D.drops.map((d) => el("a", { ...OUT, href: d.url }, d.name, el("em", { textContent: d.when })))),
     ...row("Machine", el("a", { href: "/#vitals" }, m.word, el("em", {}, m.detail, m.more ? el("span", { className: "more", textContent: ", " + m.more }) : null))));
   words(D.parts);
   document.title = n ? `${n.name} ${HEAD[n.kind]}` : "Home";
