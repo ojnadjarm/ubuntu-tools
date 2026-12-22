@@ -92,8 +92,8 @@ class ClaudeLlm:
 class FleetWorker:
     """Approved work: one fresh fleet agent through agent-exec, fleet preamble as the system prompt."""
 
-    def __init__(self, root, model='opus', timeout=3600):
-        self.root, self.model, self.timeout = root, model, timeout
+    def __init__(self, root, model='opus'):
+        self.root, self.model = root, model
 
     async def run(self, job):
         d = os.path.join(self.root, job['id'])
@@ -104,8 +104,8 @@ class FleetWorker:
         with open(os.path.join(d, 'prompt.md'), 'w') as f:
             f.write(f'Approved request. Triage summary: {job.get("work_summary") or "none"}\n\n{render(job)}\n')
         argv = ['agent-exec', '--prompt-file', f'{d}/prompt.md', '--system-file', f'{d}/system.md', '--model',
-                self.model, '--cwd', d, '--name', f'discord-{job["id"][:8]}', '--timeout', str(self.timeout)]
-        rc, out = await _proc(argv, d, dict(os.environ), self.timeout + 60)
+                self.model, '--cwd', d, '--name', f'discord-{job["id"][:8]}']
+        rc, out = await _proc(argv, d, dict(os.environ), None)
         return rc == 0, out.strip()
 
 

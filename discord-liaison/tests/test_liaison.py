@@ -99,7 +99,7 @@ class Base(unittest.IsolatedAsyncioTestCase):
         self.conf = os.path.join(self.tmp.name, 'config.env')
         self.env = {'DISCORD_GUILD_ID': '100', 'DISCORD_FORUM_ID': '300', 'LIAISON_HOME': self.tmp.name,
                     'HARNESS_CONFIG': self.conf,
-                    'LIAISON_REGISTRY': reg, 'LIAISON_RUNS_PER_DAY': '2', 'LIAISON_PRS_PER_DAY': '1',
+                    'LIAISON_REGISTRY': reg, 
                     'LIAISON_AGENT_CMD': 'true', 'LIAISON_IMAGES_PER_DAY': '1',
                     'LIAISON_ART_CMD': f'{sys.executable} {HERE}/tests/fake_art.py',
                     'LIAISON_PULSE_CMD': f'echo pulse >> {self.tmp.name}/pulse.log'}
@@ -185,9 +185,9 @@ class TestGeneral(Base):
     async def test_general_traffic_without_mention_costs_nothing(self):
         await self.run_cli('tick')
         self.fake.say('999', '2', 'hola a todos')
-        rc, out = await self.run_cli('tick', env={'DISCORD_GENERAL_ID': '999'})
+        rc, out = await self.run_cli('tick', env={'DISCORD_GENERAL_ID': '999', 'LIAISON_AGENT_CMD': f'touch {self.tmp.name}/ran'})
         self.assertIn('0 new', out)
-        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, 'logs', 'caps.log')))
+        self.assertFalse(os.path.exists(f'{self.tmp.name}/ran'))
 
     async def test_post_to_general_allowed_other_text_channels_refused(self):
         self.fake.channels['998'] = {'id': '998', 'type': 0, 'guild_id': '100', 'name': 'juegos'}
@@ -480,23 +480,23 @@ class TestRegistry(unittest.TestCase):
 class TestCaps(unittest.TestCase):
     def test_daily_cap_logged(self):
         with tempfile.TemporaryDirectory() as d:
-            caps = Caps(os.path.join(d, 'caps.json'), os.path.join(d, 'caps.log'), {'run': 2})
-            self.assertEqual([caps.take('run') for _ in range(3)], [True, True, False])
+            caps = Caps(os.path.join(d, 'caps.json'), os.path.join(d, 'caps.log'), {'img': 2})
+            self.assertEqual([caps.take('img') for _ in range(3)], [True, True, False])
             log = open(os.path.join(d, 'caps.log')).read().splitlines()
-            self.assertEqual([ln.split()[1:] for ln in log], [['run', 'ok', '1/2'], ['run', 'ok', '2/2'],
-                                                               ['run', 'cap', '2/2']])
-            self.assertEqual(caps.used('run'), 2)
+            self.assertEqual([ln.split()[1:] for ln in log], [['img', 'ok', '1/2'], ['img', 'ok', '2/2'],
+                                                               ['img', 'cap', '2/2']])
+            self.assertEqual(caps.used('img'), 2)
 
 
 class TestCli(Base):
     async def test_tick_idle_costs_no_run(self):
         rc, out = await self.run_cli('tick')
         self.assertEqual(rc, 0)
-        rc, out = await self.run_cli('tick')
+        rc, out = await self.run_cli('tick', env={'LIAISON_AGENT_CMD': f'touch {self.tmp.name}/ran'})
         self.assertIn('0 new', out)
-        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, 'logs', 'caps.log')))
+        self.assertFalse(os.path.exists(f'{self.tmp.name}/ran'))
 
-    async def test_tick_with_news_maps_project_and_starts_run_until_cap(self):
+    async def test_tick_with_news_maps_project_and_starts_run(self):
         await self.run_cli('tick')
         self.fake.say('400', '2', 'puedes hacer la voz?')
         rc, out = await self.run_cli('tick', env={'LIAISON_AGENT_CMD': f'touch {self.tmp.name}/ran'})
@@ -505,11 +505,6 @@ class TestCli(Base):
         st = self.state()
         self.assertEqual(st.thread('400')['project'], 'ten')
         self.assertEqual(len(st.inbox), 1)
-        for _ in range(2):
-            self.fake.say('400', '2', 'otra')
-            await self.run_cli('tick')
-        log = open(os.path.join(self.tmp.name, 'logs', 'caps.log')).read()
-        self.assertIn('run cap 2/2', log)
 
     async def test_inbox_shows_data_and_done_drops_only_shown(self):
         await self.run_cli('tick')
@@ -550,7 +545,6 @@ class TestCli(Base):
         self.assertEqual(rc, 3)
         self.assertIn('po-other', out)
         self.assertEqual((await self.run_cli('pr', 'ten'))[0], 0)
-        self.assertEqual((await self.run_cli('pr', 'ten'))[0], 3)
 
     async def test_dry_tick_reads_writes_report_keeps_state(self):
         rc, out = await self.run_cli('tick', '--dry-run')

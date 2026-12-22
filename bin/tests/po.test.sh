@@ -153,7 +153,7 @@ case "$out" in *"po-fx  last never  inbox 0  running 0  open 2  pushes today 0"*
 case "$out" in *"  ESCALATE: fx decision"*) ok 'po-status: ESCALATE lines';; *) nok 'po-status: ESCALATE lines' "$out";; esac
 po-status nope >/dev/null 2>&1; is 'po-status: unknown PO exits 2' "$?" 2
 
-# po-push: prefix, buttons to the reply topic, daily cap
+# po-push: prefix, buttons to the reply topic
 out=$(po-push fx --pick 'A=Dimensioned;B=Plain' "pick a look https://x/y"); is 'po-push: exit 0' "$?" 0
 pid=$(sed -n 's/.*pick \([0-9a-f]*\)$/\1/p' <<<"$out")
 got=$(grep '"body"' "$WORK/got.jsonl" | tail -1)
@@ -167,7 +167,6 @@ n=$(ls "$P/state/picks" | wc -l)
 PATH="$WORK/nofail:$PATH" po-push fx --pick 'A=x, y;B=z' "refused" >/dev/null 2>&1; is 'po-push: notify-owner fails: exit 1' "$?" 1
 is 'po-push: refused push leaves no pick record' "$(ls "$P/state/picks" | wc -l)" "$n"
 po-push fx "two" >/dev/null && po-push fx "three" >/dev/null; is 'po-push: 3 sent' "$?" 0
-po-push fx "four" >/dev/null 2>&1; is 'po-push: 4th refused (3/day)' "$?" 3
 is 'po-push: fake ntfy got 3 pushes' "$(grep -c '"body"' "$WORK/got.jsonl")" 3
 
 # po-picks: a valid tap files one request; forged, unknown and repeated taps are dropped

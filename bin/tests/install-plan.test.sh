@@ -23,7 +23,7 @@ printf '[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=default.target\n' >"
 printf '[Service]\nExecStart=/bin/true\n' >"$H/units/agent@.service"
 printf '[Path]\nPathModified=/x\n[Install]\nWantedBy=paths.target\n' >"$H/units/demo.path"
 printf '[Path]\nPathModified=/%%i\n[Install]\nWantedBy=paths.target\n' >"$H/units/tpl@.path"
-echo brief >"$H/agentx/BRIEF.md"; printf 'SCHEDULE=daily\nENABLED=yes\nUNIT_TIMEOUT=60\n' >"$H/agentx/agent.env"
+echo brief >"$H/agentx/BRIEF.md"; printf 'SCHEDULE=daily\nENABLED=yes\n' >"$H/agentx/agent.env"
 echo '{"builtin-baseline":"abc123"}' >"$H/skills/gamedev/templates/cpp-vulkan/vcpkg.json"
 
 for c in apt-get sudo ln cp; do printf '#!/bin/sh\necho "%s $*" >>"%s"; exit 97\n' "$c" "$CALLED" >"$S/$c"; done
@@ -54,10 +54,10 @@ snap() { (cd "$W" && find h home -printf '%p %s %l\n' | sort; find h home -type 
 
 before="$(snap)"; out="$(run "$S" --plan)"; rc=$?
 is "plan rc" "$rc" 0
-is "plan last line" "$(tail -1 <<<"$out")" "plan: 15 changes"
-is "plan would lines" "$(grep -c '^would: ' <<<"$out")" 15
+is "plan last line" "$(tail -1 <<<"$out")" "plan: 14 changes"
+is "plan would lines" "$(grep -c '^would: ' <<<"$out")" 14
 for l in "would: config $FH/.config/pc-harness/config.env" "would: link toolx" "would: link pc" "would: unit demo.timer" \
-         "would: unit agent@agentx.timer.d/schedule.conf = daily" "would: unit agent@agentx.service.d/timeout.conf = 60 s" \
+         "would: unit agent@agentx.timer.d/schedule.conf = daily" \
          "would: unit daemon-reload" "would: unit enable agent@agentx.timer"; do
   grep -qxF "$l" <<<"$out" && ok "$l" || nok "$l" "missing"
 done
@@ -79,7 +79,7 @@ is "flag plans wrote nothing" "$(snap)" "$before"
 is "flag plans called no writer" "$(cat "$CALLED" 2>/dev/null)" ""
 
 applied="$(run "$A" | grep -oE '^install.sh: [0-9]+ change')"
-is "apply count = plan count" "$applied" "install.sh: 15 change"
+is "apply count = plan count" "$applied" "install.sh: 14 change"
 out="$(run "$S" --plan)"
 is "second plan" "$(tail -1 <<<"$out")" "plan: 0 changes"
 is "second plan called no writer" "$(cat "$CALLED" 2>/dev/null)" ""

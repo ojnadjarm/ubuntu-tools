@@ -16,7 +16,7 @@ preamble() { cat "$HARNESS_HOME/AGENT-PREAMBLE.head.md" "$HARNESS_HOME/AGENTS.md
   { echo "agent-run: $name did not run: cannot build the preamble from $HARNESS_HOME/AGENT-PREAMBLE.head.md + AGENTS.md" >&2; exit 1; }; }
 [ -z "$DRY" ] || { preamble; exit 0; }
 
-MODEL=opus; TIMEOUT=3600; PRECHECK=""; STEP=""; STEP_OK=0
+MODEL=opus; PRECHECK=""; STEP=""; STEP_OK=0
 # shellcheck source=/dev/null
 [ -r "$dir/agent.env" ] && . "$dir/agent.env"
 # PO_RUN (po-run): no Agent tool, and bin/guards/agent-exec refuses inside the run (P016); agent-run's own call is direct.
@@ -34,22 +34,12 @@ sysp="$(preamble)" || exit 1
 mkdir -p "$dir/logs" "$dir/state"
 fleet_lock "$dir/.lock" 8 ||
   { echo "agent-run: $name did not run: another run of it holds $dir/.lock (its unit or a hand run); nothing started, wait for that run to end" >&2; exit 0; }
-# D183: a scheduled run is never refused (a skipped run loses work); a busy CPU is only logged.
-gate=$(spawn-gate 2>/dev/null); [ $? -ne 3 ] || echo "agent-run: $gate; $name runs anyway (scheduled runs are not gated)" >&2
 
 ts="$(date +%Y-%m-%d-%H%M%S)-$(printf '%04x' "$RANDOM")"
 log="$dir/logs/$ts.log"; out="$dir/logs/$ts.json"; idx="$dir/logs/index.tsv"
 meta="$dir/logs/$ts.meta.json"
 cols="$(printf 'tokens_in\ttokens_out\tcache_r\ttool_calls\thistogram')"
-if [ -s "$idx" ]; then
-  # Append the new columns to the header only; existing rows stay exactly as they were written.
-  if ! head -1 "$idx" | grep -q 'tokens_in'; then
-    { printf '%s\t%s\n' "$(head -1 "$idx")" "$cols"; tail -n +2 "$idx"; } >"$idx.tmp" &&
-      mv "$idx.tmp" "$idx"
-  fi
-else
-  printf 'start\tend\texit\tseconds\tcost_usd\tlog\t%s\n' "$cols" >"$idx"
-fi
+[ -s "$idx" ] || printf 'start\tend\texit\tseconds\tcost_usd\tlog\t%s\n' "$cols" >"$idx"
 start="$(date -Is)"; t0=$SECONDS
 # AGENT_PROMPT_APPEND (po-run's context pack, T2270): a file whose text follows BRIEF.md in this run's prompt.
 prompt="$dir/BRIEF.md"
@@ -82,14 +72,6 @@ finish() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$start" "$end" "$rc" "$secs" "${cost:-}" "$log" "$row" "${hist:-}" >>"$idx"
   body="$(sed '/^# .* — last run$/,/^cost_usd: /d' "$dir/REPORT.md" 2>/dev/null)"
-  # Over 5 lines (T2387): the whole text goes to REPORT.full.md; REPORT.md keeps 4 lines, tool-read lines first, and a pointer.
-  rm -f "$dir/REPORT.full.md"
-  if [ "$(grep -c . <<<"$body")" -gt 5 ]; then
-    printf '%s\n' "$body" >"$dir/REPORT.full.md"
-    body="$(awk 'NF{l[++n]=$0; m[n]=($0 ~ /^(ESCALATE|cause|context):/); c+=m[n]}
-      END{left=4-c; for(i=1;i<=n;i++) if(m[i]||left-->0){print l[i]; k++}
-        printf "(%d more lines in REPORT.full.md)\n", n-k}' <<<"$body")"
-  fi
   { printf '# %s — last run\n\nstart: %s\nend: %s\nexit: %s\nseconds: %s\ncost_usd: %s\n' \
       "$name" "$start" "$end" "$rc" "$secs" "${cost:-}"
     printf '%s\n' "$body"
@@ -102,7 +84,7 @@ finish() {
 # STEP (agent.env): a script run in $dir before the model; an exit listed in STEP_OK ends the run with no model
 # call and keeps the REPORT.md lines the script wrote; any other exit goes to the model with the step's output.
 if [ -n "$STEP" ]; then
-  (cd "$dir" && timeout "$TIMEOUT" bash -c "$STEP") >"$dir/state/step.out" 2>&1 </dev/null 8>&-; src=$?
+  (cd "$dir" && bash -c "$STEP") >"$dir/state/step.out" 2>&1 </dev/null 8>&-; src=$?
   cat "$dir/state/step.out" >>"$log"
   case " $STEP_OK " in *" $src "*) finish 0 ;; esac
   { cat "$prompt"
@@ -113,26 +95,13 @@ if [ -n "$STEP" ]; then
   prompt="$dir/state/prompt.step.md"
 fi
 
-# HARNESS_AGENT set (config.env) -> the adapter layer; unset -> the pre-GH07 direct call.
-if [ -n "${HARNESS_AGENT:-}" ]; then
-  cmd=("$HARNESS_HOME/bin/agent-exec" --prompt-file "$prompt" --system-file "$dir/state/preamble.md"
-       --model "$MODEL" --cwd "$dir" --name "$name" --timeout "$TIMEOUT"
-       --raw-out "$out" --meta-out "$meta" --pid-file "$dir/state/pid" --secrets-from "$dir/BRIEF.md")
-else
-  cmd=(timeout "$TIMEOUT" claude -p "$(cat "$prompt")"
-       --model "$MODEL" --permission-mode bypassPermissions --name "agent-$name"
-       --append-system-prompt "$sysp" --output-format json)
-fi
-
 cd "$dir" || exit 1
-if [ -n "${HARNESS_AGENT:-}" ]; then
-  "${cmd[@]}" >>"$log" 2>>"$log" </dev/null 8>&- &
-else
-  "${cmd[@]}" >"$out" 2>"$log" </dev/null 8>&- &
-fi
+"$HARNESS_HOME/bin/agent-exec" --prompt-file "$prompt" --system-file "$dir/state/preamble.md" \
+  --model "$MODEL" --cwd "$dir" --name "$name" \
+  --raw-out "$out" --meta-out "$meta" --pid-file "$dir/state/pid" --secrets-from "$dir/BRIEF.md" \
+  >>"$log" 2>>"$log" </dev/null 8>&- &
 child=$!
 trap 'kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; finish 143' TERM
 trap 'kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; finish 130' INT
 wait "$child"; rc=$?
-[ -n "${HARNESS_AGENT:-}" ] || jq -r '.result // empty' "$out" >>"$log" 2>/dev/null
 finish "$rc"

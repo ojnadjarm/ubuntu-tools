@@ -4,8 +4,8 @@
 #        po-work <p> list | run T<n> | reap
 # Detached workers for PO/manager po-<p> (T1626): `start` records state/work/T<n>.json and launches a transient unit
 # po-work-<p>-T<n> (systemd-run, not a child of the PO run), so the PO run ends and its lock frees while the worker runs.
-# The unit's `run` holds state/work/T<n>.lock, runs agent-exec on the brief (MODEL, EFFORT as routed, WORK_TIMEOUT 14400
-# from agent.env) and files its report once as `po-ask <p> --from worker`, which wakes the PO to relay it.
+# The unit's `run` holds state/work/T<n>.lock, runs agent-exec on the brief (MODEL, EFFORT as routed)
+# and files its report once as `po-ask <p> --from worker`, which wakes the PO to relay it.
 # `reap` (unit ExecStopPost and every po-run) marks a worker whose runner died `lost` and files that once.
 # Secrets: `run` hands the brief to agent-exec --secrets-from, which asks the vault for one lease per name on its line
 # `Secrets: <name>[, <name>]` (FLEET_LEASE_<NAME> in the worker, T1634-V5). The image key needs a line
@@ -14,9 +14,8 @@
 # vault (T1634-V10: no key path, no mask).
 # `list`: open work, one line per ticket. No cap on workers at once (owner 2026-11-11), except a manager (PARENT= in
 # agent.env): one task at a time (owner 2026-11-17). `start` prints what `brief-lint` sees in the brief and adds a
-# state/BACKLOG.md row for a ticket it has none for (T2388). Start exits 3 when the same key or ticket is open, or a
-# manager has a task open, 4 when `spawn-gate` finds the CPU busy (SPAWN_GATE=off passes one light ticket; nothing
-# starts on 3, 4), 1 when the launch fails, 2 on bad usage.
+# state/BACKLOG.md row for a ticket it has none for (T2388). Start exits 3 (nothing started) when the same key or ticket
+# is open, or a manager has a task open, 1 when the launch fails, 2 on bad usage.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 set -uo pipefail
@@ -26,7 +25,6 @@ p="$1"; verb="${2:-}"
 dir=$(po_dir po-work "$p") || exit 2
 W="$dir/state/work"; L="$dir/logs/work"
 mkdir -p "$W" "$L"
-envkey() { sed -n "s/^$1=\([0-9]*\).*/\1/p" "$dir/agent.env" 2>/dev/null | tail -1; }
 jget() { jq -r ".$2 // empty" "$W/$1.json" 2>/dev/null; }
 jset() { jq "$2" "$W/$1.json" >"$W/.$1.tmp" && mv "$W/.$1.tmp" "$W/$1.json"; }
 open() { local f; for f in "$W"/T*.json; do [ -e "$f" ] || continue
@@ -75,8 +73,6 @@ case "$verb" in
     ask=(--json); [ -z "$cls" ] || ask+=(--class "$cls"); [ -z "$model" ] || ask+=(--model "$model")
     [ -z "$effort" ] || ask+=(--effort "$effort"); [ -z "$said" ] || ask+=(--owner-said "$said")
     route=$("$(dirname "$SELF")/model-route" "${ask[@]}") || exit 2
-    gate=$("$(dirname "$SELF")/spawn-gate"); [ $? -ne 3 ] ||
-      { echo "po-work: $t not started: $gate; start it later, or SPAWN_GATE=off po-work ... for one light ticket"; exit 4; }
     { read -r cls; read -r model; read -r effort; read -r note; } < <(jq -r '.class, .model, .effort, .note' <<<"$route")
     exec 7>"$W/.lock"; flock 7
     for o in $(open); do
@@ -94,9 +90,8 @@ case "$verb" in
     [ -z "$note" ] || { echo "$note"; echo "$note" >>"$L/$t.log"; }
     grep -qw "$t" "$dir/state/BACKLOG.md" 2>/dev/null ||
       echo "| $t | $key (brief $brief) | the brief's \"Done when\" | started $(date '+%F %H:%M') by po-work |" >>"$dir/state/BACKLOG.md"
-    tmo=$(envkey WORK_TIMEOUT); tmo=${tmo:-14400}
     if ! systemd-run --user --quiet --collect --unit="po-work-$p-$t" --setenv=PATH="$PATH" \
-         --property=RuntimeMaxSec=$((tmo + 300)) --property=ExecStopPost="$SELF $p reap" \
+         --property=ExecStopPost="$SELF $p reap" \
          "$SELF" "$p" run "$t" </dev/null >>"$L/$t.log" 2>&1 7>&-; then
       jset "$t" '.status = "failed" | .rc = "launch" | .filed = true'
       echo "po-work: launch of $t failed; see $L/$t.log" >&2; exit 1
@@ -112,10 +107,9 @@ case "$verb" in
       ! grep -q '^PARENT=' "$dir/agent.env" 2>/dev/null || echo 'What you make goes on Discord; its rules: ~/agents/discord-liaison/RULES.md'
       printf 'Your last message goes to po-%s: say what changed, what you saw when you looked at it, and what is left.\n' "$p"
     } >"$W/$t.prompt.md"
-    tmo=$(envkey WORK_TIMEOUT)
     cat "$HARNESS_HOME/AGENTS.md" >"$W/$t.system.md" &&
     MODEL="$(jget "$t" model)" EFFORT="$(jget "$t" effort)" agent-exec --prompt-file "$W/$t.prompt.md" \
-      --system-file "$W/$t.system.md" --cwd "$dir" --name "po-$p-$t" --timeout "${tmo:-14400}" \
+      --system-file "$W/$t.system.md" --cwd "$dir" --name "po-$p-$t" \
       --secrets-from "$(jget "$t" brief)" --ticket "$t" \
       --raw-out "$L/$t.json" --meta-out "$L/$t.meta.json" >"$L/$t.out" 2>>"$L/$t.log"
     rc=$?

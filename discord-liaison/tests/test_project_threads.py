@@ -41,7 +41,6 @@ class TestMisplaced(JobBase):
         self.assertEqual(self.fake.sent('400')[-1], 'Estado en su hilo del otro proyecto.')
 
     async def test_pr_marks_the_job_project(self):
-        self.env['LIAISON_PRS_PER_DAY'] = '2'
         [mid] = await self.inbox('arregla el narrador')
         await self.run_cli('job', mid, 'Project ten: un PR')
         [job] = self.jobs().list()

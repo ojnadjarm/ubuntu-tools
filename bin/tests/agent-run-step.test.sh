@@ -8,8 +8,9 @@ set -uo pipefail
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; SRC="${T2399_AGENTS:-$BIN/..}"
 . "$BIN/tests/lib/assert.sh"
 SB="$(mktemp -d)"; trap 'rm -rf "$SB"' EXIT
-mkdir -p "$SB/agents/bin"
-cp "${T2399_AGENT_RUN:-$BIN/agent-run}" "$SB/agents/bin/agent-run"; cp "$BIN/fleetlib.sh" "$BIN/env.sh" "$SB/agents/bin/"
+mkdir -p "$SB/agents/bin" "$SB/agents/adapters/claude"
+cp "${T2399_AGENT_RUN:-$BIN/agent-run}" "$SB/agents/bin/agent-run"; cp "$BIN/agent-exec" "$BIN/fleetlib.sh" "$BIN/env.sh" "$SB/agents/bin/"
+cp -r "$BIN/guards" "$SB/agents/bin/guards"; cp "$BIN/../adapters/claude/run" "$SB/agents/adapters/claude/run"
 printf 'preamble\n' >"$SB/agents/AGENT-PREAMBLE.head.md"; : >"$SB/agents/AGENTS.md"
 for a in maintenance moodle-keeper sentinel-digest; do
   mkdir -p "$SB/agents/$a"; printf 'brief of %s\n' "$a" >"$SB/agents/$a/BRIEF.md"; cp "$SRC/$a/agent.env" "$SB/agents/$a/"

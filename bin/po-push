@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: po-push <p> [--pick 'A=<label>;B=<label>[;C=<label>]'] "<message>" — a PO's push to the owner through notify-owner:
-# prefixed "[<p>] ", at most PINGS_PER_DAY a day (po-<p>/agent.env, default 3; log state/pings.tsv; exit 3 when spent).
+# prefixed "[<p>] " and logged in state/pings.tsv.
 # --pick adds up to 3 ntfy buttons; one tap reaches po-picks, which files the pick in po-<p>/inbox/ (state/picks/<id>.json)
 # and resolves this push on the "need you" list (the record's .push is its dashboard id, T2306).
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
@@ -13,13 +13,7 @@ pick=
 [ "${1:-}" = --pick ] && { pick="${2:?po-push: --pick needs options}"; shift 2; }
 [ $# -eq 1 ] && [ -n "$1" ] || { help >&2; exit 2; }
 msg="$1"; case "$msg" in "[$p]"*) ;; *) msg="[$p] $msg" ;; esac; msg=${msg:0:200}
-PINGS_PER_DAY=3
-# shellcheck source=/dev/null
-. <(grep -E '^PINGS_PER_DAY=[0-9]+' "$dir/agent.env" 2>/dev/null)
 mkdir -p "$dir/state/picks"
-used=$(grep -c "^$(date +%F)" "$dir/state/pings.tsv" 2>/dev/null)
-[ "${used:-0}" -lt "$PINGS_PER_DAY" ] ||
-  { echo "po-push: refused, $PINGS_PER_DAY/$PINGS_PER_DAY pushes used today; put it in REPORT.md for the orchestrator" >&2; exit 3; }
 
 acts=()
 if [ -n "$pick" ]; then
@@ -55,4 +49,4 @@ EOF
   jq --arg k "$key" '.push = $k' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
 fi
 printf '%s\t%s\t%s\n' "$(date +%F)" "$(date -Is)" "$msg" >>"$dir/state/pings.tsv"
-echo "pushed ($((${used:-0} + 1))/$PINGS_PER_DAY today)${id:+; pick $id}"
+echo "pushed${id:+; pick $id}"

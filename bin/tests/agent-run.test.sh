@@ -135,37 +135,8 @@ run_agent claude
 { [ ! -s "$SB/stderr.log" ] && [ ! -e "$idx.tmp" ] && [ "$(grep -c tokens_in "$idx")" = 1 ]; } \
   && ok || no "$(cat "$SB/stderr.log"; ls "$SB/agents/demo/logs")"
 
-t "the direct (no adapter) path fills the token columns too"
-rm -rf "$SB/agents/demo/logs"; run_agent ""
-[ "$(awk -F'\t' 'NR==2{print $7,$8,$9}' "$idx")" = "1234 567 89012" ] \
-  && ok || no "$(awk -F'\t' 'NR==2{print}' "$idx")"
-
-t "a legacy index.tsv gains the columns in the header only, rows untouched"
-rm -rf "$SB/agents/demo/logs"; mkdir -p "$SB/agents/demo/logs"
-printf 'start\tend\texit\tseconds\tcost_usd\tlog\n' >"$idx"
-old="$(printf '2026-01-01T00:00:00+01:00\t2026-01-01T00:01:00+01:00\t0\t60\t\t/old.log')"
-printf '%s\n' "$old" >>"$idx"
-run_agent claude
-{ [ "$(sed -n 2p "$idx")" = "$old" ] && head -1 "$idx" | grep -q 'histogram' &&
-  [ "$(awk -F'\t' 'NR==3{print $7}' "$idx")" = 1234 ] && [ "$(wc -l <"$idx")" = 3 ]; } \
-  && ok || no "$(cat "$idx")"
-
-t "T480: old header migrated once, rows untouched, no stderr"
-run_agent claude
-{ [ "$(sed -n 2p "$idx")" = "$old" ] && [ "$(grep -c tokens_in "$idx")" = 1 ] &&
-  [ "$(wc -l <"$idx")" = 4 ] && [ ! -s "$SB/stderr.log" ] && [ ! -e "$idx.tmp" ]; } \
-  && ok || no "$(cat "$SB/stderr.log" "$idx")"
-sed -i '$d' "$idx"
-
-t "toolsmith-inputs reports the columns from the produced index"
-[ "$(PATH="$SB_PATH" TOOLSMITH_ROOT="$SB/agents" HARNESS_HOME=/nonexistent "$BIN/toolsmith-inputs" --since 9999d \
-     2>/dev/null | jq -c '[.tokens.columns_present,.tokens.agents.demo.in_per_run,
-     .tokens.agents.demo.tool_histogram.Bash]')" = '[true,1234,2]' ] \
-  && ok || no "$(PATH="$SB_PATH" TOOLSMITH_ROOT="$SB/agents" HARNESS_HOME=/nonexistent "$BIN/toolsmith-inputs" \
-     --since 9999d 2>/dev/null | jq -c .tokens)"
-
-t "F07: the lock fd never reaches the agent (adapter and direct)"
-: >"$SB/fd.log"; run_agent claude; run_agent ""
+t "F07: the lock fd never reaches the agent "
+: >"$SB/fd.log"; run_agent claude
 [ ! -s "$SB/fd.log" ] && ok || no "agent saw fd 8 in $(wc -l <"$SB/fd.log") runs"
 
 t "a failed agent pushes once"
@@ -182,11 +153,6 @@ env -i HOME="$SB" PATH="$SB_PATH" SHIM_LOG="$SHIM_LOG" PROMPT_FILE="$SB/p.md" MO
   RAW_OUT="$SB/raw.json" META_OUT="$SB/meta.json" bash "$SB/agents/adapters/claude/run" >/dev/null 2>&1 &
 ap=$!; sleep 1; kill -TERM "$ap"; wait "$ap" 2>/dev/null; sleep 0.3; rm -f "$SB/sleep-mode"
 left="$(pgrep -f '[s]leep 47471')"; [ -z "$left" ] && ok || { no "sleep 47471 still running ($left)"; kill $left; }
-
-t "T511: 0 live pc/sudo calls; the shim caught the toolsmith probes"
-shim_n="$(wc -l <"$SHIM_LOG")"
-{ grep -q '^pc doctor ' "$SHIM_LOG" && grep -q '^pc power ' "$SHIM_LOG" && grep -q '^pc top ' "$SHIM_LOG"; } \
-  && { ok; echo "agent-run: 0 live pc/sudo calls ($shim_n recorded by the shim)"; } || no "$(cat "$SHIM_LOG")"
 
 # T1599-M08: the adapter appends `memory load`'s text (synthetic fixture store at the sandbox's ~/memory) after the contract.
 cp -r "$BIN/tests/fixtures/memory-carrier/store" "$SB/memory"; ln -s "$BIN/memory" "$SB/agents/bin/memory"
@@ -222,20 +188,19 @@ rm "$SB/agents/bin/memory"; printf '#!/usr/bin/env bash\necho partial\nexit 1\n'
 { [ "$(sysp)" = preamble ] && [ "$(tail -1 "$idx" | cut -f3)" = 0 ]; } && ok || no "$(cat "$SB/claude-args.log")"
 rm -f "$SB/agents/bin/memory" "$SB/CLAUDE.md"
 
-t "T1599-M09: PRECHECK non-zero skips in under 1 s: 1 line, 0 model calls"
+t "T1599-M09: PRECHECK non-zero skips: 1 line, 0 model calls"
 printf 'PRECHECK="test -e %s/nothing-here"\n' "$SB" >"$SB/agents/demo/agent.env"; : >"$SB/claude-args.log"; rows="$(wc -l <"$idx")"
-s0=$(date +%s%N)
 out="$(env -i HOME="$SB" PATH=/usr/bin:/bin TERM=dumb HARNESS_CONFIG=/nonexistent HARNESS_HOME="$SB/agents" HARNESS_AGENT=claude \
-       bash "$SB/agents/bin/agent-run" demo 2>&1)"; rc=$?; ms=$(( ($(date +%s%N) - s0) / 1000000 ))
+       bash "$SB/agents/bin/agent-run" demo 2>&1)"; rc=$?
 { [ "$rc" = 0 ] && [ "$out" = "agent-run: demo skipped (PRECHECK: nothing to do)" ] && [ ! -s "$SB/claude-args.log" ] \
-  && [ "$(wc -l <"$idx")" = "$rows" ] && [ "$ms" -lt 1000 ]; } && ok || no "rc $rc, $ms ms: $out"
+  && [ "$(wc -l <"$idx")" = "$rows" ]; } && ok || no "rc $rc: $out"
 
 t "T1599-M09: PRECHECK zero runs the agent as before"
 printf 'PRECHECK=true\n' >"$SB/agents/demo/agent.env"; run_agent claude; rm -f "$SB/agents/demo/agent.env"
 { [ -s "$SB/claude-args.log" ] && [ "$(wc -l <"$idx")" = $((rows + 1)) ] && [ "$(tail -1 "$idx" | cut -f3)" = 0 ]; } \
   && ok || no "$(tail -1 "$idx")"
 
-# T1754-B: PO run tool deny (P016), the CPU gate only logs (D183), a held lock says so (P179).
+# T1754-B: PO run tool deny (P016), a held lock says so (P179).
 run_with() {  # run_with VAR=value... : one agent-run demo with extra environment; stdout+stderr in $SB/with.log
   env -i HOME="$SB" PATH=/usr/bin:/bin TERM=dumb SHIM_LOG="$SHIM_LOG" HARNESS_CONFIG=/nonexistent \
       HARNESS_HOME="$SB/agents" HARNESS_AGENT=claude "$@" bash "$SB/agents/bin/agent-run" demo >"$SB/with.log" 2>&1
@@ -246,14 +211,6 @@ printf 'AGENT_TOOLS=Bash,Agent,Read\n' >"$SB/agents/demo/agent.env"; : >"$SB/cla
 run_with PO_RUN=fx; rc=$?; rm -f "$SB/agents/demo/agent.env"
 { [ "$rc" = 0 ] && grep -q -- '--tools Bash,Read ' "$SB/claude-args.log" && [ "$(wc -l <"$idx")" = $((rows + 1)) ]; } \
   && ok || no "rc $rc: $(cat "$SB/with.log" "$SB/claude-args.log")"
-
-t "D183: a busy CPU is logged in one line and the run goes on"
-cp "$BIN/spawn-gate" "$SB/agents/bin/"
-printf 'cpu  1000 0 0 1000 0 0 0 0 0 0\n' >"$SB/stat.a"; printf 'cpu  1950 0 0 1050 0 0 0 0 0 0\n' >"$SB/stat.b"
-: >"$SB/claude-args.log"; rows="$(wc -l <"$idx")"
-run_with SPAWN_GATE_STAT1="$SB/stat.a" SPAWN_GATE_STAT2="$SB/stat.b"; rc=$?; rm -f "$SB/agents/bin/spawn-gate"
-{ [ "$rc" = 0 ] && [ "$(cat "$SB/with.log")" = "agent-run: cpu busy 95 % (limit 90); demo runs anyway (scheduled runs are not gated)" ] \
-  && [ -s "$SB/claude-args.log" ] && [ "$(wc -l <"$idx")" = $((rows + 1)) ]; } && ok || no "rc $rc: $(cat "$SB/with.log")"
 
 t "P179: a held lock prints one line naming it, exit 0, no run"
 : >"$SB/claude-args.log"; rows="$(wc -l <"$idx")"

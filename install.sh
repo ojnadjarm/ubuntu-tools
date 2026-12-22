@@ -202,7 +202,7 @@ roster_units=""
 for d in "$HARNESS_DIR"/*/; do
   [ -r "$d/BRIEF.md" ] && [ -r "$d/agent.env" ] || continue
   name="$(basename "$d")"
-  SCHEDULE=""; ENABLED=no; UNIT_TIMEOUT=""
+  SCHEDULE=""; ENABLED=no
   # shellcheck source=/dev/null
   . "$d/agent.env"
   [ -n "$SCHEDULE" ] || { echo "  $name: no SCHEDULE= in agent.env, left alone"; continue; }
@@ -220,13 +220,6 @@ for d in "$HARNESS_DIR"/*/; do
     reload=1
   else
     skip "schedule $name"
-  fi
-  if [ -n "${UNIT_TIMEOUT:-}" ]; then
-    sd="$UD/agent@$name.service.d"; want="$(printf '[Service]\nTimeoutStartSec=%s\n' "$UNIT_TIMEOUT")"
-    if [ "$(cat "$sd/timeout.conf" 2>/dev/null)" = "$want" ]; then :
-    elif [ "$PLAN" = 1 ]; then would unit "agent@$name.service.d/timeout.conf = $UNIT_TIMEOUT s"; reload=1
-    else mkdir -p "$sd"; printf '%s\n' "$want" >"$sd/timeout.conf"; note "unit timeout $name = $UNIT_TIMEOUT s"; reload=1
-    fi
   fi
   [ "$ENABLED" = yes ] && roster_units="$roster_units agent@$name.timer"
 done

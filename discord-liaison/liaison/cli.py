@@ -182,8 +182,7 @@ class App:
         self.registry = Registry(env.get('LIAISON_REGISTRY', os.path.join(ME, 'projects.json')))
         os.makedirs(os.path.join(self.home, 'logs'), exist_ok=True)
         self.caps = Caps(os.path.join(self.home, 'state', 'caps.json'), os.path.join(self.home, 'logs', 'caps.log'),
-                         {'run': int(env.get('LIAISON_RUNS_PER_DAY', '30')), 'pr': int(env.get('LIAISON_PRS_PER_DAY', '3')),
-                          'img': int(env.get('LIAISON_IMAGES_PER_DAY', '5'))})
+                         {'img': int(env.get('LIAISON_IMAGES_PER_DAY', '5'))})
         self.art_dir = os.path.join(self.papers, 'art')
         # The vault lease command (T1634); a fixture (LIAISON_HOME) asks no real broker unless it names one.
         self.lease_cmd = env.get('LIAISON_LEASE_CMD', '' if 'LIAISON_HOME' in env else
@@ -283,9 +282,7 @@ class App:
             with open(os.path.join(self.home, 'REPORT.md'), 'w') as f:
                 f.write(f'# discord-liaison: dry run (read #foro and #general, posted nothing)\n\nthreads {threads}, '
                         f'#general mentions {mentions}, new messages {len(msgs)}{" (first real tick only seeds the cursor)" if seeded else ""}, inbox '
-                        f'{len(self.state.inbox)}, LLM run: {"would start" if msgs or self.state.inbox else "no"}\n'
-                        f'caps today: runs {self.caps.used("run")}/{self.caps.limits["run"]}, '
-                        f'PRs {self.caps.used("pr")}/{self.caps.limits["pr"]}\n')
+                        f'{len(self.state.inbox)}, LLM run: {"would start" if msgs or self.state.inbox else "no"}\n')
             print(f'dry run: threads {threads}, #general mentions {mentions}, {len(msgs)} new')
             return 0
         await self.dispatch()
@@ -314,8 +311,6 @@ class App:
             print('passed the owner\'s ✅ to the manager')
         print(f'{len(msgs)} new, inbox {len(self.state.inbox)}')
         if not self.state.inbox:
-            return 0
-        if not self.caps.take('run'):
             return 0
         await self.fetch_images()
         await self.write_context()
@@ -729,9 +724,8 @@ class App:
         tmpl = self.env.get('LIAISON_JOB_LAUNCH')
         if tmpl:
             return subprocess.call(tmpl.format(id=shlex.quote(jid)), shell=True, stdin=subprocess.DEVNULL)
-        t = int(self.env.get('LIAISON_JOB_TIMEOUT', '1800'))
         return subprocess.call(['systemd-run', '--user', '--quiet', '--collect', f'--unit=discord-liaison-job-{jid}',
-                                f'--property=RuntimeMaxSec={MAX_ATTEMPTS * t + 300}', f'--setenv=PATH={os.environ.get("PATH", "")}',
+                                f'--setenv=PATH={os.environ.get("PATH", "")}',
                                 os.path.join(os.path.dirname(ME), 'bin', 'discord-liaison'), 'job-run', jid],
                                stdin=subprocess.DEVNULL)
 
@@ -818,15 +812,15 @@ class App:
             asks = [m.get('content', '') for m in job.get('messages', [job['message']]) if GRANT.search(m.get('content', ''))]
             src = getattr(self.rest, 'lease', None)
             while True:
-                worker = src.mint(job['id'], min(int(self.env.get('LIAISON_JOB_TIMEOUT', '1800')) + 600, 86400)) if src else None
+                worker = src.mint(job['id'], 86400) if src else None
                 q = {k: shlex.quote(v) for k, v in {
                     'prompt': self.job_prompt(job), 'id': job['id'], 'home': self.home, 'model': model,
-                    'timeout': self.env.get('LIAISON_JOB_TIMEOUT', '1800'), 'logs': logs,
+                    'logs': logs,
                     'preamble': pre,
                     'secrets': self.grant_file(job, asks)}.items()}
                 cmd = self.env.get('LIAISON_WORKER_CMD', (
                     'agent-exec --prompt-file {prompt} --system-file {preamble} --model {model} --cwd {home} '
-                    '--name discord-liaison-job --timeout {timeout} --raw-out {logs}/{id}.json --meta-out {logs}/{id}.meta.json '
+                    '--name discord-liaison-job --raw-out {logs}/{id}.json --meta-out {logs}/{id}.meta.json '
                     '--secrets-from {secrets} --ticket {id} >>{logs}/{id}.log 2>&1')).format(**q)
                 rc = subprocess.call(['/bin/sh', '-c', cmd], stdin=subprocess.DEVNULL, env=dict(os.environ, **({LEASE_ENV: worker} if worker else {}), LIAISON_JOB=job['id'], EFFORT=effort))
                 if worker:
@@ -882,9 +876,6 @@ class App:
         if route != 'liaison':
             print(f'refused: this project\'s work goes to its PO agent {route}')
             return 3
-        if not self.caps.take('pr'):
-            print(f'refused: PR cap reached ({self.caps.limits["pr"]} per day); say so in the thread')
-            return 3
         job = self.jobs.get(self.env.get('LIAISON_JOB', '')) if self.env.get('LIAISON_JOB') else None
         if job is not None and args[0] not in job.get('projects', []):
             job['projects'] = job.get('projects', []) + [args[0]]
@@ -895,7 +886,6 @@ class App:
 
     def status(self):
         print(f'inbox {len(self.state.inbox)}  threads mapped {sum(1 for t in self.state.threads.values() if t.get("project"))}'
-              f'  runs {self.caps.used("run")}/{self.caps.limits["run"]}  PRs {self.caps.used("pr")}/{self.caps.limits["pr"]}'
               f'  images {self.caps.used("img")}/{self.caps.limits["img"]}'
               f'  jobs running {len(self.jobs.list("running"))}/{self.job_cap} queued {len(self.jobs.list("queued"))}')
         for p in self.registry.projects.values():

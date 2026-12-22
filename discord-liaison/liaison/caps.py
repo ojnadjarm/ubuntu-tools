@@ -1,4 +1,4 @@
-"""Per-UTC-day caps on LLM runs and PRs, every take or refusal logged."""
+"""The per-UTC-day cap on paid images, every take or refusal logged."""
 import fcntl
 import time
 

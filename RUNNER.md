@@ -8,11 +8,11 @@ user timer. `~/agents/hello/` is the working template.
 | Path | What |
 |---|---|
 | `<name>/BRIEF.md` | the prompt (required — a folder without it is not an agent) |
-| `<name>/agent.env` | optional `MODEL`, `TIMEOUT` (seconds), `AGENT_TOOLS`, `AGENT_WRAP` (command prefix, e.g. a sandbox), `UNIT_TIMEOUT` (service `TimeoutStartSec`, written by `install.sh`), shell syntax |
+| `<name>/agent.env` | optional `MODEL`, `AGENT_TOOLS`, `AGENT_WRAP` (command prefix, e.g. a sandbox), shell syntax |
 | `<name>/state/` | agent-owned scratch |
 | `<name>/logs/YYYY-MM-DD-HHMMSS-xxxx.log` / `.json` | stderr + result text, and the raw `--output-format json` |
 | `<name>/logs/index.tsv` | one row per run: start, end, exit, seconds, cost_usd, log |
-| `<name>/REPORT.md` | last run: metadata written by the runner + up to 5 lines written by the agent |
+| `<name>/REPORT.md` | last run: metadata written by the runner + what the agent wrote |
 | `<name>/state/preamble.md` | system prompt of the run, built by `agent-run` from `AGENT-PREAMBLE.head.md` + `AGENTS.md` |
 
 ## Commands (`~/agents/bin`, on PATH via `~/.local/bin`)
