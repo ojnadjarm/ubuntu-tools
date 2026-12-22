@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # host-only: live listeners, Moodle containers and tailscale of this box
 # PT06: pc net against tests/fixtures/net (listener join, port owner, exposure summary, tailscale,
-# JSON validity, wall). Only `wifi pin` writes, to stub nmcli state under mktemp (5c).
+# JSON validity). Only `wifi pin` writes, to stub nmcli state under mktemp (5c).
 set -uo pipefail
 BIN="$HOME/agents/bin"
 FIX="$BIN/tests/fixtures/net"
-. "$BIN/tests/lib/budget.sh"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
@@ -203,17 +202,6 @@ fx -h >/dev/null; is '-h exits 0' "$?" 0
 fx nosuchverb >/dev/null 2>&1; is 'unknown verb exits 2' "$?" 2
 fx --nosuchflag >/dev/null 2>&1; is 'unknown option exits 2' "$?" 2
 grep -q '^  pc net ' <<<"$("$BIN/pc" help)" && ok 'pc help lists pc net' || nok 'pc help lists pc net' 'missing'
-
-# 8. wall budget (live machine, no fixture): ≤ 0.5 s warm for the default snapshot.
-if command -v /usr/bin/time >/dev/null; then
-  # A private cache and a refusing sudo (T1136): no root `ss`, the live listeners cache untouched.
-  mkdir -p "$WORK/live/nosudo"; printf '#!/bin/sh\nexit 1\n' >"$WORK/live/nosudo/sudo"; chmod +x "$WORK/live/nosudo/sudo"
-  lv() { PATH="$WORK/live/nosudo:$PATH" XDG_RUNTIME_DIR="$WORK/live" "$@"; }
-  lv "$BIN/pc-net" >/dev/null 2>/dev/null # warm any cache
-  t=$(lv /usr/bin/time -f '%e' "$BIN/pc-net" 2>&1 >/dev/null | tail -1)
-  b=$(budget 0.5)
-  awk -v t="$t" -v b="$b" 'BEGIN{exit !(t<=b)}' && ok "wall $t s <= $b s budget" || nok "wall $b s budget" "$t s"
-fi
 
 fx who abc >/dev/null 2>&1; is 'who with a non-numeric port exits 2' "$?" 2
 

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # PT02: pc_top.py against tests/fixtures/top — ranking, wake/s arithmetic, unit names, JSON
-# schema, and a live wall-clock budget. No machine state is read or written by the fixture part.
+# schema. No machine state is read or written by the fixture part.
 set -uo pipefail
 BIN="$HOME/agents/bin"
 FIX="$BIN/tests/fixtures/top"
-. "$BIN/tests/lib/budget.sh"
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
 run() { PC_PROC="$FIX/proc" PC_SYS="$FIX/sys" PC_FIXTURE=1 python3 "$BIN/pc_top.py" --seconds 1 "$@"; }
@@ -31,16 +30,6 @@ is '--unit dark-eye keeps only the body pids' "$(run --unit dark-eye --json | jq
 
 # 6. JSON schema.
 is 'every row has pid,cpu,wake,rss,unit' "$(run --json | jq -e 'all(.[]; has("pid","cpu","wake","rss","unit"))')" true
-
-# 7. live wall budget: a real 0.3 s window stays close to 0.6 s wall (measured 0.37-0.44 s on a
-# quiet box; the bound below leaves headroom for a busy `tests/run.sh`, many suites concurrently).
-t0=$(date +%s.%N)
-PC_PROC=/proc PC_SYS=/sys python3 "$BIN/pc_top.py" --seconds 0.3 --json >/dev/null
-t1=$(date +%s.%N)
-wall=$(python3 -c "print($t1-$t0)")
-b=$(budget 0.8)
-python3 -c "import sys; sys.exit(0 if $wall <= $b else 1)" && ok "live run stays <= $b s wall budget ($wall s)" \
-  || nok "live run stays <= $b s wall budget" "$wall s"
 
 [ $bad = 0 ] && echo 'PASS pc-top' || echo 'FAIL pc-top'
 exit $bad

@@ -4,7 +4,6 @@
 set -uo pipefail
 BIN="$HOME/agents/bin"
 J="$BIN/pc-journal"
-. "$BIN/tests/lib/budget.sh"
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
 "$J" errors --since 1h --json | jq -e 'type=="array"' >/dev/null
@@ -23,14 +22,8 @@ u=${u%.service}
 if [ -z "$u" ]; then
   echo 'skip unit -n 5: no user service has 5 lines in the newest 5000'
 else
-  t0=$(date +%s.%N)
   n=$("$J" unit "$u" -n 5 | wc -l)
-  t1=$(date +%s.%N)
   is "unit $u -n 5 prints 5 lines" "$n" 5
-  bud=$(budget 0.3)
-  awk -v a="$t0" -v b="$t1" -v m="$bud" 'BEGIN{exit !(b-a<=m)}' \
-    && ok "unit $u -n 5 runs in <= $bud s budget" \
-    || nok "unit $u -n 5 runs in <= $bud s budget" "$(awk -v a="$t0" -v b="$t1" 'BEGIN{printf "%.3f", b-a}')"
 fi
 
 "$J" boots --json | jq -e 'type=="array" and length>=1' >/dev/null

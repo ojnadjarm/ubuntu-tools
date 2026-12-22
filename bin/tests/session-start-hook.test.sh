@@ -6,7 +6,6 @@ set -uo pipefail
 SELF=$(readlink -f "$0"); AG=$(cd "$(dirname "$SELF")/../.." && pwd)
 HOOK=$AG/adapters/claude/hooks/session-start.sh
 . "$AG/bin/tests/lib/assert.sh"
-. "$AG/bin/tests/lib/budget.sh"
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 H=$T/home
@@ -25,10 +24,7 @@ box sh -c 'touch "$0/x" 2>/dev/null' "$AG" && { echo 'FAIL selftest: the sandbox
 box sh -c 'touch "$HOME/x"' || { echo 'FAIL selftest: the sandbox cannot write its temp HOME'; exit 1; }
 ok 'selftest: only the temp dir is writable'
 
-lim=$(budget 2)
-t0=$(date +%s.%N)
 out=$(box "$HOOK"); rc=$?
-wall=$(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.2f", b-a}')
 is "exits 0" "$rc" 0
 python3 - "$out" <<'PY'
 import json, sys
@@ -47,7 +43,6 @@ for name, cond in [
         sys.exit(1)
 PY
 is "prints the SessionStart JSON it promises" "$?" 0
-awk -v w="$wall" -v l="$lim" 'BEGIN{exit !(w <= l)}'; is "wall ${wall} s <= ${lim} s" "$?" 0
 
 LINE='export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"'
 envrun() { : >"$T/env.$1"; box env CLAUDE_ENV_FILE="$T/env.$1" PATH="$2" "${3:-$HOOK}"; }

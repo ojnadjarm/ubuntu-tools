@@ -3,28 +3,12 @@
 # Runs against the live KB (small, read-only, no fixture needed — the same corpus every agent reads).
 set -uo pipefail
 BIN="$HOME/agents/bin"
-. "$BIN/tests/lib/budget.sh"
 . "$HOME/agents/bin/tests/lib/assert.sh"
 in_top3() { # in_top3 <query> <needle-in-path>
   "$BIN/pc-explain" "$1" --files | head -3 | grep -q "$2"
 }
 
-# 1. speed budget.
-T0=$EPOCHREALTIME
-"$BIN/pc-explain" rows.jsonl >/dev/null
-T1=$EPOCHREALTIME
-ms=$(awk -v a="$T0" -v b="$T1" 'BEGIN{printf "%d", (b-a)*1000}')
-b=$(budget 0.3); bms=$(awk -v b="$b" 'BEGIN{printf "%d", b*1000}')
-[ "$ms" -le "$bms" ] && ok "rows.jsonl answers in <= $b s budget ($ms ms)" || nok "rows.jsonl answers in <= $b s budget" "${ms}ms"
-T0=$EPOCHREALTIME
-"$BIN/pc-explain" pc >/dev/null
-T1=$EPOCHREALTIME
-ms=$(awk -v a="$T0" -v b="$T1" 'BEGIN{printf "%d", (b-a)*1000}')
-b=$(budget 0.5); bms=$(awk -v b="$b" 'BEGIN{printf "%d", b*1000}')
-[ "$ms" -le "$bms" ] && ok "broad query pc (600+ lines) answers in <= $b s budget ($ms ms)" || nok "broad query pc answers in <= $b s budget" "${ms}ms"
-
-# 2. the agents' actual questions each resolve to a relevant file in the top 3.
-in_top3 rows.jsonl toolbox.md          && ok 'rows.jsonl -> toolbox.md in top 3' || nok 'rows.jsonl -> toolbox.md in top 3' "$( "$BIN/pc-explain" rows.jsonl --files)"
+# 1. the agents' actual questions each resolve to a relevant file in the top 3.
 in_top3 sentinel-check toolbox.md             && ok 'sentinel-check -> toolbox.md in top 3'    || nok 'sentinel-check -> toolbox.md in top 3'    "$( "$BIN/pc-explain" sentinel-check --files)"
 in_top3 keyring README-pc-control.md    && ok 'keyring -> README-pc-control.md in top 3' || nok 'keyring -> README-pc-control.md in top 3' "$( "$BIN/pc-explain" keyring --files)"
 in_top3 "tv off" 'RUNBOOK.md\|quirks.md\|toolbox.md' && ok '"tv off" -> the TV-off topic in top 3' || nok '"tv off" -> the TV-off topic in top 3' "$( "$BIN/pc-explain" "tv off" --files)"

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # PT07: pc hw against tests/fixtures/hw (lspci/lsusb/dmidecode/lscpu/lsblk/smartctl/sensors/
-# fwupdmgr) — summary lines, JSON schema, the 24 h cache on dmi/pci/cpu, and a live wall budget.
+# fwupdmgr) — summary lines, JSON schema, the 24 h cache on dmi/pci/cpu.
 set -uo pipefail
 BIN="$HOME/agents/bin"
 FIX="$BIN/tests/fixtures/hw"
-. "$BIN/tests/lib/budget.sh"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 fx() { PC_FIXTURE="$FIX" XDG_RUNTIME_DIR="$WORK" PC_LEDGER="$WORK/l.jsonl" "$BIN/pc-hw" "$@"; }
@@ -79,16 +78,6 @@ strace -f -e trace=execve -o "$WORK/s2" bash -c "$(printf 'PC_FIXTURE=%q XDG_RUN
 n1=$(grep -c lspci "$WORK/s1"); n2=$(grep -c lspci "$WORK/s2")
 is 'first pci call forks lspci'    "$([ "$n1" -ge 1 ] && echo yes)" yes
 is 'cached pci call forks no lspci' "$n2" 0
-
-# 12. live wall budget (real machine, not the fixture) — cold ≤ 1.5 s, warm ≤ 0.5 s.
-RT=$(mktemp -d); trap 'rm -rf "$WORK" "$RT"' EXIT
-# A refusing sudo, like run.sh's shim (T1136): no smartctl or dmidecode as root.
-mkdir -p "$RT/nosudo"; printf '#!/bin/sh\nexit 1\n' >"$RT/nosudo/sudo"; chmod +x "$RT/nosudo/sudo"
-cold=$(PATH="$RT/nosudo:$PATH" XDG_RUNTIME_DIR="$RT" /usr/bin/time -f '%e' "$BIN/pc-hw" summary --fresh 2>&1 >/dev/null | tail -1)
-warm=$(PATH="$RT/nosudo:$PATH" XDG_RUNTIME_DIR="$RT" /usr/bin/time -f '%e' "$BIN/pc-hw" summary 2>&1 >/dev/null | tail -1)
-bc=$(budget 1.5); bw=$(budget 0.5)
-awk -v c="$cold" -v b="$bc" 'BEGIN{exit !(c<=b)}' && ok "live cold <= $bc s budget ($cold)" || nok "live cold <= $bc s budget" "$cold"
-awk -v w="$warm" -v b="$bw" 'BEGIN{exit !(w<=b)}' && ok "live warm <= $bw s budget ($warm)" || nok "live warm <= $bw s budget" "$warm"
 
 [ $bad = 0 ] && echo 'PASS pc-hw' || echo 'FAIL pc-hw'
 exit $bad

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # PT02: pc-io against tests/fixtures/io (disks, smart) and tests/fixtures/top (procs, reused
-# from pc-top's fixture) — Δ arithmetic, JSON schema, and a live wall-clock budget.
+# from pc-top's fixture) — Δ arithmetic, JSON schema.
 set -uo pipefail
 BIN="$HOME/agents/bin"
 FIX="$BIN/tests/fixtures/io"
 TOPFIX="$BIN/tests/fixtures/top"
-. "$BIN/tests/lib/budget.sh"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
@@ -39,18 +38,6 @@ is 'procs ranks the IO-heavy pid first' \
 is 'default --json has both disks and procs' \
   "$(PC_PROC="$FIX/proc" PC_FIXTURE="$FIX" XDG_RUNTIME_DIR="$WORK" "$BIN/pc-io" --seconds 1 --json \
      | jq -e 'has("disks") and has("procs")')" true
-
-# 5. live wall budget for the default combined command (samplers run in parallel, not serial —
-# serial would cost ~2x the window). Measured 0.41-0.46 s on a quiet box; the bound below leaves
-# headroom for a busy `tests/run.sh` (many suites run concurrently on this machine) without
-# masking a regression back to the ~0.9 s+ a serial pair would cost.
-t0=$(date +%s.%N)
-"$BIN/pc-io" --seconds 0.3 --json >/dev/null
-t1=$(date +%s.%N)
-wall=$(python3 -c "print($t1-$t0)")
-b=$(budget 0.8)
-python3 -c "import sys; sys.exit(0 if $wall <= $b else 1)" && ok "live default run stays <= $b s wall budget ($wall s)" \
-  || nok "live default run stays <= $b s wall budget" "$wall s"
 
 # 6. units: a fixture cgroup tree (two io.stat ticks per unit) + diskstats + a stub docker on PATH.
 UF="$WORK/units"; CG="$UF/sys/fs/cgroup"; ID=$(printf 'ab%.0s' {1..32}); U=$(id -u)

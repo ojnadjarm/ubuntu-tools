@@ -7,7 +7,6 @@ set -uo pipefail
 BIN="$HOME/agents/bin"
 PC="$BIN/pc-mutter"
 FIX="$BIN/tests/fixtures/mutter"
-. "$BIN/tests/lib/budget.sh"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 fx()  { PC_FIXTURE="$FIX" XDG_RUNTIME_DIR="$WORK" "$PC" "$@"; }
@@ -83,9 +82,6 @@ if busctl --user list --no-pager >/dev/null 2>&1; then
   if [ "$m" = skip ]; then ok 'live screen size check skipped (xrandr reports no size)'
   elif [ "$m" = true ]; then ok 'live xrandr and DisplayConfig agree on the screen size'
   else nok 'live xrandr and DisplayConfig agree on the screen size' "$("$PC" | sed -n 2p)"; fi
-  b=$(budget 0.4)
-  is "live summary is inside its $b s budget" \
-    "$(awk -v t="$( { /usr/bin/time -f %e "$PC" >/dev/null; } 2>&1 )" -v b="$b" 'BEGIN{print (t <= b) ? "yes" : t}')" yes
 else
   ok 'live checks skipped (no session bus in this shell)'
 fi

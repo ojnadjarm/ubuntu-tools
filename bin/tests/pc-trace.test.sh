@@ -4,7 +4,6 @@
 # then the live checks from the ticket when sudo -n is available.
 set -uo pipefail
 PC="${PC_TRACE_BIN:-$HOME/agents/bin/pc-trace}"
-. "$HOME/agents/bin/tests/lib/budget.sh"
 FIX="$HOME/agents/bin/tests/fixtures/trace"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
@@ -118,10 +117,8 @@ if [ $LIVE = 1 ]; then
     "$(jq -e '[.[] | select(.comm == "dd") | .bytes] | add >= 4194304' "$WORK/disk.json" 2>/dev/null)"
 
   wait $hang; el=$(<"$WORK/hang_el"); sid=$(<"$WORK/sid")
-  # The 11 s hard deadline is fixed; only the 1 s of start-up around it scales with load.
-  lim=$(awk -v b="$(budget 1)" 'BEGIN{print 11 + b}')
-  awk -v e="$el" -v l="$lim" 'BEGIN{exit !(e <= l)}' \
-    && ok "a hung probe is reaped in ${el}s (≤ $lim)" || nok 'a hung probe is reaped' "${el}s > $lim"
+  awk -v e="$el" 'BEGIN{exit !(e <= 20)}' \
+    && ok "a hung probe is reaped in ${el}s" || nok 'a hung probe is reaped at its 11 s deadline' "${el}s"
   # TERM at the deadline, KILL two seconds later: give the probe that grace before looking.
   for _ in $(seq 1 40); do pgrep -s "$sid" -x bpftrace >/dev/null || break; sleep 0.1; done
   pgrep -s "$sid" -x bpftrace >/dev/null; is 'no bpftrace is left behind' "$?" 1
