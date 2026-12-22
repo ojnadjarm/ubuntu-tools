@@ -6,7 +6,7 @@ import { Being, load, bodyOf } from "./cast/cast.js";
 const { min, max, exp, abs, ceil, floor, sin, cos, PI, hypot } = Math, slim = matchMedia("(max-width:899px)"), KEY = [-.755, .41, .51], RIM = [.67, .26, -.69];
 const slow = (a, to, k) => (abs(to - a) < .004 ? to : a + (to - a) * k), mix = (a, b, k) => a + (b - a) * k, times = (v, n) => v.map((x) => x * n);
 const turn = (R, k, v) => [0, 1, 2].map((i) => (R[i * 4] * v[0] + R[i * 4 + 1] * v[1] + R[i * 4 + 2] * v[2]) / k);       // a direction in the world, as a room sees it
-const GROW = { mossfang: 1.30, fennel: 1.02, wisp: 1.22, wren: 1.45, vesper: 1.32 };              // how large a body stands in a room, so that it fills it
+const GROW = { mossfang: 1.30, fennel: 1.18, wisp: 1.2, wren: 1.45, vesper: 1.08 };              // how large a body stands in a room, so that it fills it
 const LAMP = [-.62, .46, .64], unit = (v) => times(v, 1 / hypot(...v));                                         // the lamp of a lit room, to the left in front of its creature
 const LIT = { work: [1, 0, 0], rest: [0, 0, 0], away: [0, 0, 1], need: [0, 1, 0] };
 
@@ -110,7 +110,7 @@ export class Live {
     }
   }
   home(r) { return [...r.seat, r.roof ? 0 : r.seat[0] < -.2 ? .30 : .12]; }
-  seat(r) { const h = this.home(r), a = r.lit[1], k = a * a * (3 - 2 * a); return [mix(h[0], r.out[0], k), mix(h[1], r.out[1], k), mix(h[2], 0, k)]; }
+  seat(r) { const h = this.home(r), a = r.lit[1], k = a * a * (3 - 2 * a); return [mix(h[0], r.out[0] - (r.hands && !r.roof ? (h[0] <= 0 ? .5 : -.5) : 0), k), mix(h[1], r.out[1], k), mix(h[2], 0, k)]; }
   /** What the building must know of a room to light it. */
   inside(r) { return r.now ||= { inv: r.inv, room: [r.wide, r.roof ? 0 : HIGH, r.roof ? 0 : .33 / r.k, r.k], state: [r.lit[0], r.lit[1], 0, r.row != null && this.house.name === "whole" ? .10 : .26], sun: r.sun, balls: r.being && r.lit[2] < .9 ? r.being.balls(IDENT, this.seat(r)) : [] }; }
 }
