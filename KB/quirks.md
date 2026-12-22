@@ -318,3 +318,44 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 - **Firefox (Playwright) under Xvfb still opens on the real Wayland screen when WAYLAND_DISPLAY is set**: run it with `env -u WAYLAND_DISPLAY` or `MOZ_ENABLE_WAYLAND=0`. (verified 2026-10-27: T1402)
 - **GitHub SSH push "Permission denied (publickey)" with the right key**: GitHub rejects the valid ed25519 key intermittently (1 of 4 `ssh -T git@github.com` denied, same fingerprint). Not a key or sandbox problem: retry the push (up to 3 times) before reporting it as failed. (verified 2026-11-04: 1 of 4 `ssh -T` denied, same fingerprint, T1482)
 - **Sunday 02:00-03:00 is the bench's; CI waits**: `ci-window` counts `pcbench-weekly.service` as busy (`--quiet` waits up to `CI_BENCH_CAP` 5400 s); `fleet-ci-daily` still seeing it active exits 75 `deferred: pcbench-weekly active` and the next night runs the full suite (`state/fleet-ci-full`). (verified 2026-11-09: TSP-050)
+
+## Moved from the memory cards (2026-12-22, T2853; dates are when each was seen)
+
+### Running things
+- Kill a helper by its pid (`$!`) or with `timeout`, never by name: `killall -r python3` took down every python3 service at once (T1738). (unverified 2026-12-22: from the memory cards)
+- Never rewrite a bash script in place while it may run: bash reads by offset and executes garbage. Write a temp file and `mv` it (T2061).
+  `bin/` tools are live, timers run them mid-edit: try a risky change on a copy (T2238). (unverified 2026-12-22: from the memory cards)
+- Collab worktrees live beside their clone under `~/projects/collab/`: the git guard refuses commits from a worktree under `~/agents/<name>/`,
+  and `git worktree move` fails across `/tmp`. (unverified 2026-12-22: from the memory cards)
+- `CLAUDE_CODE_AUTO_COMPACT_WINDOW` under 100000 is silently ignored; 100000 is the lowest that works (T1844). (unverified 2026-12-22: from the memory cards)
+- Nested bwrap is refused (AppArmor `unpriv_bwrap`): self-wrapping tests fail inside a sandbox; fake `/run` sockets with `sudo unshare -m` + `setpriv`. (unverified 2026-12-22: from the memory cards)
+- Tests run launchers under `env -i`, so a variable from `run.sh` never reaches `claude_token`; the test guard lives in fleetlib (T2333). (unverified 2026-12-22: from the memory cards)
+- Mobile push through the Claude app arrives only with Remote Control active and the terminal unfocused; `notify-owner` works from anywhere. (unverified 2026-12-22: from the memory cards)
+
+### Offscreen windows, Wine, recordings
+- Give an offscreen GUI its own Xvfb with `Xvfb -displayfd` (a fixed `:N` can be another agent's server) and drop `WAYLAND_DISPLAY`,
+  or it draws on the real desktop. Headful Chrome there needs `WAYLAND_DISPLAY='' --ozone-platform=x11` (T2252, T2203). (unverified 2026-12-22: from the memory cards)
+- Wine: pin the prefix to `Graphics=x11`; `xvfb-run -a` can die under it; hide USB sticks from mountmgr with
+  `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent` (T2255). MT5 needs WineHQ staging 11.23, Ubuntu's wine 10.0 trips its "debugger found" popup. (unverified 2026-12-22: from the memory cards)
+- MT5 under Wine keeps the old EA after its `.ex5` is recompiled: attach it to the chart again (T2269). Its WebView2 leaks (7.5 GB in 3.5 days);
+  killing that pid leaves MT5 up, `mt5-webview-cap.timer` caps it (T2352). (unverified 2026-12-22: from the memory cards)
+- Phone-size video, headless: `recordVideo` and the CDP screencast give CSS-pixel frames. Loop CDP `captureScreenshot` (jpeg, clip scale = DPR,
+  y = scrollY, about 6 fps) and join with ffmpeg (T2365). (unverified 2026-12-22: from the memory cards)
+- Headless Chromium in a worker sandbox needs `--no-sandbox` (no user namespaces). (unverified 2026-12-22: from the memory cards)
+- faster-whisper on sung vocals: `vad_filter=True` skips whole verses; without it the temperature fallback changes from run to run (T2206). (unverified 2026-12-22: from the memory cards)
+
+### Services
+- A `dashboard/server.py` change without a unit restart leaves the page silently reading the old API. (unverified 2026-12-22: from the memory cards)
+- `drop-link` hard-links: a later local build overwrites the live link. Deploy a live build by copy and `mv` (T1801). (unverified 2026-12-22: from the memory cards)
+- `tailscale serve` to a `unix:` socket sends `Host: localhost`; the browser's host is in `X-Forwarded-Host` (T2068). (unverified 2026-12-22: from the memory cards)
+- `rrsync` refuses `rsync -s`: such a client needs a forced-command gate that reads the args off stdin, checks them, then execs
+  `rsync --server` with `--confine-root` (T2250). (unverified 2026-12-22: from the memory cards)
+- fleet-vault: load an edited `registry.toml` with the broker's own loader before a restart; a method outside `registry.METHODS` stops the broker
+  for everyone. Headless Claude runs log in through `fleet-vault-claude.socket`. (unverified 2026-12-22: from the memory cards)
+- A Moodle plugin folder left mode 700 (a `mktemp` extract) makes the whole site answer 500: deploys leave `o+rx`. (unverified 2026-12-22: from the memory cards)
+
+### Bench
+- `pcbench`: the report of record is `bench/BASELINE-PCBENCH.md`; read it before saying a toolbox change helped. Its guard needs 60 s clear of the
+  15-minute timers; a refusal exits 75, which means skip (T2351). (unverified 2026-12-22: from the memory cards)
+- The Saturday code-review swarm (03:00 to about 06:30, some 5 cores) is invisible to `heavy idle` and `ci-window` (T2353). (unverified 2026-12-22: from the memory cards)
+- A `/context-rot` trial burns 0.5 to 1 M input tokens. (unverified 2026-12-22: from the memory cards)
