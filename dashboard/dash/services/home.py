@@ -296,7 +296,8 @@ def say(seat, text):
 
 
 def resolve(nid, how):
-    """Takes a push off the need list, with an undo in the ledger."""
+    """Takes a push off the need list, with an undo in the ledger; hidden here even when the ledger does not know it."""
+    hide(nid, ANSWERED_S)
     subprocess.run([os.path.join(BIN, "pc-need"), "resolve", nid, "--fixed", how, "--apply"], capture_output=True, timeout=60,
                    env=dict(os.environ, PATH=BIN + ":" + os.environ.get("PATH", ""), AGENT_NAME="home"))
 
