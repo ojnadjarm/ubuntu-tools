@@ -1,0 +1,31 @@
+/* Memory: the pages on the left, on the right the map of what they hold, or the page he opened. */
+.say{display:flex;flex-direction:column;max-height:calc(100vh - 250*var(--p))}
+#index{margin-top:max(18px,30*var(--p));overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2b343d transparent;padding:0 12px 30px 0;flex:1;min-height:0;mask:linear-gradient(#000 calc(100% - 40px),transparent)}
+#index div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:max(12px,16*var(--p));padding:max(5px,7*var(--p)) 0}
+#index b{font-weight:560;margin-right:auto}
+#index :is(a,span){color:var(--low);font-size:max(13px,16*var(--p));transition:color .2s}
+#index a{color:var(--dim)}#index a:has(b){font-size:inherit;color:var(--in);margin-right:auto}
+#index a:hover,#index a.at{color:var(--cy)}
+#sky{position:sticky;top:calc(150*var(--p));height:calc(100vh - 210*var(--p))}
+#net{display:block;width:100%;height:100%;cursor:pointer}
+#tip{position:absolute;left:0;bottom:0;color:var(--low);font-size:max(13px,16*var(--p));pointer-events:none}
+#page{max-width:min(100%,calc(900*var(--p) + 6em))}
+#page header{color:var(--low);font-size:max(13px,16*var(--p));display:flex;flex-wrap:wrap;gap:4px max(18px,30*var(--p));margin-bottom:max(14px,26*var(--p))}
+#page header button{color:var(--dim)}#page header button:hover,#page a:hover{color:var(--cy)}
+#page h2{font-size:max(24px,34*var(--p));line-height:1.15;font-weight:520;letter-spacing:-.012em;text-wrap:balance}
+#page h3{font-size:max(16px,20*var(--p));font-weight:570;margin-top:max(26px,42*var(--p))}
+#page :is(p,li){color:var(--text);line-height:1.55;margin-top:max(9px,13*var(--p));overflow-wrap:anywhere;text-wrap:pretty}
+#page li{padding-left:1.1em;position:relative}
+#page li::before{content:'';position:absolute;left:0;top:.72em;width:.42em;height:2px;border-radius:1px;background:#59646f}
+#page time{color:var(--low);font-size:.86em;white-space:nowrap}
+#page code{font:.88em ui-monospace,Menlo,monospace;color:var(--in);letter-spacing:0;word-spacing:0}
+#page a{text-decoration:underline;text-decoration-color:var(--low);text-underline-offset:.2em}
+@media (max-width:899px){
+  .say{max-height:none}#index{overflow:visible;padding:0;mask:none}#page{max-width:none}#index div{padding:0;border-top:1px solid rgb(200 220 240/.07)}
+  #index :is(a,span){padding:11px 0;font-size:15px}
+  main{display:flex;flex-direction:column}.say{display:contents}
+  main>.say>*{order:0}#right{order:1;margin-top:18px!important}#index{order:2;margin-top:18px}
+  #sky{position:static;height:auto}#net{height:min(100vw,420px)}
+  #tip{position:static;min-height:2.8em}
+  .reading .say{display:none}.reading #right{margin-top:0!important}
+}
