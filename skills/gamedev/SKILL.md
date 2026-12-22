@@ -1,32 +1,27 @@
 ---
 name: gamedev
-description: Godot 4 and C++ SDL3/Vulkan games, headless here. Use for game, Godot, C++ game, Vulkan, export a game, FPS, RenderDoc, Tracy, GUT, asset pipeline, CC0 assets. Not browser games (/explainer-engine).
+description: Godot 4 and native C++ (SDL3, Vulkan) games, run here without a screen. Use for Godot, GUT tests, a game build or export, a C++ game, shaders, fps, RenderDoc, Tracy, CC0 assets. Not browser games (/explainer-engine).
 ---
 
-Triggers: 3D scene, frame capture, profile a frame, Vulkan validation, AAA tools, Unreal, LOD, KTX2, perf gate, fps regression, Godot tests, shader validation, SPIR-V, Poly Haven, ambientCG, Kenney, SDL3, Vulkan template, vcpkg, Godot .NET, offscreen GPU run, Intel Iris Xe, Mesa ANV, gltfpack, assimp, Krita, GIMP, Inkscape, Blender to glTF, GLSL, JUnit, licence log, Windows export, gameplay capture, Wine smoke, vertical-slice template, CMake, clang, mold, ccache, weston.
+# gamedev
 
-# gamedev: Godot headless loop, captures and profiles
+Godot 4.7.2 (`godot`, `godot-mono`) or our C++ template. Bevy only if a project asks. Unreal is not installed: 60-225 GB and
+it needs his Epic login. Why this stack: `~/agent-work/research/2026-10-19/T440/STACK.md`.
 
-Stack and why: `~/agent-work/research/2026-10-19/T440/STACK.md`. Guide: `guide gamedev-toolchain`.
-
-## Workflow
 ```bash
-S=~/.claude/skills/gamedev/scripts
-$S/godot-smoke.sh [--seconds 10] [P]               # export + offscreen run on Iris Xe under headless weston, SMOKE fps lines
-game-ci [--out DIR] [--no-wine] P                  # Godot: import, GUT, shaders, perf gate, Linux + Windows export, capture mp4, Wine smoke
-$S/new-cpp-game --build ~/src/mygame               # C++ SDL3 + Vulkan template (CMake + vcpkg, clang + mold + ccache)
-$S/cpp-ci ~/src/mygame [--stages "configure build golden"]   # C++: build, sanitize, run, perf, profile, tidy, golden (+ opt-in package)
-$S/cpp-vk-run.sh --frames 120 build/dev/game       # one validated run, DONE line with avg_fps
+S=~/.claude/skills/gamedev/scripts                 # each script answers --help
+$S/godot-test.sh <project>                         # the GUT tests that name a file you changed in git
+$S/godot-test.sh --dir res://test/<part> <project> # one part
+$S/godot-smoke.sh <project>                        # export and run on the real GPU, prints fps
+$S/new-cpp-game --build ~/src/<name>               # new C++ project
+$S/cpp-ci --stages "configure build run" <project> # only the stages your change needs
+game-ci <project>                                  # everything, for a release
 ```
-1. Engine: Godot 4.7.2 (`godot`, `godot-mono`) or the native C++ template. Unreal is not installed (say so); Bevy per project if asked.
-2. Real GPU under headless weston, never Xvfb; judge FPS on t >= 2 s (pitfalls.md).
-3. No sound, never the TV: Godot `--audio-driver Dummy`, C++ `--frames`/`--replay` (+ `--audio-out F.wav`).
-4. At the drop delete `build/`, `vcpkg_installed/` and `/tmp/godot-smoke.*` copies.
 
-## Scripts
-Each answers `--help`: `godot-smoke.sh`, `godot-perfgate.sh`, `godot-test.sh`, `game-ci`, `asset-pipeline.sh`, `shader-check.sh`, `shader-stats`, `cc0-fetch.sh`, `new-cpp-game`, `cpp-ci`, `cpp-tidy`, `cpp-vk-run.sh`, `cpp-report`; `rd-trigger.c` is the LD_PRELOAD RenderDoc frame trigger.
+- Run on the real GPU under headless weston. Xvfb falls back to software without saying so: 8 fps instead of 187.
+- The first two seconds are shader compile; do not judge fps on them. He set no fps target: smooth to the eye is the bar.
+- The speakers and the TV are his: no sound (`--audio-driver Dummy`), nothing on the TV.
+- When you hand over, delete `build/`, `vcpkg_installed/` and `/tmp/godot-smoke.*`: they reach gigabytes.
 
-## Reference (read the one you need)
-- `reference/godot.md`: engine choice, Godot recipes, asset pipeline, game-ci project contract.
-- `reference/cpp-vulkan.md`: Tracy, the C++ template's modules and flags.
-- `reference/pitfalls.md`: measured pitfalls.
+More: `reference/godot.md` (export, assets, what game-ci expects), `reference/cpp-vulkan.md` (the template, its flags, Tracy),
+`reference/pitfalls.md` (silent failures on this machine).

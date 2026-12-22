@@ -1,4 +1,4 @@
-# motion-video commands: chains no `--help` prints; flags: `<cli> --help`
+# How the commands chain (flags: each answers `--help`)
 
 ```bash
 mv-render new remotion|mc <dir>
@@ -17,27 +17,19 @@ mv-lut match ref.png src.mp4 match.cube --strength 0.8 --sheet m.jpg
 mv-estimate <project> --budget 6000                  # rc 1 over budget, rc 2 no build history
 ```
 
-Flag names per CLI (meaning: its `--help`; `tests/mv-flags-doc.test.sh` holds this list complete):
-- `mv-render`: --concurrency --width --height --draft --resume --all
-- `mv-encode`: --preset --crf --fps --audio --loudnorm --target --lut --burn --subs --finish --grain --x265-preset --codec-args
-- `mv-mix`: --out --duration --vo --vo-at --music --music-db --cues --sfx --duck --duck-on --game --target --fit
-- `mv-review`: --out --cols --target --black --freeze --brng --scopes --pse --no-pse
-- `mv-report`: --min-vmaf --target
-- `mv-quality`: --json --min-vmaf --sheet --subsample --search --preset --target --crf
-- `mv-diff`: --json --out --ssim --audio-db --floor --gap --per-range --cols
-- `mv-beats`: --out --every --downbeats --meter --snap
-- `mv-captions`: --offset --size --words --accent
-- `mv-sfx`: --out --dur --seed --pan --pitch --room --fps --clip
-- `mv-lut`: --strength --sheet
-- `mv-estimate`: --seconds --fps --size --draft --budget --json
-- `mv-layout`: --aspect --window
-- `mv-new`: --kind --brand --game
+## Project
 
-Blender `shot.py` knobs (defaults in its source):
+- Colours and fonts live in `brand.json` only (`src/brand.ts` exports `FONTS`, `PALETTE`).
+- `mv-otio out/` needs a film build with `MV_EDIT=1`; retime a shot in Kdenlive, or `melt out/<name>.kdenlive -consumer avformat:cut.mp4`.
+- Voice: `vo.unit.json` in the project; its `{marks}` drive scene cuts and `SFX="f@cue:NAME"`.
+- Lottie: drop the After Effects JSON in `public/lottie/`, see `LottieCard`.
+- Motion Canvas footage inside Remotion: `mv-render mc` into `public/`, then `<OffthreadVideo>`.
+- 4K in Remotion: `--scale=2` on the 1080 composition. Draft without motion blur: `--props='{"samples":1}'`.
+
+## Blender `shot.py` settings (environment; defaults in its source)
+
 - Size and speed: `MV_SIZE` `MV_FPS` `MV_SECONDS` `MV_DRAFT` `MV_RESUME` `MV_ENGINE` (CYCLES = CPU stills only) `MV_SAMPLES` `MV_RAYTRACE` `MV_SHUTTER` `MV_DEPTH`
 - Camera: `MV_CAMERA`=dolly|orbit|crane|push|handheld `MV_CAMERA_EASE`=linear|ease|expo `MV_LENS` `MV_FSTOP`
 - Light: `MV_HDRI`=<file.hdr|polyhaven-slug> `MV_HDRI_ROT` `MV_HDRI_STRENGTH` `MV_GROUND`=catcher `MV_FOG` (0.01-0.03 reads as haze)
 - Hero: `MV_LOGO` `MV_LOGO_DEPTH` `MV_BRAND` `MV_RING`=0 `MV_MODEL`=.glb `MV_MODEL_HEIGHT` `MV_MODEL_ANIM`=<clip|first> `MV_MODEL_ANIM_SPEED` `MV_MODEL_ANIM_CUE`
 - Title and look: `MV_TITLE` `MV_TITLE_CUE` `MV_CUES` `MV_LOOK`=none|soft|filmic `MV_VIGNETTE`
-
-Other knobs: `MV_PLATE_JOBS` (Blender plates at once; they share one GPU), `MV_LAYOUT`=0, `MV_MASTER`=1, `MV_EDIT`=1, `MV_DUCK_ON` (film `build.sh`); `MV_VAAPI_DEVICE`, `MV_X265_PRESET`, `MV_VMAF`, `MV_VMAF_THREADS`, `MV_VMAF_SUBSAMPLE`, `MV_BEATS_VENV`, `MV_OTIO_VENV`, `MV_LIBRARY`, `MV_CHROME`.

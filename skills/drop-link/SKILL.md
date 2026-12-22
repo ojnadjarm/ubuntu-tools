@@ -1,28 +1,19 @@
 ---
 name: drop-link
-description: Give the owner a file, build, video or web page as a checked https link (~/drop, port 8470). Use for "drop", "~/drop/tNN", "send him a link", "https test link", or testing a web build on his phone or PC (plain http blocks WebGPU).
+description: Give him a file, video, build or web page as a checked https link. Use for "drop", "~/drop/tNN", "send him a link", or testing a web build on his phone or PC.
 allowed-tools: Bash(drop-link:*), Bash(~/agents/bin/drop-link:*)
 ---
 
-Triggers: tailnet, preview, test on his phone.
-
-# drop-link — the https link for anything in ~/drop
+# drop-link
 
 ```bash
-drop-link <file|dir> t72          # hard-links into ~/drop/t72/, prints https://<tailnet>:8470/t72/<name>, checks 200
-drop-link ~/drop/t65/atelier/index.html   # already in ~/drop: prints and checks the folder link
+drop-link <file|folder> t72              # puts it in ~/drop/t72/, prints the https link, checks that it opens
+drop-link ~/drop/t65/atelier/index.html  # already there: prints and checks the link
 ```
 
-- Send the printed link, never `http://…:8070`: http is not a secure context off localhost, so WebGPU and other
-  secure-context APIs silently fall back (T65: 5 of 5 runs on http got WebGL2).
-- The dropped folder keeps the source's basename: `drop-link dist t77` → `/t77/dist/`. Copy the build to a folder with the name you
-  want first (`cp -r dist out/drop/<name> && drop-link out/drop/<name> t77`; the explainer starter's `tools/drop.sh` does this).
-- Hard links leak WIP: a later local build overwrites the live link in place (T1801). Deploy live builds by copy + `mv`;
-  preview WIP under `~/drop/T<n>/play`.
-- A web page: publish its **folder** (with `index.html`, link ends in `/`) or a single `.html`/`.htm` (opens as a page).
-  Any other file is served with `Content-Disposition: attachment` and downloads.
-- Exit 1 = the link did not answer 200: read `tailscale serve status` (want `:8470 → http://<tailnet-ip>:8070`) and
-  `systemctl --user status drop.service`. Setting up or undoing the https origin needs the orchestrator's go (sudo).
-- Nothing private goes in: the share has no login; anyone on the tailnet can read it.
-- Never for ailearning: its builds go to the one site, `.local/drop.sh` → https://<tailnet>:8472/ailearning/ (review mode `?review`; guide `local-sites`, T271).
-- Full guide: `~/agents/KB/guides/https-drop-tailscale-serve.md`.
+- Send the link it prints. On plain http WebGPU silently disappears and he would judge the fallback.
+- A web page: drop its folder, with `index.html`. The folder's name is in the link, so name it well. Other files download.
+- A dropped file is the same file on disk: your next local build changes what he is looking at. Drop a copy of a build.
+- There is no login: nothing private goes in. Keep your original elsewhere; the drop is a hand-off, not storage.
+- ailearning has its own site: `.local/drop.sh` in its repo.
+- Exit 1 means the link does not open: look at `tailscale serve status` and `systemctl --user status drop.service`.

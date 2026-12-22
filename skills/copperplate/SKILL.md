@@ -3,30 +3,19 @@ name: copperplate
 description: Copperplate engraving and line hatching by code. Use for engraving, copperplate, etching look, line hatching, Escher, Doré, Piranesi, banknote, intaglio, woodcut-like lines, a film in that style.
 ---
 
-Triggers: engraving, copperplate, copper plate, intaglio, burin, etching look, line engraving, cross-hatching, hatching, Escher,
-Doré, Piranesi, Dürer, banknote engraving, steel engraving, old print, plate mark, engraved vignette, engraved lettering.
+# copperplate
 
-# copperplate: tone + coordinate fields -> burin lines -> press
+Engine: `scripts/copperplate.py`; the docstrings explain the calls. Python: `~/.local/opt/inkwash/bin/python`.
+Fonts: IM FELL English, Roman, Italic and SC.
 
-Engine: `scripts/copperplate.py` (one module). Venv `~/.local/opt/inkwash` (numpy, opencv, pycairo; recipe in `/ink-wash`). Fonts (OFL)
-in `fonts/`: IM FELL English Roman and Italic, IM FELL English SC (digitised Fell types, 17th c.). `copperplate.py` sets
-`FONTCONFIG_FILE` to `fonts/fonts.conf` on import. Not for riso (`/riso-print`), ink wash (`/ink-wash`), clean-line comics
-(`/ligne-claire`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
+## A film
 
-## Film (worked example `~/agent-work/motion/T1465/film/`)
-`film-scaffold copperplate <name> --plan` prints the 7 steps. Not in it: `film.py`: each scene(t, cut, pw, ph) returns (T, a, b, contour_ink, ref); frame() engraves, rules the border, sets the caption. `render_all.sh` renders both cuts natively (16:9, 4:5).
+`film-scaffold copperplate <name> --plan` prints the seven steps, from narration to delivery. Worked film: `~/agent-work/motion/T1465/film/`.
+In `film.py` each `scene(t, cut, pw, ph)` returns tone, coordinate fields and contours; `frame()` engraves them, rules the border and
+sets the caption. `render_all.sh` renders both cuts, 16:9 and 4:5.
 
-## API (`copperplate.py`)
-| Call | Gives |
-|---|---|
-| `engrave(T, a, b, burin, s=7.0, ref=)` | ink 0..1: lines along iso-`a` for all tones, oblique cross lines along iso-`b` from T 0.5, lozenge dots from T 0.8, flicks in the lights |
-| `family(a, cov, burin, s)` | one line family: LOD from `np.gradient(a)` keeps `s` px spacing, odd lines fade out as they crowd; returns ink, fraction, px spacing |
-| `Burin(h, w, pose)` | the hand for one pose: line wobble (0.3 px) and pressure; reseed per pose (on twos) for the boil |
-| `Sheet(w, h)` | cairo A8 ink layer: `swell(pts, w)` tapered burin cut, `text(s, x, y, size, family, italic, anchor, matrix)` |
-| `Press(W, H, plate)` / `.print(ink, pose)` | laid paper, plate tone, plate mark emboss, ink spread and sheen -> uint8 RGB; paper fixed, ink varies |
-| `plate_rect(W, H)`, `wrap_balanced`, `mask`, `noise`, `ROMAN ITALIC CAPS`, `PAPER INK` | layout, captions, helpers |
+## What makes it read as an engraving and not as a filter
 
-## The look (what made it read as an engraving)
 1. Lines are iso-lines of **world** coordinates (wall height, floor x, vault arc, depth), so they converge on the vanishing
    point and move with the camera. The LOD inserts lines as a surface nears and fades odd lines as it recedes, so the screen
    spacing stays about 7 px at 1080p.
@@ -36,8 +25,10 @@ in `fonts/`: IM FELL English Roman and Italic, IM FELL English SC (digitised Fel
 4. Contours are analytic distance lines (door frames, cornices) that fade as the bays crowd (`P/|grad z| < 4 px`); figures,
    plaques and lettering are cairo paths with their own screen-space hatch; per-glyph wall matrices put text in perspective.
 5. Print: plate mark bevel, plate tone inside it, a hand-ruled double border, captions engraved in the margin below the plate.
+6. A screen-space engraving filter over a 3D render slides over the picture like a shower door; world lines do not.
 
-## Pitfalls (measured, T1465)
+## What went wrong before
+
 - A zero-width line still drew at 50 % (`clip(w + 0.5 - d)`): use `clip(min(w + 0.5 - d, 2w))`, or blank areas fill with ghost lines.
 - Cloudy blotches in the darks came from noise on width and ink density (±10 % at 11-24 px): in near-solid areas a small change in
   the gap reads as dirt. Keep pressure ±3 % at 28 px and ink density ±2.5 % at 90 px.

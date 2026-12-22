@@ -10,7 +10,8 @@ pc_usage 'usage: pc need [list] [--json]
 
 list     the open pushes on the dashboard "need you" list (high-priority or asking, last 24 h) and agents whose
          last run failed (kind agent): id, time, kind, text
-resolve  mark every open item whose id equals, or whose text contains (any case), the argument as resolved;
+resolve  mark every open item whose id equals, or whose text contains (any case), the argument as resolved
+         (a text can match several open items: use the id);
          one ledgered change per push, each printing "rollback: pc undo <id>"; any agent may run it the moment
          it fixes the cause, no owner approval; the line records the note and who ($AGENT_NAME, else the session)
 The resolved ledger is ~/agents/log/notify-resolved.jsonl (append-only, latest line per key wins);

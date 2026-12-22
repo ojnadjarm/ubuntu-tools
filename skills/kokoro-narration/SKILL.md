@@ -4,9 +4,9 @@ description: Narration with Kokoro TTS (English) or edge-tts (Spanish), with wor
 allowed-tools: Bash(~/.local/opt/kokoro/bin/python:*)
 ---
 
-Triggers: cue sheet, sync to the spoken word.
+# kokoro-narration
 
-# kokoro-narration: script with {cue} marks → clips + cues.json
+A script with `{cue}` marks becomes clips and `cues.json`.
 
 ```bash
 PY=~/.local/opt/kokoro/bin/python   # uv venv: kokoro 0.9.4, torch 2.14 CPU
@@ -19,18 +19,20 @@ $PY ~/.claude/skills/kokoro-narration/render_narration.py unit.json content/.ren
 { "voice": { "engine": "kokoro-82M-fp32", "voice": "af_heart", "speed": 0.92 },
   "clips": [ { "id": "w1", "sentences": ["{tubes}Two numbers go in on the left.", "Each one is called an {input}input.|"] } ] }
 ```
-- `{name}` marks the start of the next word (+40 ms bias): put it right before the word the visual must land on.
-- A sentence ending in `|` gets a 0.65 s pause (after a new term), else 0.30 s.
-- Output: `<out>/audio/<id>.opus` + `.m4a` (-16 LUFS), `<out>/cues.json`; raw WAVs in `<out>.raw/` beside `<out>`. Never render into `public/`:
-  render to `content/.render/<id>` and copy `cues.json` + `audio/`.
-- Site (ailearning): `KOKORO_PY=$PY KOKORO_RENDER=~/.claude/skills/kokoro-narration/render_narration.py tools/narrate.sh 01-neuron c4c`
-  merges only the named clips into `public/bundles/<slug>/`. Never copy the whole render folder there: it can hold stale clips.
-- Bitrate: Opus 64k + AAC 96k, or `NARRATION_KBPS=24` (the ailearning default; `NARRATION_KBPS=default` names 64/96k). Never lower the
-  bitrate to fit a budget the owner did not set (2026-09-26); the site caps only the first chapter (600 kB per format).
-- stderr `WARN word count`: Kokoro tokenised differently (`U.S.`, `5.50`); marks still land, placed by text position.
-- Spanish: `--engine edge` with `"voice": "es"` (`es-ES-AlvaroNeural`, owner's pick); Kokoro `ef_dora` has no Spanish word timings.
-  Edge uses Microsoft's unofficial read-aloud endpoint (network, may break); paid fallback: Azure Speech, same voice.
-- Runtime: one `AudioContext`, clock = `ctx.currentTime - ctx.outputLatency`; never drive animation from `setTimeout`.
-  Reference: `T65/mockups/atelier/src/core/clock.ts`, `src/audio/voice.ts`.
-
-Guide (voices, scores): `~/agents/KB/guides/kokoro-narration-word-timings.md`.
+- `{name}` fires on the next word: write `an {input}input.` to hit "input". `{input}.` drops the word from the audio, and a sentence of
+  one marked word stops the render: join it to a longer one.
+- A sentence that ends in `|` gets a 0.65 s pause (after a new term), else 0.30 s.
+- Output: `<out>/audio/<id>.opus` and `.m4a` at -16 LUFS, `<out>/cues.json`, raw WAVs in `<out>.raw/`. Render to `content/.render/<id>`,
+  never into `public/`.
+- ailearning: `tools/narrate.sh <slug> <clip>` in its repo merges only the clips you name. Never copy a whole render folder there: it can
+  hold old clips. `NARRATION_KBPS=default` for the units made at 64/96k.
+- The default bitrates are his. Do not invent a size budget: he took one out ("take out the cap, don't redo anything").
+- `WARN word count` on stderr: Kokoro split a word differently (`U.S.`, `5.50`); the marks still land.
+- English voice `af_heart` at speed 0.92 won the listening scores (`~/agent-work/research/2026-09-23/T65/tts/table.md`); another voice needs its
+  own speed.
+- Spanish: `--engine edge` with `"voice": "es"` (Alvaro, his pick). It uses the network and Microsoft's unofficial endpoint. Kokoro has no
+  Spanish word timings.
+- Animation follows the audio clock, `ctx.currentTime - ctx.outputLatency`, never `setTimeout`. Example:
+  `~/agent-work/research/2026-09-23/T65/mockups/atelier/src/core/clock.ts`.
+- No music under an explanation; background sound at least 20 dB under the voice, short sounds up to 350 ms, one per idea.
+- A new machine: run once with `HF_HUB_OFFLINE=0` to fetch the model.

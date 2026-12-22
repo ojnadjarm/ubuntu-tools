@@ -3,31 +3,19 @@ name: paper-cutout
 description: Paper cut-out stop-motion diorama made with code. Use for paper cut-out, papercraft, paper diorama, layered card, shadow box, multiplane, stop-motion look, Reiniger, Tearaway, a film in that style.
 ---
 
-Triggers: paper cut-out, cut paper, papercraft, paper craft, paper diorama, diorama, layered card, layered paper, shadow box,
-multiplane, stop-motion, stop motion look, cardboard set, kraft paper, craft knife, Reiniger, Norstein, Tearaway, paper theatre.
+# paper-cutout
 
-# paper-cutout: hand-cut pieces on z planes -> per-plane shadows -> lit paper -> photographed set
+Engine: `scripts/papercut.py`; the docstrings explain the calls. Python: `~/.local/opt/inkwash/bin/python`.
+Fonts: Archivo Black; captions Nimbus Mono PS Bold.
 
-Engine: `scripts/papercut.py` (one module). Venv `~/.local/opt/inkwash` (numpy, opencv, pycairo; recipe in `/ink-wash`). Font (OFL)
-in `fonts/`: Archivo Black; captions use the system Nimbus Mono PS Bold. `papercut.py` sets `FONTCONFIG_FILE` on import.
-Not for riso print (`/riso-print`), ink wash (`/ink-wash`), clean-line comics (`/ligne-claire`) or real 3D (`/code-hero-render`).
+## A film
 
-## Film (worked example `~/agent-work/motion/T1464/film/`)
-`film-scaffold paper-cutout <name> --plan` prints the 7 steps. Not in it: `make_timeline.py` puts silence before each line. `film.py`: S (scene starts), scene_<name>(t, cut) -> (pieces, cam, light, bg); caption_piece(t, cut) is a screen piece. `render_all.sh`: both cuts native (16:9, 4:5), frame_key dedupe.
+`film-scaffold paper-cutout <name> --plan` prints the seven steps, from narration to delivery. Worked film: `~/agent-work/motion/T1464/film/`.
+In `film.py` each `scene_<name>(t, cut)` returns pieces, camera, light and background. `render_all.sh` renders both cuts and skips frames
+that repeat.
 
-## API (`papercut.py`)
-| Call | Gives |
-|---|---|
-| `cut(ring, seed, amp=0.22, step=0.9)` | a hand-cut outline: resampled, knife wobble, slightly rounded corners; shapes `circle rect rrect ellipse star blob` |
-| `glyphs(s, size, family)` | cut letters: `[(ch, rings, advance)], width` in mm, ready for `Piece` |
-| `Piece(rings, x, y, z, rot, sc, color, paper, seed, jit, glow, alpha, text, stroke, curl, id, screen)` | one card; rings `[outer, hole...]` in mm; `z` toward the camera; `text` printed ink lines; `glow` emission (vellum, lamp); `screen=True` = pixel coordinates, no parallax or DOF |
-| `Cam(w, h, view_w, dist, x, y, sx, sy)` | pinhole looking down -z; `view_w` mm visible at z=0; `sx, sy` shift lens (px) |
-| `Light(slope, soft, key, amb, strength, pool, pool_k, rim, ao, warm, maxgap)` | key light: shadow offset = gap x slope, blur = soft0 + soft1 x gap; `pool=(x, y, r)` lamp falloff, `None` for night |
-| `render(pieces, cam, light, pose, focus, dof, bg)` | float RGB; `bg` colour or an image array (a pre-rendered table); `pose` drives the boil |
-| `finish(img, pose, seed, grain, vignette, bloom, flicker)` | photograph the set -> uint8 RGB |
-| `CARD`, `PAPER_KINDS`, `paper_texture(kind, size, seed)` | card colours; tileable paper luminance |
+## What makes it read as paper and not as a filter
 
-## The look (what made it read as paper)
 1. Every outline goes through `cut()`; nothing is a perfect vector shape. Letters are cut glyphs, not drawn type.
 2. Each plane casts onto every plane behind it: offset grows with the gap and the blur grows with it, so a card 2 mm off the wall
    has a crisp dark edge and one 60 mm off has a soft pale one. A contact (AO) term darkens tight gaps.
@@ -37,7 +25,8 @@ Not for riso print (`/riso-print`), ink wash (`/ink-wash`), clean-line comics (`
 5. Light comes through paper: stars are pinholes, the sun is a hole lit through vellum, glow multiplied by the paper texture.
 6. Show the craft: T1464's last shot pulls out of the box onto the cutting mat with the offcuts of every shape in the film.
 
-## Pitfalls (measured, T1464)
+## What went wrong before
+
 - A glow piece on top read blown white at glow >= 1, then dull tan as plain card. A hole in the dark card with a backlit vellum
   disc behind it (glow 0.5, warm colour) reads as light. No lamp pool on a night card (`Light(pool=None)`).
 - Depth of field blurred screen-space captions: screen pieces skip DOF. A horizontal motion blur on a pan smeared them too:

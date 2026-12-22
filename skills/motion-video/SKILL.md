@@ -1,23 +1,27 @@
 ---
 name: motion-video
-description: Headless motion videos and encodes. Use for motion video, animation video, promo, explainer video, render a clip, 3D shot, encode, captions, vertical video, color grade, film, trailer.
+description: Make and encode videos without a screen. Use for motion video, promo, explainer, trailer, animation, 3D shot, title card, captions, vertical cut, colour grade, encode.
 ---
 
-Triggers: title card, kinetic type, product video, AV1, 4K60, voice-over mix, H.264, HEVC, VP9-alpha, VA-API drafts, loudnorm, 3D camera moves, motion blur, LUT grades, 10-bit masters, CC0 music/SFX library, ducking, burned or sidecar captions, 16:9/9:16/1:1 variants, diagrams, code.
-
-# motion-video: pick the tool, render headless, encode with a preset
+# motion-video
 
 ```bash
-mv-new <name> --kind promo|explainer|3d|film|trailer   # -> ~/agent-work/motion/<name>
-cd ~/agent-work/motion/<name> && ./build.sh            # renders, mix, captions, LUT, encode, mv-review; exit 1 on a FAIL
-mv-report out/
+mv-new <name> --kind promo|explainer|3d|film|trailer    # makes ~/agent-work/motion/<name>
+cd ~/agent-work/motion/<name> && ./build.sh             # render, mix, captions, grade, encode, review
 ```
-1. Pick the tool by job: Remotion promo/kinetic type, Motion Canvas explainers, Blender EEVEE real 3D, Manim math.
-2. VO: `/kokoro-narration` -> `vo/cues.json` drives cuts, SFX `@cue:NAME` and captions.
-3. Drafts with `--draft`. Drop mp4 only; delete PNG frames, `mv-render clean` the project.
 
-Reference (read the one you need):
-- `reference/commands.md`: command chains, flag names, every `MV_*` knob.
-- `reference/production-line.md`: brand, build.sh, mv-otio, Lottie, VO cues.
-- `reference/craft.md`: which tool, encode speeds, quality rules.
-- `reference/pitfalls.md`: measured render times and failures.
+| Job | Tool |
+|---|---|
+| promo, moving type, interface mockups, 4K | Remotion |
+| diagrams, code walkthroughs | Motion Canvas |
+| real 3D | Blender EEVEE |
+| maths | Manim |
+
+- **A final minute costs his laptop 4 minutes in Remotion at 1080p60, about 18 in 4K, and hours in Blender.** Judge on a still
+  or a few `--draft` seconds, render the final once, and after a correction render only the frames that changed.
+- Voice comes from `/kokoro-narration`; its `vo/cues.json` drives cuts, sounds (`@cue:NAME`) and captions.
+- Long renders go through `heavy run`, so he can keep working.
+- Hand over the mp4 only. Delete the frames and run `mv-render clean` on the project.
+
+A finished project to copy from: `~/agent-work/motion/T478/reel`. More: `reference/commands.md` (how the commands chain, the Blender
+settings), `reference/pitfalls.md` (render times, what fails on this GPU).

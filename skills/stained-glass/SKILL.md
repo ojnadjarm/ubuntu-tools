@@ -3,32 +3,19 @@ name: stained-glass
 description: Stained glass with light passing through, made with code. Use for stained glass, cathedral window, leaded glass, Chartres, rose window, light through glass, a narrated film in that style.
 ---
 
-Triggers: stained glass, cathedral window, church window, leaded glass, lead came, Chartres, Sainte-Chapelle, rose window,
-lancet, medallion window, grisaille, light through coloured glass, god rays through a window, Tiffany-like glass.
+# stained-glass
 
-# stained-glass: pieces -> label raster -> glass, lead, paint -> backlight -> halation
+Engine: `scripts/stainedglass.py`; Chartres windows: `scripts/lancet.py`. The docstrings explain the calls. Python:
+`~/.local/opt/inkwash/bin/python`. Fonts: IM FELL English.
 
-Engine: `scripts/stainedglass.py` (one module) + `scripts/lancet.py` (Chartres builders). Venv `~/.local/opt/inkwash`
-(numpy, opencv, pycairo, scipy; recipe in `/ink-wash`). Fonts (OFL) in `fonts/`: IM FELL English Roman, Italic, SC;
-`stainedglass.py` sets `FONTCONFIG_FILE` on import. Not for engraving (`/copperplate`), ink wash (`/ink-wash`), charcoal
-(`/charcoal`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
+## A film
 
-## Film (worked example `~/agent-work/motion/T1467/film/`)
-`film-scaffold stained-glass <name> --plan` prints the 7 steps. Not in it: `film.py`: build_static() once, scene_<x>(t) returns moving Pieces + Paint per medallion; frame(t) renders the 1920x1350 open gate and crops 16x9 = (0,135,1920,1080) and 4x5 = (420,0,1080,1350), captions drawn per cut (.copy() the slice).
+`film-scaffold stained-glass <name> --plan` prints the seven steps, from narration to delivery. Worked film: `~/agent-work/motion/T1467/film/`.
+In `film.py`, `build_static()` runs once and `scene_<x>(t)` returns the moving pieces and paint; `frame(t)` renders 1920x1350 and crops
+both cuts.
 
-## API (`stainedglass.py`, `lancet.py`)
-| Call | Gives |
-|---|---|
-| `Piece(poly, glass, light=1, seed, org, ang, streak)`, `.moved(dx, dy, rot, sc, about, light)` | one cut piece in world units; `glass` a `GLASS` key or linear RGB |
-| `Cam(cx, cy, s, w, h)` | world -> px (s px per unit); `.bounds()`, `.grid()` |
-| `render(pieces, cam, sky, paint, iron, lead_w=0.8, exposure, stone, halation, spill, return_linear)` | uint8 RGB (or linear): label raster, per-piece glass, leads, grime, paint, bars, backlight `sky(xs, ys)`, halation, stone, ACES |
-| `Paint(cam)`: `.line(pts, w, alpha, taper)`, `.fill(poly, alpha, matte)`, `.scratch(pts, w)`, `.text(s, x, y, size, ...)` | grisaille trace, matte wash (blurred, stippled), stickwork cleared out of the matte, painted letters |
-| `Iron(cam)`: `.line`, `.arc` | saddle bars and armature rings (opaque; the halation lets bright glass bleed a little over them, as in a real window) |
-| `Lancet(x0, x1, ys, yb, bw, mr, my)`: `.border()`, `.mosaic()`, `.frame(cy)`, `.field(cy)`, `.bars(iron)` | Chartres lancet: blocks + pearls, diamond mosaic with gold nodes, ruby + pearl medallion frames, scene disc, ferramenta |
-| `ground(clip, size, colours, rng)`, `quarries(clip, d, glass)` | Voronoi-cut ground and plain diamond quarries, clipped to a convex polygon |
-| `circle`, `ring_segs`, `wedge`, `lancet`, `voronoi_cells`, `clip_poly`, `inside_convex`, `wobble`, `masonry`, `finish` | shapes and the photo finish |
+## What makes it read as glass and not as a filter
 
-## The look (what made it read as glass made by a master hand)
 1. **Light is the render**: radiance = backlight x glass transmittance^(thickness). Each piece has its own sheet window (rotated,
    offset sample of one tileable thickness texture), density (exp(0.34 u)) and tint, so the grain breaks at every lead.
 2. **Leads are a distance to a label change**, not drawn outlines: animated pieces re-lead themselves, and nothing ever leaks.
@@ -42,7 +29,8 @@ Engine: `scripts/stainedglass.py` (one module) + `scripts/lancet.py` (Chartres b
    of the whole window, the floor lit by the window radiance projected along the sun direction, shafts ray-marched at quarter
    resolution (28 samples) from a blurred glass map, additive dust motes.
 
-## Pitfalls (measured, T1467)
+## What went wrong before
+
 - Exposure: sky 5.0 washed every colour to pastel; sky 1.7-1.75 with lead_w 0.8 and a dark lead ambient kept the jewel depth.
 - Blue first read as cyan: the cobalt needs G under 0.1 of B in linear (0.026, 0.080, 0.58), plus per-piece density.
 - A wedge band with a slanted edge left triangles of no-glass between the pieces: build scene grounds as full cells, then
@@ -56,5 +44,4 @@ Engine: `scripts/stainedglass.py` (one module) + `scripts/lancet.py` (Chartres b
 - Unlit glass still has to read as glass: fade a piece to a dim blue mix, never to black (black reads as a hole).
 - Speed: about 1.2 s a frame single-process at 1920x1350; 12 workers under `heavy` (load 12-14) rendered 1958 frames, both
   cuts, in 1112 s (0.57 s/frame wall). The church cache (`wall_cache.npz`) is built once; delete it when the window changes.
-
-Last verified: 2026-11-03 (T1467).
+- Grey leads (0.35-0.53 of the glass beside them) are right: the halation of a real window does that. The iron bars stay the darkest.

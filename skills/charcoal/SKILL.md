@@ -1,34 +1,21 @@
 ---
 name: charcoal
-description: Charcoal and chalk on black paper, stills or film, made with code. Use for charcoal, chalk, pastel on black paper, Kentridge, chalkboard drawing, black hole image, a narrated film in that style.
+description: Charcoal and chalk on black paper, made with code, stills or film. Use for charcoal, chalk, pastel on black paper, Kentridge, chalkboard drawing, black hole image, a narrated film in that style.
 ---
 
-Triggers: charcoal, chalk, pastel, conte, sanguine, red chalk, trois crayons, black paper, chalkboard, blackboard drawing,
-smudged drawing, stump, Kentridge, erasure animation, palimpsest, black hole, accretion disk, event horizon, Luminet, lensing.
+# charcoal
 
-# charcoal: paper tooth -> pressure fields -> deposit -> trois-crayons composite
+Engine: `scripts/charcoal.py`; a black hole image: `scripts/schwarzschild.py`. The docstrings explain the calls. Python:
+`~/.local/opt/inkwash/bin/python`. Font: Caveat.
 
-Engine: `scripts/charcoal.py` (medium) and `scripts/schwarzschild.py` (black hole image). Venv `~/.local/opt/inkwash` (numpy,
-opencv, pycairo; recipe in `/ink-wash`). Font (OFL) in `fonts/`: Caveat (variable, Bold used); `charcoal.py` sets
-`FONTCONFIG_FILE` to `fonts/fonts.conf` on import. Not for engraving (`/copperplate`), ink wash (`/ink-wash`), riso
-(`/riso-print`), clean-line comics (`/ligne-claire`), paper cut-out (`/paper-cutout`) or real 3D (`/code-hero-render`).
+## A film
 
-## Film (worked example `~/agent-work/motion/T1466/film/`)
-`film-scaffold charcoal <name> --plan` prints the 7 steps. Not in it: `film.py`: elements draw into cairo Sheets (lines, fill, ghost, red), the hole into coverage maps; frame(t) -> {cut: RGB}. Before the heavy run, a 2 fps draft of the whole film: `$PY render.py draft 0:<n>:12 12`, then a contact sheet. Frames: 1920x1350 open gate -> frames/16x9 + frames/4x5 (crop-only).
+`film-scaffold charcoal <name> --plan` prints the seven steps, from narration to delivery. Worked film: `~/agent-work/motion/T1466/film/`.
+In `film.py` the elements draw into `Sheet`s and `frame(t)` returns one picture per cut. Before the long render look at a 2 fps
+draft of the whole film: `$PY render.py draft 0:<n>:12 12`, then a contact sheet.
 
-## API
-| Call | Gives |
-|---|---|
-| `Paper(h, w, seed)` | `.tooth` equalised 0..1 (peaks catch chalk first), `.soft`, `.relief`, `.base` mottled black, `.light` raking falloff, `.X .Y` |
-| `deposit(P, paper, soft)` | chalk coverage: covers where `tooth > 1 - P`; P = 0 is bare paper, P >= 1.1 fills the valleys |
-| `hatch(a, b, cov, s, seg, seed, width, wob)` | stroke pressure along iso-`a` lines (LOD keeps ~s px spacing), broken into tapered strokes along `b` (seg world units) |
-| `stump(S, paper, streak)`, `streaks(a, ds)` | smudged chalk pressed into the valleys; smear streaks along iso-`a` |
-| `Frame(paper).lay(cov, pigment, a)` / `.photograph(flicker)` | trois-crayons composite (`CHALK`, `CHARCOAL`, `SANGUINE`, `EMBER` on `PAPER`), relief and light -> uint8 RGB |
-| `Sheet(w, h).line(pts, w, alpha, wob)` / `.text(s, x, y, size)` | cairo A8 chalk-stick lines with tapered ends; Caveat lettering |
-| `chalk_line_pressure(mask, paper, seed)` | a line mask -> pressure with the hand's slow press and lift; reseed per pose for the boil |
-| `schwarzschild.Hole(cache, incl, rin, rout).image(X, Y)` | per pixel (M units): disk `r`, azimuth `psi`, image order `n`, `g`, intensity `I`, `shadow`, `sky` direction |
+## What makes it read as chalk on black paper and not as a filter
 
-## The look (what made it read as chalk on black paper)
 1. **Tooth threshold, not a filter:** coverage = smoothstep(0, soft, P - (1 - tooth)) on an equalised tooth (rank transform), so
    mean coverage tracks pressure and every stroke edge breaks on the paper grain.
 2. **Strokes on a smudge:** stumped chalk (`stump`, blur 3.5 px) and a wide glow under the strokes; strokes alone read as
@@ -41,7 +28,8 @@ opencv, pycairo; recipe in `/ink-wash`). Font (OFL) in `fonts/`: Caveat (variabl
 6. **The hole is bare paper:** Luminet's thin disk at 82 degrees from an orbit table u(b, phi) (2400 x 1600, built in under 1 s,
    cached `.npz`); image n hits at phi = atan2(sin a sin i, cos i) + pi/2 + n pi via `cv2.remap`.
 
-## Pitfalls (measured, T1466)
+## What went wrong before
+
 - `smooth(-soft, soft, P - (1 - tooth))` inked about 10 % of the paper at zero pressure (white speckle over the whole sheet):
   the lower edge must be 0.
 - A laid-line term (sin y / 5.3 at 0.22) in the tooth made every stroke break into horizontal dashes; 0.07 keeps a hint.
@@ -53,11 +41,4 @@ opencv, pycairo; recipe in `/ink-wash`). Font (OFL) in `fonts/`: Caveat (variabl
 - Speed: one frame (1920x1350, hole + 6 cairo sheets) is about 2 s with OpenCV's own threads, 10-13 s single-threaded; 12 fork
   workers with `cv2.setNumThreads(1)` gave 1.34 frames/s wall (1746 frames in 1303 s, 14789 s CPU). Without the thread cap the
   workers oversubscribed (load 18) and a draft ran at 0.85 frames/s.
-- A nested `( ... ) &` inside a background shell was killed with the shell after 44 frames: run the render as the background
-  command itself.
 - The hole geometry (`Hole.image`) is cached per camera key in the worker; only the stroke phase changes on static shots.
-
-## Files
-- `scripts/charcoal.py`, `scripts/schwarzschild.py`; test `bash tests/smoke.test.sh`; font `fonts/Caveat.ttf` (OFL).
-- Worked film: `~/agent-work/motion/T1466/film/` (`film.py` scenes, `ticks.py` shared tick times, `audio/score.py`, `encode.sh`, `deliver.sh`).
-- Guide: `guide charcoal`.

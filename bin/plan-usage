@@ -15,7 +15,9 @@ One line: 5h N% (resets HH:MM) · week N% (resets Day HH:MM) · source <name> ·
   --cached     no network; print the last good reading from the state file
 Source: GET api.anthropic.com/api/oauth/usage with the Claude Code OAuth token (the
 plan's own percentage, same as /usage). On failure the last good reading is shown as
-source cache; older than 30 min it says stale. The token is never printed."""
+source cache; older than 30 min it says stale. The token is never printed, and never
+refreshed here (that would rotate it under the running Claude Code): any claude turn
+refreshes it. The 5-hour window starts at the first message after the last one ended."""
 
 HOME = os.path.expanduser("~")
 CREDS = os.environ.get("PLAN_USAGE_CREDS", HOME + "/.claude/.credentials.json")

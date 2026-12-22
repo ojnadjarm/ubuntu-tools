@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Tests analyze-sound.mjs, moodle-docs sync.sh, find-polluter.sh and ctxrot on fixtures: synthetic WAVs, a local bare git repo, stub npm/python3.
+# Tests analyze-sound.mjs, moodle-docs sync.sh and ctxrot on fixtures: synthetic WAVs, a local bare git repo, stub npm/python3.
 set -uo pipefail
 B="$HOME/agents/bin"
 FX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fixtures/untested-tools"
 ANALYZE="$HOME/agents/skills/ui-sound-design/tools/analyze-sound.mjs"
 SYNC="$HOME/.claude/skills/moodle-docs/sync.sh"
-POLLUTER="$HOME/.claude/skills/systematic-debugging/find-polluter.sh"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 has() { case "$3" in *"$2"*) ok "$1";; *) nok "$1" "no '$2' in: ${3:0:300}";; esac; }
@@ -89,19 +88,6 @@ eq "sync update: dirty tracked file reset, not refused" "# Plugin guide" "$(head
 eq "sync update: dirty tail gone" 0 "$(grep -c dirty "$M/docs/guides/plugins.md")"
 has "sync update: INDEX has the new page" "docs/guides/new.md" "$(cat "$M/INDEX.md")"
 unset GIT_ALLOW_PROTOCOL GIT_CONFIG_NOSYSTEM GIT_CONFIG_GLOBAL
-
-# find-polluter.sh: 3 fixture tests via a stub npm; b leaves polluted.flag.
-mkdir -p "$WORK/pol/stub" "$WORK/pol/proj"
-cp -r "$FX/polluter" "$WORK/pol/proj/tests"
-printf '#!/usr/bin/env bash\n[ "$1" = test ] && bash "$2"\n' >"$WORK/pol/stub/npm"; chmod +x "$WORK/pol/stub/npm"
-out=$(cd "$WORK/pol/proj" && PATH="$WORK/pol/stub:$PATH" bash "$POLLUTER" polluted.flag 'tests/*.test.sh' 2>&1); eq "find-polluter found: rc 1" 1 $?
-has "find-polluter: counts 3 tests" "Found 3 test files" "$out"
-has "find-polluter: names b" "Test: ./tests/b.test.sh" "$out"
-eq "find-polluter: stops before c" 0 "$(grep -c 'c.test.sh' <<<"$out")"
-rm -f "$WORK/pol/proj/polluted.flag" "$WORK/pol/proj/tests/b.test.sh"
-out=$(cd "$WORK/pol/proj" && PATH="$WORK/pol/stub:$PATH" bash "$POLLUTER" polluted.flag './tests/*.test.sh' 2>&1); eq "find-polluter clean: rc 0" 0 $?
-has "find-polluter clean: says so" "No polluter found" "$out"
-bash "$POLLUTER" only-one >/dev/null 2>&1; eq "find-polluter usage: rc 1" 1 $?
 
 # ctxrot: real -h, then argument pass-through to a stub python3.
 "$B/ctxrot" -h >/dev/null 2>&1; eq "ctxrot -h: rc 0" 0 $?

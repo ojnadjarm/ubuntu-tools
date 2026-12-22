@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# film — the painted-film engine's command line (skill painted-film): `film check DIR`, and the cached stages
+# film — the painted-film engine's command line (skills/painted-film/README.md): `film check DIR`, and the cached stages
 # `film ref|paint SHOT --frames a-b`, `film encode SHOT OUT.mp4` (each runs the stages before it), and `film qa CHECK SHOT`.
 set -euo pipefail
 case "${1:-}" in
