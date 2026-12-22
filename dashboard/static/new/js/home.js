@@ -112,7 +112,7 @@ function draw() {
   $("shelf").replaceChildren(
     ...row("Sites", ...D.sites.map((s) => el("a", { ...OUT, href: s.url, textContent: s.name }))),
     ...row("Drop", ...D.drops.map((d) => el("a", { ...OUT, href: d.url }, d.name, el("em", { textContent: d.when })))),
-    ...row("Machine", el("a", { href: "/#vitals" }, m.word, el("em", {}, m.detail, m.more ? el("span", { className: "more", textContent: ", " + m.more }) : null))));
+    ...row("Machine", el("a", { href: "/new/vitals" }, m.word, el("em", {}, m.detail, m.more ? el("span", { className: "more", textContent: ", " + m.more }) : null))));
   words(D.parts);
   document.title = n ? `${n.name} ${HEAD[n.kind]}` : "Home";
   $("icon").href = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#59646f"/><path d="M${n ? "0 12h26" : "3 12h26"}v7H${n ? 0 : 3}z" fill="${n ? "#19cfe0" : "#39424b"}"/></svg>`);
