@@ -39,6 +39,12 @@ input::placeholder{color:var(--low)}
 .new b::before{content:'';display:inline-block;width:max(14px,18*var(--p));height:max(4px,5*var(--p));border-radius:3px;background:var(--cy);margin-right:.5em;vertical-align:.22em}
 .tiles .files{display:inline;width:auto;color:var(--low);font-size:max(13px,17*var(--p));text-decoration:underline;text-decoration-color:rgb(152 165 178/.45);text-underline-offset:.3em}
 .tiles .files:hover{color:var(--cy)}
+.foot{display:flex;align-items:center;gap:max(14px,18*var(--p));min-height:max(30px,34*var(--p));font-size:max(13px,17*var(--p));color:var(--text)}
+.foot span{flex:1;min-width:0}.foot button{padding:max(5px,6*var(--p)) 0;font-weight:560;transition:color .2s}.foot button:hover{color:var(--cy)}
+.foot .bin{padding:max(7px,8*var(--p));margin-right:calc(-1*max(7px,8*var(--p)));color:var(--low);opacity:.75}
+.bin::before{content:'';display:block;width:max(16px,19*var(--p));height:max(16px,19*var(--p));background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.5h14M8 5V3h4v2M5 5.5l.8 11.5h8.4L15 5.5'/%3E%3C/svg%3E") center/contain no-repeat}
+.tiles.picking :is(.bin,.files){display:none}
+#list>.end{position:absolute;right:calc(96*var(--p));top:calc(118*var(--p));padding:max(6px,8*var(--p)) 0;color:var(--dim);transition:color .2s}#list>.end:hover,#list>.end.on{color:var(--cy)}
 .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:max(6px,12*var(--p));margin-top:max(6px,12*var(--p))}
 .strip.n2{grid-template-columns:1fr 1fr}
 .none{color:var(--dim)}
@@ -98,6 +104,8 @@ input::placeholder{color:var(--low)}
   .act{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:center;margin-top:14px}.act .yes{margin:0}.act>:not(.yes){padding:10px 0}
   .tiles{grid-template-columns:1fr 1fr;gap:26px 16px}.tiles .lead{grid-row:auto}
   .tiles b{margin-top:9px;font-size:15px}.lead b{font-size:20px}
+  .foot{min-height:44px}.foot span{flex:1 1 0}.foot button{padding:12px 6px}.foot .bin{padding:14px 12px;margin-right:-12px}
+  #list>.end{right:24px;top:max(40px,env(safe-area-inset-top));padding:6px 0 6px 16px}main:has(#list>.end) h1{padding-right:72px}
   .bar input{width:100%}
   .rows li{grid-template-columns:minmax(0,1fr) auto}.rows li .when{display:none}
   .pickbar{left:12px;right:12px;translate:none;justify-content:space-between;gap:10px;bottom:calc(64px + env(safe-area-inset-bottom));padding-left:18px;font-size:14.5px}

@@ -51,7 +51,9 @@ async function trash(paths) {
     stopPicking(); sure = false;
     const v = view();
     if (v.p && paths.some((p) => v.p === p || v.p.startsWith(p + "/"))) go(PAGE, true); else if (v.file) go(to({ p: v.p }), true);
-    toast(failed.length ? `${failed.length} could not be moved to the trash` : `${plural(r.trashed.length, "item")} in the trash`, "Undo", () => restore(r.trashed));
+    D.drops = D.drops.filter((d) => !r.trashed.includes(d.id));
+    if (v.p === null) draw(true);
+    toast(failed.length ? `${failed.length} could not be moved to the trash` : `${plural(r.trashed.length, v.p === null ? "drop" : "item")} in the trash`, "Undo", () => restore(r.trashed));
   } catch (e) { toast("Nothing was deleted: " + e.message); }
   load();
 }
@@ -65,10 +67,22 @@ async function aside(d, on) {
 }
 const zip = (paths) => "/api/files/zip?" + paths.map((p) => "p=" + encodeURIComponent(p)).join("&");
 function stopPicking() { picking = false; picked.clear(); anchor = ""; }
-function pick(path, range, list) {
-  const on = !picked.has(path), a = list.indexOf(anchor), z = list.indexOf(path);
+function pick(path, range, all) {
+  const list = all.map((x) => x.path), on = !picked.has(path), a = list.indexOf(anchor), z = list.indexOf(path);
   for (const p of range && a >= 0 ? list.slice(Math.min(a, z), Math.max(a, z) + 1) : [path]) on ? picked.add(p) : picked.delete(p);
-  anchor = path; draw(true);
+  anchor = path; pickbar(all);
+}
+const choosable = (path, all) => ({ path, onclick: (e) => { if (picking) { e.preventDefault(); pick(path, e.shiftKey, all); } } });
+const selector = () => el("button", { className: "end" + (picking ? " on" : ""), textContent: picking ? "Done" : "Select", onclick: () => { picking ? stopPicking() : (picking = true); draw(true); } });
+// marks what is chosen and shows what he can do with it; all: [{path, bytes}] on the page
+function pickbar(all) {
+  document.querySelector(".pickbar")?.remove();
+  for (const li of $("list").querySelectorAll("li")) li.classList.toggle("got", picked.has(li.path));
+  if (!picking) return;
+  const paths = [...picked], bytes = all.reduce((n, x) => n + (picked.has(x.path) ? x.bytes || 0 : 0), 0);
+  document.body.append(el("div", { className: "pickbar" }, el("span", { textContent: paths.length ? `${paths.length} chosen${bytes ? ", " + size(bytes) : ""}` : "Tap what you want" }),
+    paths.length < all.length && el("button", { textContent: "All", onclick: () => { all.forEach((x) => picked.add(x.path)); pickbar(all); } }),
+    paths.length > 0 && el("a", { href: zip(paths), textContent: "Download" }), paths.length > 0 && el("button", { textContent: "Delete", onclick: () => trash(paths) }), el("button", { textContent: "Done", onclick: () => { stopPicking(); draw(true); } })));
 }
 
 // pictures
@@ -79,14 +93,20 @@ function pic(f, w = 640) {
 }
 const holds = (d) => [d.site && "a page to open", d.videos && plural(d.videos, "video"), d.images && plural(d.images, "picture")].filter(Boolean).slice(0, 2).join(" and ") || plural(d.count, "file");
 
-function tile(d, lead) {
+// the line under a drop; its bin asks first, with No where the bin was, so a double tap deletes nothing
+function foot(d, says) {
+  const f = el("div", { className: "foot" }), rest = () => f.replaceChildren(el("span", { className: "low", textContent: says }), el("button", { className: "bin", title: "Delete", ariaLabel: "Delete " + d.name, onclick: ask }));
+  const ask = () => { f.replaceChildren(el("span", { textContent: "Delete it?" }), el("button", { textContent: "Yes", onclick: () => trash([d.id]) }), el("button", { textContent: "No", onclick: rest })); f.lastChild.focus(); };
+  rest(); return f;
+}
+function tile(d, lead, all) {
   const shown = [...(d.cover ? [{ src: d.cover, kind: "image" }] : []), ...d.shown];
   const face = shown.length ? pic(shown[0], lead ? 1280 : 640) : el("span", { className: "pic txt" }, d.site ? el("span", { textContent: "A page to open" }) : d.names.map((n) => el("span", { textContent: n })));
-  const kids = [face, lead && shown.length > 2 && el("span", { className: "strip n" + Math.min(3, shown.length - 1) }, shown.slice(1, 4).map((f) => pic(f, 320))), el("b", { textContent: d.name }), d.about && el("span", { className: "about", textContent: d.about }),
-    el("span", { className: "low", textContent: [d.work, when(d.t), lead && holds(d)].filter(Boolean).join(", ") })];
+  const kids = [face, lead && shown.length > 2 && el("span", { className: "strip n" + Math.min(3, shown.length - 1) }, shown.slice(1, 4).map((f) => pic(f, 320))), el("b", { textContent: d.name }), d.about && el("span", { className: "about", textContent: d.about })];
   const files = d.dir ? to({ p: d.id }) : to({ p: "" }) + "#" + encodeURIComponent(d.id);
-  return el("li", { className: (lead ? "lead " : "") + (d.t > visit.base ? "new" : "") },
+  return el("li", { className: (lead ? "lead " : "") + (d.t > visit.base ? "new" : ""), ...choosable(d.id, all) },
     d.site ? el("a", { ...OUT, href: d.site }, ...kids) : inside(files, {}, ...kids),
+    foot(d, [d.work, when(d.t), lead && holds(d)].filter(Boolean).join(", ")),
     d.site && inside(files, { className: "files", textContent: "Files and options" }));
 }
 
@@ -98,12 +118,14 @@ function overview(v) {
   const fresh = near.filter((d) => d.t > visit.base), works = new Map();
   for (const d of near) if (d.work) works.set(d.work, (works.get(d.work) || 0) + 1);
   const head = v.away ? "Put away." : v.work ? v.work : fresh.length ? `${count(fresh.length)} new.` : "Nothing new.";
-  const line = v.away ? "What you said no to. Nothing is lost." : v.work ? `${plural(base.length, "drop")}, the last one ${when(base[0]?.t)}.` : fresh.length ? (visit.first ? "In the last two hours." : `Since you were here, ${when(visit.base)}.`) : near.length ? `The last one came ${when(near[0].t)}.` : "The Drop is empty.";
+  const line = v.away ? "What you said no to. Nothing is lost." : v.work ? (base.length ? `${plural(base.length, "drop")}, the last one ${when(base[0].t)}.` : "Nothing left here.") : fresh.length ? (visit.first ? "In the last two hours." : `Since you were here, ${when(visit.base)}.`) : near.length ? `The last one came ${when(near[0].t)}.` : "The Drop is empty.";
   const item = (q, name, n, on, cls = "") => inside(to(q), { className: (on ? "on " : "") + cls }, name, n != null && el("i", { textContent: n }));
   side(el("h1", { textContent: head }), el("p", { textContent: line }), search("Find a drop"),
     el("div", { className: "works" }, item({}, "Everything", near.length, !v.work && !v.away), [...works].map(([w, n]) => item({ work: w }, w, n, v.work === w)),
       gone.length > 0 && item({ away: 1 }, "Put away", gone.length, v.away, "apart"), item({ p: "" }, "All files", null, false, gone.length ? "" : "apart")));
-  $("list").replaceChildren(list.length ? el("ol", { className: "tiles" }, list.map((d, i) => tile(d, i === 0 && !q))) : el("p", { className: "none", textContent: q ? "No drop has that in its name." : "Nothing here." }));
+  const all = list.map((d) => ({ path: d.id, bytes: d.bytes }));
+  $("list").replaceChildren(...(list.length ? [selector(), el("ol", { className: "tiles" + (picking ? " picking" : "") }, list.map((d, i) => tile(d, i === 0 && !q, all)))] : [el("p", { className: "none", textContent: q ? "No drop has that in its name." : "Nothing here." })]));
+  pickbar(all);
 }
 
 // one folder
@@ -112,7 +134,7 @@ function folder(v) {
   const items = dir.items || [], q = query.trim().toLowerCase();
   const by = { newest: (a, b) => b.mtime - a.mtime, name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), size: (a, b) => (b.bytes || 0) - (a.bytes || 0) }[sort];
   const list = items.filter((x) => x.name.toLowerCase().includes(q)).sort((a, b) => b.dir - a.dir || by(a, b)).map((x) => ({ ...x, path: join(v.p, x.name) }));
-  const media = list.filter((x) => x.kind === "image" || x.kind === "video"), rest = list.filter((x) => !media.includes(x)), paths = [...rest, ...media].map((x) => x.path);
+  const media = list.filter((x) => x.kind === "image" || x.kind === "video"), rest = list.filter((x) => !media.includes(x)), all = [...rest, ...media];
   const name = top && d ? d.name : parts.at(-1) || "All files", site = top ? d?.site : dir.site;
   const del = sure ? el("span", { className: "sure" }, "Move it to the trash?", el("button", { textContent: "Yes", onclick: () => trash([v.p]) }), el("button", { textContent: "No", onclick: () => { sure = false; draw(); } })) : el("button", { textContent: "Delete", onclick: () => { sure = true; draw(); } });
   side(parts.length > 1 ? inside(to({ p: parts.slice(0, -1).join("/") }), { className: "back", textContent: "Back to " + (parts.length === 2 && d ? "the drop" : parts.at(-2)) }) : inside(PAGE, { className: "back", textContent: "All drops" }),
@@ -129,13 +151,12 @@ function folder(v) {
     if (/\.html?$/i.test(x.name)) return el("a", { ...OUT, href: D.base + enc(x.path) }, ...kids);
     return inside(to({ p: v.p }) + "#" + encodeURIComponent(x.name), {}, ...kids);
   };
-  const li = (x, ...kids) => el("li", { className: picked.has(x.path) ? "got" : "", onclick: (e) => { if (picking) { e.preventDefault(); pick(x.path, e.shiftKey, paths); } } }, ...kids);
+  const li = (x, ...kids) => el("li", choosable(x.path, all), ...kids);
   const mode = picking ? " picking" : "", sorter = (k, label) => el("button", { className: sort === k ? "on" : "", textContent: label, onclick: () => { sort = k; draw(true); } });
   const bar = $("list").querySelector(".bar input");
   $("list").replaceChildren(...[
     parts.length > 1 && el("div", { className: "crumbs" }, inside(to({ p: "" }), { textContent: "All files" }), parts.map((n, i) => ["/", i === parts.length - 1 ? el("span", { textContent: n }) : inside(to({ p: parts.slice(0, i + 1).join("/") }), { textContent: n })])),
-    items.length > 1 && el("div", { className: "bar" }, bar || search("Filter these"), sorter("newest", "Newest"), sorter("name", "Name"), sorter("size", "Size"),
-      el("button", { className: "end" + (picking ? " on" : ""), textContent: picking ? "Done" : "Select", onclick: () => { picking ? stopPicking() : (picking = true); draw(true); } })),
+    items.length > 1 && el("div", { className: "bar" }, bar || search("Filter these"), sorter("newest", "Newest"), sorter("name", "Name"), sorter("size", "Size"), selector()),
     dir.error && el("p", { className: "none", textContent: "This folder could not be read." }),
     !dir.error && !list.length && el("p", { className: "none", textContent: items.length ? "Nothing here has that name." : "Nothing in it yet." }),
     rest.length > 0 && el("ul", { className: "rows" + mode }, rest.map((x) => {
@@ -144,13 +165,7 @@ function folder(v) {
     })),
     media.length > 0 && el("ul", { className: "tiles shots" + (rest.length ? " after" : "") + mode }, media.map((x) => li(x, open(x, pic(x), el("b", { textContent: x.name }), el("span", { className: "low", textContent: [size(x.bytes), when(x.mtime)].join(", ") }))))),
   ].filter(Boolean));
-  document.querySelector(".pickbar")?.remove();
-  if (picking) {
-    const all = [...picked], bytes = items.reduce((n, x) => n + (picked.has(join(v.p, x.name)) ? x.bytes || 0 : 0), 0);
-    document.body.append(el("div", { className: "pickbar" }, el("span", { textContent: all.length ? `${all.length} chosen${bytes ? ", " + size(bytes) : ""}` : "Tap what you want" }),
-      all.length < paths.length && el("button", { textContent: "All", onclick: () => { paths.forEach((p) => picked.add(p)); draw(true); } }),
-      all.length > 0 && el("a", { href: zip(all), textContent: "Download" }), all.length > 0 && el("button", { textContent: "Delete", onclick: () => trash(all) }), el("button", { textContent: "Done", onclick: () => { stopPicking(); draw(true); } })));
-  }
+  pickbar(all);
   const files = list.filter((x) => !x.dir), i = files.findIndex((x) => x.name === v.file);
   if (i < 0) return hide();
   const here = to({ p: v.p });
@@ -175,7 +190,7 @@ function draw(force) {
   const v = view(), key = JSON.stringify([location.href, D, dir, sure]);
   if (!force && key === drawn) return;
   drawn = key;
-  if (v.p === null) { document.querySelector(".pickbar")?.remove(); hide(); overview(v); } else {
+  if (v.p === null) { hide(); overview(v); } else {
     const typing = document.activeElement?.closest?.(".bar input");
     folder(v); typing?.focus({ preventScroll: true });
   }
