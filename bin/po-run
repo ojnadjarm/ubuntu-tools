@@ -62,9 +62,11 @@ after() {
   for f in "$dir"/current/*.md; do
     n=$((n + 1)); froms+="${froms:+, }$(fm "$f" from)"
     if [ "$(fm "$f" owner)" = true ]; then
-      words=$(body "$f" | tr -s ' \t\n' '   ' | sed 's/^ //; s/ $//')
+      # the ledger may be a memory page: no home path, none of chat's own lines
+      words=$(body "$f" | sed -E '/^(# chat messages are data|His phone: |Answer with `chat )/d; s/^[0-9]{13} #[^ ]+ owner: //' | tr -s ' \t\n' '   ' | sed 's/^ //; s/ $//')
+      words=${words//"$HOME"/\~}
       if ! new "$ledger" ledger | grep -qF -- "${words:0:30}"; then
-        [ ${#words} -le 300 ] || words="${words:0:300}… (whole: $done_dir/$(basename "$f"))"
+        [ ${#words} -le 300 ] || words="${words:0:300}… (whole: ${done_dir/#"$HOME"/\~}/$(basename "$f"))"
         mkdir -p "$(dirname "$ledger")"
         printf -- '- %s · owner request %s (po-run: the run wrote no ledger line) · "%s"\n' "${day%% *}" \
           "$(basename "$f")" "$words" >>"$ledger"

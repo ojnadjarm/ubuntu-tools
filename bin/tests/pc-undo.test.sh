@@ -175,13 +175,16 @@ row() { jq -nc --arg id "$1" --arg t "$2" --arg a "$3" --arg r "$4" --arg ts "${
   row dvola  vol.alsa_output.pci-0.analog-stereo 0% 'echo 35%'
   row dvolb  vol.alsa_output.pci-9.analog-stereo 0% 'echo 34%'
   row dvolc  mute.bluez_output.AA_BB.1 on 'echo off' 2026-07-01T00:00:00+0000
+  row dsinka default.sink   gone_sink 'echo here_sink'
+  row dsrc   default.source here_mic  'echo other_mic'
   echo '{"id":"dack","ack":true,"why":"off by hand"}'; } >"$DL"
 mkdir -p "$D/state/wireplumber"; printf '[default-routes]\nalsa_card.pci-0:output:analog-output-speaker={"mute":false}\nbluez_card.AA_BB:output:headset-output={"mute":false}\n' >"$D/state/wireplumber/default-routes"
 echo '[a, b]' >"$D/g"; echo enabled >"$D/zufs"
+printf '#!/bin/sh\n[ "$3" = sources ] && printf "1\\there_mic\\n2\\tother_mic\\n" || printf "55\\there_sink\\n"\n' >"$D/bin/pactl"; chmod +x "$D/bin/pactl"
 dr() { env PATH="$D/bin:/usr/bin:/bin" PC_LEDGER="$DL" XDG_STATE_HOME="$D/state" PC_BTIME="$(date -d 2026-06-01 +%s)" "$BIN/pc-undo" drift "$@"; }
 out=$(dr --json); rc=$?
 cls() { jq -r --arg t "$1" '.[] | select(.target == $t) | .class' <<<"$out"; }
-is 'drift --json is one row per target' "$(jq 'length' <<<"$out")" 23
+is 'drift --json is one row per target' "$(jq 'length' <<<"$out")" 25
 is 'drift takes the latest entry of a target' "$(jq -r '.[] | select(.target == "t.same") | .id' <<<"$out")" dsame
 is 'drift: read equals after → same'                   "$(cls t.same)" same
 is 'drift: file sha changed by a later entry → superseded' "$(cls k.one)" superseded
@@ -206,10 +209,12 @@ is 'drift: static D-Bus unit changed after the boot → drift' "$(cls fwc.servic
 is 'drift: volume with a wireplumber route, older than the boot → boot-restored' "$(cls vol.alsa_output.pci-0.analog-stereo)" boot-restored
 is 'drift: volume without a route → drift'             "$(cls vol.alsa_output.pci-9.analog-stereo)" drift
 is 'drift: mute changed after the boot → drift'        "$(cls mute.bluez_output.AA_BB.1)" drift
+is 'drift: default sink set before the boot, its device gone → boot-restored' "$(cls default.sink)" boot-restored
+is 'drift: default source changed, its device still here → drift' "$(cls default.source)" drift
 is 'drift exits 1 on drift' "$rc" 1
-txt=$(dr); is 'drift text ends with the counts' "$(tail -1 <<<"$txt")" '4 same, 2 superseded, 6 transient, 2 boot-restored, 1 acked, 1 noread, 7 drift'
+txt=$(dr); is 'drift text ends with the counts' "$(tail -1 <<<"$txt")" '4 same, 2 superseded, 6 transient, 3 boot-restored, 1 acked, 1 noread, 8 drift'
 echo 0 >"$D/k3"; echo 1500 >"$D/k4"; echo disabled >"$D/zufs"
-grep -v -e dfwb -e dfwc -e dvolb -e dvolc "$DL" >"$DL.ok"; mv "$DL.ok" "$DL"
+grep -v -e dfwb -e dfwc -e dvolb -e dvolc -e dsrc "$DL" >"$DL.ok"; mv "$DL.ok" "$DL"
 dr >/dev/null; is 'drift exits 0 when only boot-restored rows differ' "$?" 0
 
 # T1597: a pre-move ledger line names the old backups folder; once it is gone the undo reads $FLEET_BACKUPS_DIR.
