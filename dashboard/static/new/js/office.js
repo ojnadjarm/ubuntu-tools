@@ -118,7 +118,7 @@ function layout() {
     s = Math.min(p, H * .84 / (a.box[3] - a.box[1])); x = W * 1000 / 1920 - a.w / 2 * s; y = H * .48 - (a.box[1] + a.box[3]) / 2 * s;
   } else if (phone.matches) {
     s = Math.min(W, 520) / 400; x = W / 2 - a.w / 2 * s;
-    const mine = a.rows.map((r, i) => (r.some((id) => team().rooms.find((q) => q.id === id)) ? i : -1)).filter((i) => i >= 0), top = a.marks["high" + mine.at(-1)][1] - 26, end = a.marks["low" + mine[0]][1] + (mine[0] ? 26 : 56);
+    const mine = a.rows.map((r, i) => (r.some((id) => team().rooms.find((q) => q.id === id)) ? i : -1)).filter((i) => i >= 0), top = a.marks["high" + mine.at(-1)][1] - (mine.at(-1) < a.rows.length - 1 ? 10 : 26), end = a.marks["low" + mine[0]][1] + (mine[0] ? 26 : 56);
     y = -top * s; house.style.height = (end - top) * s + "px";
     box.style.clipPath = "none"; house.dataset.cut = (mine.at(-1) < a.rows.length - 1 ? "t" : "") + (mine[0] > 0 ? "b" : "");
   } else {
@@ -158,10 +158,11 @@ function drawHead() {
     late.length ? el("p", { className: "late" }, "Room being built: ", ...late.flatMap((p, i) => [i ? ", " : "", el("a", { href: chat(p), textContent: p.title })])) : "",
     el("a", { className: "back", href: ROOT }, el("span", { textContent: phone.matches ? "Building" : "Whole building" }), small));
 }
-/** The jobs that run now, where no question stands. */
+/** Who works and on what, where no question stands. */
 function jobs(list) {
-  const rows = list.flatMap((p) => (p.workers.length ? p.workers.map((w) => [p, w.job || w.name]) : busy([p]).map(() => [p, p.line.replace(` on ${p.title}`, "")]))).filter(([p, l]) => l);
-  return el("ul", { className: "jobs" }, ...rows.slice(0, 5).map(([p, l]) => el("li", {}, el("a", { href: chat(p) }, el("b", { textContent: p.title }), el("span", { textContent: l })))), rows.length > 5 && el("li", { className: "more", textContent: `and ${num(rows.length - 5)} more` }));
+  const on = list.filter((p) => p.workers.length || busy([p]).length), of = (p) => (p.workers.length ? p.workers.map((w) => w.job || w.name) : [p.line.replace(` on ${p.title}`, "")]);
+  return el("ul", { className: "jobs" }, ...on.slice(0, 5).map((p) => el("li", {}, el("a", { href: chat(p) }, el("b", {}, p.title, p.workers.length > 1 && el("i", { textContent: p.workers.length })), ...of(p).slice(0, 3).map((l) => el("span", { textContent: l }))))),
+    on.length > 5 && el("li", { className: "more", textContent: `and ${num(on.length - 5)} more` }));
 }
 function drawNeed() {
   const box = $("need"), mine = V ? D.needs.filter((n) => team().rooms.some((p) => p.id === n.who)) : D.needs, n = mine.find((x) => x.id === chosen) || mine[0];

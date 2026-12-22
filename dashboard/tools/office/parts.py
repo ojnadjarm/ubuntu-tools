@@ -69,7 +69,7 @@ def blocks(k):
     for x, z, m in [(-.19, 0, steel), (-.12, 0, pale), (-.05, 0, steel), (.10, 0, steel), (.17, 0, pale), (-.19, 1, pale), (-.12, 1, steel), (.17, 1, steel), (-.19, 2, steel), (.17, 2, pale), (-.12, 3, pale), (-.19, 3, steel), (-.05, 3, steel), (.02, 3, pale), (.10, 3, steel), (.17, 3, steel)]:
         k.box(x, .38, z * .068, .066, .066, .064, m, bev=.006); [k.rod((x + a, .38 + b_, z * .068 + .064), (x + a, .38 + b_, z * .068 + .070), .010, m, n=14) for a in (-.016, .016) for b_ in (-.016, .016)]
 def tesseract(k):
-    c = Vector((.112, .26, .20)); R = Euler((.35, .2, .6)).to_matrix(); V = [Vector(((i & 1) - .5, (i >> 1 & 1) - .5, (i >> 2 & 1) - .5)) for i in range(8)]; P = [c + R @ (v * .148) for v in V]; Q = [c + R @ (v * .070) for v in V]
+    c = Vector((.075, .26, .20)); R = Euler((.35, .2, .6)).to_matrix(); V = [Vector(((i & 1) - .5, (i >> 1 & 1) - .5, (i >> 2 & 1) - .5)) for i in range(8)]; P = [c + R @ (v * .148) for v in V]; Q = [c + R @ (v * .070) for v in V]
     for i in range(8):
         k.rod(P[i], Q[i], .0018, glow, n=8)
         for b_ in (1, 2, 4):
