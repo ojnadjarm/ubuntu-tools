@@ -1,33 +1,22 @@
-# Game capture video: frame-exact gameplay plates from a browser game, cut with Moodle screens, VO and captions
-
-Index: gameplay/demo video of a browser game: frame-exact 1080p60 plates via mooblox capture.mjs --shots (rig, keys, each, writes+teardown), RENAME of fixture names, Moodle stills, Kokoro VO, Remotion split screen Moodle → game, −16 LUFS mix (T1404, T1408) · triggers: gameplay video, game capture, capture plates, trailer, demo video, mooblox video, showcase, split screen, moodle screenshots, moodle screencast, plugin demo video, testing walkthrough, frame-exact, 60 fps capture, headless capture, three.js recording, webgl recording · skill /motion-video · verified 2026-10-27
+# Film a browser game or a Moodle page frame by frame, for a trailer or a demo
+Words: game capture, gameplay video, screencast, Moodle demo, trailer, voice-over, captions
 
 Not for desktop screen recordings (`desktop` skill) or pure motion graphics (`/motion-video` alone).
 Reference project: `~/agent-work/motion/T1408` (`build.sh`: timeline → VO → mv-mix → Remotion → mux → mv-review).
 Shot fields (url, until, settle, frames, setup, rig, keys, each, writes, teardown): mooblox `client/tools/trailer/capture.mjs`.
 
-## Pitfalls (measured)
 - Capture wall time ≈ 7.5× real (aerial 1500 fr 186 s, hub 540 fr 75 s).
-- VO outlasts the action: plates played at < 0.6× look like slow motion. Capture camera-only shots long (aerial 25 s, props 20 s).
-- Haze follows the kid's island and props draw only on the live island: teleport the kid into the zone you orbit.
-- Aerial first frames show flat impostors: settle 900 frames.
-- Gates exist only for sections closed at page load; open one with `gate.set(false, '', 'Open!')` (0.9 s swing).
-- The Guide NPC trails the kid and dithers away in the sight line: hide it (`m.guide.avatar.root.visible = false`).
-  A kid on a bridge deck reads blue-grey from the haze: the game's look, not a fade (3 re-captures to learn this).
 - Panels hold still (mv-review: 4 frozen spans 2.6-3.9 s): a 4% push-in on full-frame shots.
 - Remotion's picture carries sRGB transfer: mux with `-bsf:v h264_metadata=transfer_characteristics=1` for a clean bt709 tag.
 - Ajax JSON escapes non-ASCII as `\uXXXX` (course index "Étape"): RENAME must replace the escaped form too.
 - Moodle stills: zoom 1.4 and hide the course index drawer by injected CSS.
 - Writes are faked by default; a shot that writes lists them in `writes`, reverts in `teardown`; check the DB value after.
-- T1404: panels need `holdTimers`; warp block 204; an embedded iframe is blank ~1.4 s virtual time.
-- Drop page: a 4-column script table needs `min-width: 0` under 700 px or `resp-check` fails 400 px.
-- A killed capture can leave a hung node + ffmpeg: `pgrep -af '[t]ools/trailer/capture'` before the next run.
 - Remotion 143 s 1080p60 + mux: 6-7 min at concurrency 6; `--gl=angle`, `--gl=swangle` while a capture holds the GPU.
-- High-DPR web captures (T1414) drop tiles in headless software raster (every 2nd-3rd frame); DPR 1 was clean. Fix:
+- High-DPR web captures drop tiles in headless software raster (every 2nd-3rd frame); DPR 1 was clean. Fix:
   `--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist --force-gpu-mem-available-mb=4096 --enable-gpu-rasterization`;
   check ffprobe signalstats YAVG outliers. Apps that pause CSS animations while the camera moves need still-camera shots.
 
-## Moodle UI screencasts (T2656, reference `~/agent-work/motion/T2656`: `capture/engine.mjs`, `tools/timeline.py`)
+## Moodle UI screencasts
 - Headed Chromium in Xvfb started with `-displayfd 3` (a fixed `:97` was another agent's display) + ffmpeg x11grab 60 fps
   lossless; push the toolbar off-screen with CDP `Browser.setWindowBounds` (top = -toolbar height, from a viewport:null probe).
 - Chromium in Xvfb presents only ~25-30 fps at any DSF or GL flag: draw cursor, clicks and taps in the edit from logged
@@ -50,15 +39,15 @@ Shot fields (url, until, settle, frames, setup, rig, keys, each, writes, teardow
 - Remotion's OffthreadVideo cache defaults to half the free RAM (16 GB RSS with 2880x1620 plates on a shared box): cap it
   with `Config.setOffthreadVideoCacheSizeInBytes(4 * 1024 ** 3)`.
 - Test accounts (`agent-*`) read as "Agent Student" on screen: rename display names, emails, initials and alt/title text in
-  the tidy MutationObserver (one MAP), never by editing the users (T2693 `capture/engine.mjs`).
+  the tidy MutationObserver (one MAP), never by editing the users.
 - Every take that creates a record (local_flow "New path") leaves it behind when it aborts: drop those rows before each
-  retake, or the next take films them in the list (T2693 `fixture/setup.php droppaths`).
+  retake, or the next take films them in the list.
 - Completion tweaks through the DB need `showcompletionconditions=1`, `rebuild_course_cache` and a
   `changesincourse` cache purge, or "Mark as done" never shows. Validation alerts that appear only after Next: click it in the take.
 - A flaw in a few seconds of a long render: `remotion render --frames=a-b` just that span, then splice it in the final encode
-  (`trim=end_frame=a`, patch, `trim=start_frame=b+1`, `concat`): minutes instead of a 40 min re-render (T2693).
+  (`trim=end_frame=a`, patch, `trim=start_frame=b+1`, `concat`): minutes instead of a 40 min re-render.
 
-## Mooblox walkthrough takes (T2790, reference `~/agent-work/motion/T2790`: `capture/engine.mjs`, `capture/takes.mjs`)
+## Mooblox walkthrough takes
 - `hooks.js` `__trailer.install()` throws on `view.quality.dynamic.scale` (quality carries only `tier` since the tiers
   rework): set `q.dynamic ??= {scale:1}` and `q.apply ??= () => {}` first (`rigInstall()`).
 - A section unlock reloads the page mid-take (course-place restart): wrap every `page.evaluate` in a retry on
@@ -76,6 +65,4 @@ Shot fields (url, until, settle, frames, setup, rig, keys, each, writes, teardow
   casting off (0.1-0.2 s): step every take's walk-to-boat at 10-15 fps with a timestamp (`drawtext=%{pts\:flt}`) and cut
   the span out inside the cast swoop (the game cuts there too); merge back-to-back fast-forward chips into one.
 - Small panels (Book, activity) read at 1.3-1.55× zoom; a panel wider than the zoom window gets an animated
-  transform-origin pan that follows the cursor to its button (T2790 `Main.tsx` Plate `origin: [from, to], pan`).
-
-Guides: `guide motion-video`, `guide kokoro-narration-word-timings`.
+  transform-origin pan that follows the cursor to its button.

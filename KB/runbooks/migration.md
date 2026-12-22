@@ -212,7 +212,7 @@ sudo tailscale up --ssh                 # owner: log in, then in the admin conso
 ## 9. Secrets (S — copy, never print)
 
 The fleet-vault values (`/etc/credstore.encrypted/fleet.*`) are sealed to the old box's TPM and do not open here: re-issue them
-(`~/agents/secrets` is retired, T1634; guide `secrets-vault`).
+(`~/agents/secrets` is retired, T1634; skill `/secrets`).
 ```bash
 sudo -n ~/agents/vault/install --apply          # broker: user fleet-vault, /opt/fleet-vault, /etc/fleet-vault, units, /vault page
 sudo -n ~/agents/vault/install-backup --apply   # fleet-backup-run.service

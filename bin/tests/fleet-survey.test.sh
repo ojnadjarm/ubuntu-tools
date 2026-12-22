@@ -60,8 +60,8 @@ printf 'FAIL 74/114 files in 104 s\nFAIL x 1\n' >"$E/T3/fresh-suite.txt"; touch 
 printf 'FAIL 99/114 files in 90 s\n' >"$E/T4/fresh-suite-26.04.txt"; touch -d '3 hours ago' "$E/T4/fresh-suite-26.04.txt"
 
 out=$(survey); is "rc 0" "$?" 0
-n=$(grep -c '^### ' <<<"$out"); is "13 sections" "$n" 13
-grep -q '^--- 12/13 sections' <<<"$out" && ok "all sections ok but flaky (no history yet)" || nok "all sections ok but flaky" "$(tail -1 <<<"$out")"
+n=$(grep -c '^### ' <<<"$out"); is "12 sections" "$n" 12
+grep -q '^--- 11/12 sections' <<<"$out" && ok "all sections ok but flaky (no history yet)" || nok "all sections ok but flaky" "$(tail -1 <<<"$out")"
 sec() { awk -v s="### $1" '$0==s{f=1;next} /^###|^---/{f=0} f' <<<"$out"; }
 is "failures from the stub" "$(sec failures)" "unit   x.service 3"
 is "clusters: header + top 20 + TOTAL" "$(sec clusters | wc -l)" 22
@@ -78,7 +78,6 @@ for want in '~/agents/lib/lonely_lib.py' '~/agents/bin/lonely-cli' '~/agents/ski
 done
 grep -qE 'tested-cli|sk-tool|notexec|/stub|tested_hook|notes.txt' <<<"$u" && nok "untested skips tested/non-exec" "$u" || ok "untested skips tested/non-exec"
 grep -q '^     3  ~/agents/bin/lonely-cli' <<<"$u" && ok "untested: line count" || nok "untested: line count" "$u"
-is "stale guides: count" "$(sec 'stale guides' | head -1)" "2 guides verified >= 14 d ago or never"
 r=$(sec 'red check.json')
 is "red check.json: split counts" "$(head -1 <<<"$r")" "5 red of 6 check.json in 24h: 2 still-red, 2 window, 1 superseded"
 grep -q 'T2 .*false-now' <<<"$r" && ! grep -q T3 <<<"$r" && ok "red check.json: only the recent red" || nok "red check.json: only the recent red" "$r"
@@ -100,7 +99,7 @@ is "claims" "$(sec claims)" "ok 0h  T554 · x"
 
 j=$(survey --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d), all(v["ok"] for k, v in d.items() if k != "flaky"), d["perf cv"]["rows"][0][:3])')
 is "flaky: n/a without a history" "$(sec flaky)" "n/a: no ~/agents/state/test-timings-history.tsv"
-is "--json: 13 ok sections" "$j" "13 True n=3"
+is "--json: 12 ok sections" "$j" "12 True n=3"
 
 hist() { local f=$1 s; shift; for s; do printf '2026-10-19T09:56:00\t%s\t%s\t0\t13.5\n' "$f" "$s"; done; }
 { hist slow.test.sh 200 40 42 44 41 43; hist spiky.test.sh 4 5 122.3 4.4 5; hist small.test.sh 1 1 8 1 1
@@ -201,7 +200,7 @@ printf -- '- 2026-10-19 08:25 T61 done\n- T62 brief written: x\n- 2026-10-19 T71
 ln -s "$HOME/agents/bin/ticket-id" "$A/bin/ticket-id"
 t0=$(date +%s%N); out=$(survey --creative --shipped-all); ms=$(( ($(date +%s%N) - t0) / 1000000 ))
 u=$(unjudged); [ "$ms" -le 5000 ] || [ -n "$u" ] && ok "--creative --shipped <= 5 s on fixtures ($ms ms$u)" || nok "--creative --shipped <= 5 s" "$ms ms"
-grep -q '^--- 16/16 sections' <<<"$out" && ok "flags add 3 sections" || nok "flags add 3 sections" "$(tail -1 <<<"$out")"
+grep -q '^--- 15/15 sections' <<<"$out" && ok "flags add 3 sections" || nok "flags add 3 sections" "$(tail -1 <<<"$out")"
 m=$(sec 'creative motion-video'); g=$(sec 'creative gamedev')
 is "mv: counts" "$(head -1 <<<"$m")" "2 scripts, 3 tests  ~/agents/skills/motion-video"
 is "mv: MV_* knobs" "$(sed -n 2p <<<"$m")" "2 MV_* knobs MV_DEPTH MV_LOOK"
@@ -257,7 +256,7 @@ t0=$(date +%s%N)
 out=$(TMPDIR="$W" FLEET_SURVEY_TMP="$T" FLEET_SURVEY_QUIET_WAIT=1 FLEET_SURVEY_CI_BUDGET=3 survey --measure)
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
 u=$(unjudged); [ "$ms" -le 15000 ] || [ -n "$u" ] && ok "--measure <= 15 s on fixtures ($ms ms$u)" || nok "--measure <= 15 s" "$ms ms"
-grep -q '^--- 18/18 sections' <<<"$out" && ok "--measure adds 5 sections" || nok "--measure adds 5 sections" "$(tail -1 <<<"$out")"
+grep -q '^--- 17/17 sections' <<<"$out" && ok "--measure adds 5 sections" || nok "--measure adds 5 sections" "$(tail -1 <<<"$out")"
 c=$(sec 'ci reds alone')
 grep -q '^4 reds in 2026-10-19.txt; quiet-gate rc 3 after <= 1 s' <<<"$c" && ok "ci reds: header" || nok "ci reds: header" "$c"
 grep -qx 'quiet-gate --wait 1' "$CALLS" && ok "ci reds: quiet-gate --wait first" || nok "ci reds: quiet-gate --wait first" "$(cat "$CALLS")"
@@ -308,7 +307,7 @@ case "$t" in "n/a: agents-log --tokens --by ticket --since 24h rc 2: agents-log:
 rm -rf "$A" "$FH/agent-work" "$FH/.claude"; mkdir -p "$A/bin"
 out=$(survey 2>&1); is "empty HOME: rc 0" "$?" 0
 grep -q Traceback <<<"$out" && nok "empty HOME: no traceback" "$out" || ok "empty HOME: no traceback"
-grep -q '^--- 2/13 sections' <<<"$out" && ok "empty HOME: 11 n/a (untested, red check.json find 0)" || nok "empty HOME: 11 n/a" "$(tail -1 <<<"$out")"
+grep -q '^--- 2/12 sections' <<<"$out" && ok "empty HOME: 10 n/a (untested, red check.json find 0)" || nok "empty HOME: 10 n/a" "$(tail -1 <<<"$out")"
 grep -q "n/a: pc not found in $A/bin" <<<"$out" && ok "never falls back to the real CLIs" || nok "never falls back to the real CLIs" "$out"
 
 survey --since 1y >/dev/null 2>&1; is "bad --since: rc 2" "$?" 2

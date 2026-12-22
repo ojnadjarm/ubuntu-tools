@@ -1,16 +1,9 @@
-# Protected projects: add a work project every guard refuses to touch, carry the guard to another Claude install
+# Projects agents may not touch, and how to add one
+Words: protected project, work project, work repo, never touch, git commit, git push, blocked push, hooks
 
-Index: one config (PROTECTED_PROJECTS + PROTECTED_<NAME>_{REPOS,PATHS,CONTAINERS,UNITS,WORDS}), one matcher in pclib.sh (`protected match <kind> <value>`): git guard, pc docker, pc tmp/disk/mem, status/failures refuse or label by project; add a project with config only; carry the guard to another Claude install (T1513) · triggers: protected project, institutional, work project, never touch, not ours, PROTECTED_PROJECTS, WORK_REPO_ROOTS, refuse docker stop, guard another machine · skill: CLI protected · verified 2026-11-09
-
-Ticket: T1513 · Last verified: 2026-11-09 by `bash ~/agents/bin/tests/protected.test.sh` plus work-repo-guard, pc-docker, pc-failures, os-survey tests (fixture project acme)
-
-## When to use
 A project is not ours to change (the work project, a future institutional one): agents never git-write its repos, never stop/start/
 recreate its containers, never reap its files, and its failed units are "protected", not fleet failures.
 Adding one is config only, no code. Not for owner data (`~/agent-work/owner`, backups: `PC_DISK_PROTECT`).
-
-## The path we took
-Before: the project name hard-coded in 10 bin files plus `WORK_REPO_ROOTS`. Now one data source, one matcher, consumers ask it:
 
 | Layer | Where | Role |
 |---|---|---|
@@ -23,7 +16,6 @@ Kinds: `repo` (git roots), `path` (repos + PATHS), `container` (globs on contain
 (systemd globs), `text` (words in free text, any case; default the name). Fallback: with `PROTECTED_PROJECTS` empty,
 legacy `WORK_REPO_ROOTS` is project `work` (repos only).
 
-## Exact commands
 ```bash
 # Add a project (e.g. an institutional one), in ~/.config/pc-harness/config.env:
 #   PROTECTED_PROJECTS="<project> <name>"
@@ -42,16 +34,10 @@ Carry the guard to another Claude install (do not install from here):
 3. Run `work-repo-guard install --apply` there (gitconfig includeIf → core.hooksPath).
 4. Register `hooks/bash-rules.py` as a `PreToolUse` hook with matcher `Bash` in that install's `~/.claude/settings.json`.
 
-## Pitfalls (measured)
-- A process that inherited `HARNESS_ENV_LOADED=1` from before T1513 skips env.sh and saw nothing protected (pclib gave `^$`); pclib now reads the `PROTECTED_*` lines from config.env whenever `PROTECTED_PROJECTS` is unset.
-- Tests that copy `pclib.sh` alone into a mutant dir (pc-doctor, 6 others) broke on a separate `protected.sh` (185 bytes of stderr): the matcher lives inside pclib.sh.
-- Tests with a temp HOME have no config.env: they must set a fixture (`PROTECTED_PROJECTS=… PROTECTED_<N>_…`); pc-failures lost its work project rows until it did.
-- `protected match` costs ~70 ms (sources pclib + env.sh); the PreToolUse hook calls it only for a git commit/push with a resolvable dir.
-- `protected eres path` costs 50-90 ms a fork: long-lived Python (chat wake, dashboard /api/org, /api/agents, claims board) reads it through `chat_wake.protected_paths()`, rerun only when a config file, `bin/protected`/pclib/env.sh or a `PROTECTED_*` variable changes (F21: office refresh 191 → 9 ms).
+- Tests with a temp HOME have no config.env: they must set a fixture (`PROTECTED_PROJECTS=… PROTECTED_<N>_…`).
+- The git guard stops Claude and git hooks here; other agent CLIs are not covered. He types `!git commit` inside a Claude session and is refused
+  too: his own terminal is not. `git commit --dry-run` runs no hook, so prove the guard with the `hook run` line above.
 - Text words must not be common: legacy `work` has none, or every `agent-work` path would be skipped by pc tmp.
 - Docker rows match `container` globs exactly (`4.5` is not `4.55`); text EREs are lowercase, match lowercased values.
 
-## Links
-- Code: `~/agents/bin/pclib.sh` (protected projects section), `~/agents/bin/protected`, `~/agents/bin/protectedlib.py`, `~/agents/git-guard/guard.sh`, `~/agents/hooks/work_repo_git.py`
-- Tests: `bash ~/agents/bin/tests/protected.test.sh`, `work-repo-guard.test.sh`, `pc-docker.test.sh`, `pc-failures.test.sh`, `os-survey.test.sh`
-- Guides: `guide work-repo-guard`; decisions `~/agent-work/decisions/<project>.md`
+Code: `bin/pclib.sh`, `bin/protected`, `git-guard/`.

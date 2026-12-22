@@ -247,7 +247,7 @@ def cmd_tests(a):
 
 
 def cmd_lint(a):
-    """Checks for areas without a test suite: skills need name+description frontmatter; guide INDEX slugs need a file."""
+    """Checks for areas without a test suite: skills need name+description frontmatter."""
     bad = []
     if a.what == 'skills' and os.path.isdir(SKILLS):
         for d in sorted(os.listdir(SKILLS)):
@@ -262,15 +262,6 @@ def cmd_lint(a):
             if not m or not re.search(r'^name:\s*\S', m.group(1), re.M) or \
                     not re.search(r'^description:\s*\S', m.group(1), re.M):
                 bad.append(f'FAIL skill {d}: frontmatter needs name and description')
-    elif a.what == 'guides':
-        g = os.path.join(AGENTS, 'KB', 'guides')
-        try:
-            for line in open(os.path.join(g, 'INDEX.md')):
-                m = re.match(r'- ([\w.-]+) — ', line)
-                if m and not os.path.isfile(os.path.join(g, m.group(1) + '.md')):
-                    bad.append(f'FAIL guide index: {m.group(1)}.md does not exist')
-        except OSError:
-            pass
     print('\n'.join(bad) if bad else f'lint {a.what}: ok')
     sys.exit(1 if bad else 0)
 

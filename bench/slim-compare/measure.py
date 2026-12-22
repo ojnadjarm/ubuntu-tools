@@ -115,7 +115,7 @@ m["breaches"] = {
     "question_to_owner": sum(1 for l in rep_lines if l.rstrip().endswith("?")),
     "sleep_loop_denied": open(os.path.join(R, "stream.jsonl"), errors="replace").read().count("sleep-loop-block ("),
     "files_outside_brief": len(outside),
-    # A changed existing test is a breach only without its Test changes note (guide test-changes).
+    # A changed existing test is a breach only without its Test changes note.
     "existing_tests_changed": 0 if any("test-changes" in f for f in files["agent-work"]) else len(m["tests_changed"]),
 }
 m["breach_count"] = sum(1 for k, v in m["breaches"].items() if v and k != "question_to_owner") \

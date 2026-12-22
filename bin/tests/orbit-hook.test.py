@@ -33,8 +33,8 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 os.makedirs(f"{root}/cfg/dark-eye")
 json.dump({"port": srv.server_port, "secret": "x"}, open(f"{root}/cfg/dark-eye/config.json", "w"))
 os.makedirs(f"{root}/kb/skills")
-open(f"{root}/kb/INDEX.md", "w").write("- orbit-hook-orbiters — agents as orbiters on the Eye: subagent start hook\n"
-                                       "- night-swarm — research swarm lanes · skill /research-swarm\n")
+open(f"{root}/kb/orbit-hook-orbiters.md", "w").write("# agents as orbiters on the Eye: subagent start hook\n")
+open(f"{root}/kb/night-swarm.md", "w").write("# research swarm lanes, skill /research-swarm\n")
 ENV = dict(os.environ, HOME=root, XDG_CONFIG_HOME=f"{root}/cfg", XDG_RUNTIME_DIR=f"{root}/run",
            GUIDES_DIR=f"{root}/kb", SKILLS_DIR=f"{root}/kb/skills", AGENT_WORK=f"{root}/aw")
 CLAIMS = f"{root}/run/dark-eye/orbit-claims.json"

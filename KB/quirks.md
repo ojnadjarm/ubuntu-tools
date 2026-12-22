@@ -328,6 +328,9 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
   and `git worktree move` fails across `/tmp`. (unverified 2026-12-22: from the memory cards)
 - `CLAUDE_CODE_AUTO_COMPACT_WINDOW` under 100000 is silently ignored; 100000 is the lowest that works (T1844). (unverified 2026-12-22: from the memory cards)
 - systemd **user** units get no filesystem sandboxing here (`ProtectHome=` and the like do nothing): contain a service with `bwrap`.
+- In a unit's `ExecStart` write `$$` and `%%`: `$$(date +%%F)` reaches bash as `$(date +%F)`. `systemd-run` does not expand `%h`.
+- `systemd-run` looks for the program on the host before the unit's mounts: one visible only through `BindPaths=` fails "Failed to find
+  executable". Wrap it in `/bin/sh -c`.
 - Nested bwrap is refused (AppArmor `unpriv_bwrap`): self-wrapping tests fail inside a sandbox; fake `/run` sockets with `sudo unshare -m` + `setpriv`. (unverified 2026-12-22: from the memory cards)
 - Tests run launchers under `env -i`, so a variable from `run.sh` never reaches `claude_token`; the test guard lives in fleetlib (T2333). (unverified 2026-12-22: from the memory cards)
 - Mobile push through the Claude app arrives only with Remote Control active and the terminal unfocused; `notify-owner` works from anywhere. (unverified 2026-12-22: from the memory cards)

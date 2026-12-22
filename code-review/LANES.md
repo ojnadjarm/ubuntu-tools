@@ -29,7 +29,7 @@ Your prompt says which lane you are, the run's home (`home`; a fixture home in s
   better existing package with every caller migrated, or solving a problem that no longer exists. The finding argues
   which (`retire_reason`), the refuters ask "what would a future agent lose without this?", and `code-review retire`
   refuses without `--why` (and `--by` + `--proof` of a side-by-side run for duplicate/superseded) or while any reference
-  remains. A useful but rarely used item gets a discoverability fix (guide INDEX line, trigger words, skill description).
+  remains. A useful but rarely used item gets a discoverability fix (a guide's `Words:` line, skill description).
 - `code-review usage` is context only; it is never a retirement reason.
 - Numbers you did not measure are marked as estimates. "Should work" is not a result.
 

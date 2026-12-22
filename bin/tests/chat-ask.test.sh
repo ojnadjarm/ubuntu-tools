@@ -7,7 +7,7 @@ t_ask() {
   local out rc id old
   rm -rf "$ST"; mkdir -p "$WORK/guides" "$WORK/skills"
   export GUIDES_DIR="$WORK/guides" SKILLS_DIR="$WORK/skills"
-  echo '- chat-wake — how a seat wakes on a chat message · triggers: wake seat · verified 2026-11-09' >"$GUIDES_DIR/INDEX.md"
+  printf '# how a seat wakes on a chat message\nWords: wake seat\n' >"$GUIDES_DIR/chat-wake.md"
   rows() { cat "$ST"/harness.*.jsonl 2>/dev/null | wc -l; }
   last() { tail -qn1 "$ST"/harness.*.jsonl | python3 -c "import json, sys; r = json.loads(sys.stdin.readlines()[-1]); print($1)"; }
 
@@ -67,7 +67,7 @@ PY
   out=$(printf -- '--help how does a seat wake\n' | CHAT_SEAT=fx chat ask - 2>&1); rc=$?
   ev 'ask: a leading --help still finds real hits, never the usage text' '[ "$rc" = 4 ] && grep -q "/guides/chat-wake.md" <<<"$out" && ! grep -q "usage" <<<"$out"'
   out=$(printf -- '--new zzfoo\n' | CHAT_SEAT=fx chat ask - 2>&1); rc=$?
-  is 'ask: the question --new zzfoo makes no guide file' "$rc $(ls "$GUIDES_DIR")" '0 INDEX.md'
+  is 'ask: the question --new zzfoo makes no guide file' "$rc $(ls "$GUIDES_DIR")" '0 chat-wake.md'
 
   # P16: an answer read while blocked is withdrawn from the asker's batch, so its armed timer files no extra wake.
   local P="$HARNESS_HOME/po-fx" flush

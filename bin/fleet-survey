@@ -3,7 +3,7 @@
 
 Sections (measurements.txt shape, `### <name>` then the rows): failures, clusters (top 20), tokens by ticket,
 doctor (--quick, non-OK rows), fleet-ci (last log: score, reds), untested (bin/, lib/, hooks/ + skill scripts no test names),
-stale guides (>= 14 d), red check.json (in the window: still-red, then `window, heals <time>` journal-window
+red check.json (in the window: still-red, then `window, heals <time>` journal-window
 CHECKs with no failing event since the fix; agent-verify's `verdict` when present), slow tests (top 5 by p50 of the last 5 runs, n < 3 tagged noisy below, plus outliers and a top CPU block by p50 cpu_s),
 flaky (red<->green flips with every input older than the runs; edited between = dev, edited since = unsure), perf cv,
 fresh suite (newest evidence/*/fresh-suite*.txt), claims, followups (when bin/followups exists: its counts line, then due rows).
@@ -28,12 +28,12 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'lib')]
 from fleet_survey import (ci_reds, claims, cli_p50, clusters, doctor, dup_defs, failures, flaky, fleet_ci,  # noqa: E402
                           followups, fresh, gamedev, hooks_p50, motion_video, perf, red_checks, shipped, slow_tests,
-                          stale, tmp_residue, tokens, untested)
+                          tmp_residue, tokens, untested)
 from fleet_survey.common import AG, NA, seconds  # noqa: E402
 
 SECTIONS = [
     ('failures', failures), ('clusters', clusters), ('tokens by ticket', tokens), ('doctor', doctor),
-    ('fleet-ci', fleet_ci), ('untested', untested), ('stale guides', stale), ('red check.json', red_checks),
+    ('fleet-ci', fleet_ci), ('untested', untested), ('red check.json', red_checks),
     ('slow tests', slow_tests), ('flaky', flaky), ('perf cv', perf), ('fresh suite', fresh), ('claims', claims),
 ] + ([('followups', followups)] if os.access(os.path.join(AG, 'bin', 'followups'), os.X_OK) else [])
 EXTRA = {'creative': [('creative motion-video', motion_video), ('creative gamedev', gamedev)], 'shipped': [('shipped', shipped)],

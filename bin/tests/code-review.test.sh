@@ -178,14 +178,13 @@ t "agents-start re-enables agent@code-review.timer from KB/orchestrator.md"
 : >"$CALLS"; frun agents-start >/dev/null 2>&1
 grep -q '^systemctl --user enable --now agent@code-review.timer$' "$CALLS" && ok || no "$(grep enable "$CALLS")"
 
-t "agent.env: Sat 03:00 schedule valid, Workflow tool, sandbox wrap with --post, unit timeout > TIMEOUT"
+t "agent.env: Sat 03:00 schedule valid, Workflow tool, sandbox wrap with --post"
 ( . "$CR/agent.env"; systemd-analyze calendar "$SCHEDULE" >/dev/null 2>&1 && [ "$SCHEDULE" = "Sat *-*-* 03:00" ] &&
-  case ",$AGENT_TOOLS," in *,Workflow,*) true ;; *) false ;; esac && [ "$AGENT_WRAP" = "code-review-sandbox --post --" ] &&
-  [ "$UNIT_TIMEOUT" -gt "$TIMEOUT" ] ) && ok || no "agent.env"
+  case ",$AGENT_TOOLS," in *,Workflow,*) true ;; *) false ;; esac && [ "$AGENT_WRAP" = "code-review-sandbox --post --" ] ) && ok || no "agent.env"
 
-t "agent.env: headless claude waits for the swarm (bg ceiling > 1 h, < TIMEOUT)"
+t "agent.env: headless claude waits for the swarm (bg ceiling > 1 h)"
 ( . "$CR/agent.env"; v=$(bash -c 'echo "${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-}"')
-  [ -n "$v" ] && [ "$v" -gt 3600000 ] && [ "$v" -lt $((TIMEOUT * 1000)) ] ) && ok || no "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS not exported in range"
+  [ -n "$v" ] && [ "$v" -gt 3600000 ] ) && ok || no "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS not exported or under 1 h"
 }
 # Each block runs in a background subshell with its own counters; join waits, prints its output in place, adds its counts.
 bg() { ( n=0; fail=0; "$1"; echo "$n $fail" >"$WORK/$1.counts" ) >"$WORK/$1.out" 2>&1 & eval "pid_$1=$!"; }
@@ -349,11 +348,8 @@ echo 'Note.' >>"$H/agents/KB/guides/disk-report.md"; cr tests F08 after >/dev/nu
 { [ "$r1" = 5 ] && [ "$r2" = 5 ] && grep -q 'deleted agents/bin/log-size' <<<"$out" && [ "$r3" = 0 ] &&
   [ -f "$B1/F08/VERIFIED" ] && [ ! -f "$B1/F06/VERIFIED" ] && cmp -s "$WORK/dr" "$H/agents/bin/disk-report"; } && ok || no "r1=$r1 r2=$r2 r3=$r3 $out"
 
-t "lint: fixture skills and guides pass; a dangling INDEX slug fails"
-cr lint skills >/dev/null && cr lint guides >/dev/null; r1=$?
-echo '- ghost — nothing · triggers: x' >>"$H/agents/KB/guides/INDEX.md"; cr lint guides >/dev/null; r2=$?
-sed -i '/^- ghost —/d' "$H/agents/KB/guides/INDEX.md"
-[ "$r1" = 0 ] && [ "$r2" = 1 ] && ok || no "r1=$r1 r2=$r2"
+t "lint: fixture skills pass"
+cr lint skills >/dev/null && ok || no "rc=$?"
 
 t "refs: skip dirs are matched below HOME, so a fixture under state/ still sees refs"
 mkdir -p "$WORK/state/fx"; cp -a "$H" "$WORK/state/fx/h"

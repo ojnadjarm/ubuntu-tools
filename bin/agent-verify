@@ -371,7 +371,7 @@ def main():
     write(os.path.join(evidence_dir(), ticket, 'check.json'), rec)
     noted = rec.get('test_changes', {}).get('noted', True)
     if not noted:
-        print('red: existing tests changed without a "Test changes" note; add one; the lead that handed out the work reads the list (guide test-changes)')
+        print('red: existing tests changed without a "Test changes" note; add one; the lead that handed out the work reads the list (test-changes --help)')
     sys.exit(0 if rec['ok'] and noted and not rec.get('unclaimed') else 1)
 
 if __name__ == '__main__':

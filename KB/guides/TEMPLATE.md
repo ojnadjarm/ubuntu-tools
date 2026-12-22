@@ -1,10 +1,8 @@
-# <Title: the task in the words an agent would search for>
+# <The task, in the words someone would type>
+Words: <a few more words for the same thing>
 
-Index: <when to use it: what it does> · triggers: <search words> · verified <YYYY-MM-DD>  (INDEX.md row; `guide index --write`)
+<What it is for, and what it is not for.>
 
-Not for: <the case it does not answer, and what to use instead>.
+- <What the tool's --help and the code do not say.>
 
-## Pitfalls
-- <What `--help`, the code and the tests do not tell you: what went wrong, with the number that proves it.>
-
-Pointer: <one path: the code, the skill or the design doc>
+Code: <one path>

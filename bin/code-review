@@ -42,8 +42,8 @@ def main():
     p = sub.add_parser('tests', help='run the area tests of a backed-up finding (serialized); after = verify; rc 5 = not verified')
     p.add_argument('id')
     p.add_argument('phase', choices=['before', 'after'])
-    p = sub.add_parser('lint', help='checks for areas without tests: skills frontmatter, guide INDEX slugs')
-    p.add_argument('what', choices=['skills', 'guides'])
+    p = sub.add_parser('lint', help='checks for areas without tests: skills frontmatter')
+    p.add_argument('what', choices=['skills'])
     sub.add_parser('cleanup', help='after a session: drop stale code-review claims, restore unverified backups')
     p = sub.add_parser('deliver', help='publish the findings doc and send the one weekly push (outside the sandbox)')
     p.add_argument('--since', type=float, default=0, help='session start: no args.json since then = not started, push, rc 1; '

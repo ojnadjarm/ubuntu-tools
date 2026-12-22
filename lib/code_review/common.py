@@ -38,7 +38,7 @@ AREAS = [  # key, paths under HOME, lint (run from HOME); the tests are those th
     ('dashboard', ['agents/dashboard'], []),
     ('plumbing', ['agents/hooks', 'agents/eye-relay', 'agents/adapters', 'agents/units'], []),
     ('skills', ['.claude/skills'], ['code-review lint skills']),
-    ('guides', ['agents/KB/guides'], ['code-review lint guides']),
+    ('guides', ['agents/KB/guides'], []),
 ]
 
 

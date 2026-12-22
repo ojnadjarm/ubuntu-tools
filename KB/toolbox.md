@@ -1,7 +1,7 @@
 # Toolbox: what this machine already has
 
 Read before building anything. Usage: `<cli> --help`, `pc help`, `KB/pc-cli.md` (generated); ranked lookup:
-`pc explain <thing>`, `guide <words>` (`KB/guides/INDEX.md`, generated). Facts: `KB/machine.md`; pitfalls:
+`pc explain <thing>`, `guide <words>`. Facts: `KB/machine.md`; pitfalls:
 `KB/quirks.md`, `README-pc-control.md`.
 
 ## Machine
@@ -37,7 +37,7 @@ Briefs and tickets:
 - `sentinel-digest-gather [--dry-run] [--report FILE]` — the 24 h numbers of the daily digest (incidents, runs, tokens, disk, battery); `--dry-run` prints, sends nothing.
 - `agent-verify [--ticket TICKET] [--timeout TIMEOUT] [--recheck] [--since SINCE] [brief]` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
 - `claims {add,done,release,diff,list,check,expire} ...` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
-- `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs (guide `change-tiers`).
+- `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs.
 - `followups [--open] [--json] [--checks] [--run] [--line N] [--apply] [file]` — the state of each planner seed line in FOLLOWUPS.md.
 - `changed-lines [REPO] [--commit REF | --staged | --agent TRANSCRIPT]` — reads only added lines: long comments, a browser with a window or sound, private values, a test that lost a check, Moodle rules; runs no test. The hand-back hook asks once, `hooks/pre-commit` stops a private value.
 - `push-ready [--untracked] <repo-dir>` — read-only "can I push?" verdict.

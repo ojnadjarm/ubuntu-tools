@@ -220,7 +220,6 @@ const retirePrompt = f => `${head}\n\nRETIRE LANE for finding ${f.id} (confirmed
   `3. Otherwise run the same command without --check; it copies the item to backups/retired/${A.date}/, removes it and prints the ` +
   `one-line restore command. Never rm anything yourself.\n` +
   `4. Run the tests that name the item; if anything that passed before now fails, run the restore command and return reverted.\n` +
-  `5. Remove the item from any guide index line that lists it (${A.home}/agents/KB/guides/INDEX.md) only if one exists.\n` +
   `Return status (retired | kept | reverted), restore (the exact line), note.`
 
 const groups = new Map()

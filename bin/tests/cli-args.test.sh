@@ -133,7 +133,7 @@ if grep -q "would rm -rf $dead" "$WORK/out" && [ -d "$dead" ] && [ ! -e "$FH/age
 else fail sentinel-runaway "sentinel-runaway --dry-run: would lines on stdout, sentinel.log untouched" "rc=$rc"; fi
 
 G="$FH/agents/KB/guides"
-printf '# Guides\n\n- make-lesson — lessons · triggers: new lesson · verified 2026-10-15\n' >"$G/INDEX.md"
+printf '# Lessons\nWords: new lesson\n' >"$G/make-lesson.md"
 printf '# T\n' >"$G/TEMPLATE.md"
 call bash "$FH/agents/bin/guide" new lesson
 [ ! -e "$G/lesson.md" ] && grep -q make-lesson "$WORK/out" && pass guide "guide new lesson: a search, no stub" \

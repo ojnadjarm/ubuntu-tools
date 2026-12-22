@@ -187,7 +187,7 @@ def main():
             print(f'  note: {note}')
     if bad:
         print(f'test-changes: {bad} of {len(files)} changed test files have no "Test changes" note line '
-              '(<file> · <test> · <requirement that changed> · <before> → <after>); see `guide test-changes`')
+              '(<file> · <test> · <requirement that changed> · <before> → <after>); see --help')
     sys.exit(1 if bad else 0)
 
 

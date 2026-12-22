@@ -2,7 +2,7 @@
 # T1634-V10: retire and document. `secret scan` (the broker looks for live values in files the client opens and hands
 # over by descriptor; names and counts out, never a value; refused inside an agent), `secret reissue` (the checklist),
 # `secret add` keeps a multi-line value, the mask and key-path blanking are gone, the never and hide lists name the
-# vault's paths, guide + skill + INDEX line exist. Fixtures only: a repo fleet-vaultd on a temp state, registry, creds
+# vault's paths, the skill exists. Fixtures only: a repo fleet-vaultd on a temp state, registry, creds
 # dir and seal helper (fake systemd-creds), a fake cgroup tree, fake values; the real store and broker are never reached.
 set -uo pipefail
 A=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
@@ -120,6 +120,5 @@ ev "never list: the store, broker state and systemd credentials dirs" \
 ev "code-review sandbox: hides the broker's sockets and the credentials dir; its selftest probes the admin socket" \
    'grep -q "/run/fleet-vault /run/credentials" "$A/bin/code-review-sandbox" && grep -q "fleet-vault-seal.sock" "$A/bin/code-review-sandbox" && grep -q "REACHABLE vault admin socket" "$A/bin/code-review-sandbox"'
 ev "AGENTS.md section 2 sends secrets to the vault" 'sed -n "/^## 2/,/^## 3/p" "$A/AGENTS.md" | grep -q "secret list"'
-ev "guide secrets-vault, its INDEX line naming skill /secrets, and the skill" \
-   'test -s "$A/KB/guides/secrets-vault.md" && grep -q "^- secrets-vault .*skill /secrets" "$A/KB/guides/INDEX.md" && test -s "${SKILLS_DIR:-$HOME/.claude/skills}/secrets/SKILL.md"'
+ev "the skill /secrets exists" 'test -s "${SKILLS_DIR:-$HOME/.claude/skills}/secrets/SKILL.md"'
 exit $bad

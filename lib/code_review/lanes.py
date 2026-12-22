@@ -30,7 +30,7 @@ LENSES = [
               'valuable. kind not-useful needs retire_reason = broken (beyond a reasonable fix), duplicate (another item does '
               'the same job at least as well; name it in replacement), superseded (a better existing package, every caller '
               'migrated) or obsolete (the problem it solves no longer exists; show why), argued in evidence. A useful item '
-              'that is rarely used because nobody finds it is kind discoverability (fix: guide INDEX line, trigger words, '
+              'that is rarely used because nobody finds it is kind discoverability (fix: a guide\'s Words: line, '
               'skill description), never not-useful. Check callers everywhere: `code-review refs`, units, timers, cron, docs.'),
     ('replace', 'REPLACE: an existing package, CLI, MCP server or skill on this machine that now does the job at least '
                 'as well as the fleet-made item. Name it and where it is, run both side by side on the same inputs and cite '
