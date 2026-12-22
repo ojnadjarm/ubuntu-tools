@@ -134,13 +134,23 @@ class Api(Fixture):
         self.assertEqual(s["add"], "/vault/add")
         self.assertNotIn(FAKE, json.dumps(s))
 
-    def test_broker_down_is_503_with_a_reason(self):
-        class H:
-            def json(self, obj, code=200):
-                self.out = (code, obj)
-        with mock.patch.dict(os.environ, {"FLEET_VAULT_SOCKET": os.path.join(self.dir, "none.sock")}):
-            h = H()
+    def ask(self, headers, ip="127.0.0.1"):
+        h = type("H", (), {"json": lambda self, obj, code=200: setattr(self, "out", (code, obj))})()
+        h.headers, h.client_address = headers, (ip, 0)
+        with mock.patch.dict(os.environ, {"CHAT_OWNER_LOGIN": OWNER}):
             secrets.list_route(h, "/api/secrets")
+        return h
+
+    def test_names_are_for_his_login_only(self):
+        self.assertEqual(self.ask({"Tailscale-User-Login": OWNER}).out[0], 200)
+        for headers, ip in (({}, "127.0.0.1"), ({"Tailscale-User-Login": "other@fixture.invalid"}, "127.0.0.1"),
+                            ({"Tailscale-User-Login": OWNER}, "100.64.0.9")):
+            code, obj = self.ask(headers, ip).out
+            self.assertEqual((code, list(obj)), (403, ["error"]))
+
+    def test_broker_down_is_503_with_a_reason(self):
+        with mock.patch.dict(os.environ, {"FLEET_VAULT_SOCKET": os.path.join(self.dir, "none.sock")}):
+            h = self.ask({"Tailscale-User-Login": OWNER})
         self.assertEqual(h.out[0], 503)
         self.assertIn("broker unreachable", h.out[1]["error"])
 

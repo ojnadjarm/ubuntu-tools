@@ -55,12 +55,16 @@ function draw() {
     g.beginPath(); g.arc(s.x, s.y, (1.7 + 2.6 * s.v) * (w < 600 ? .75 : u) + (s === hot ? 2 : 0), 0, 7); g.fill();
   }
   g.font = `${Math.max(12, 15 * Math.min(1.1, w / 1200))}px Num, Hubot, sans-serif`; g.textAlign = "center";
-  const taken = [];
+  const taken = [], bright = [...L.stars.values()].filter((s) => s.v > .4);
   for (const d of [...L.doms].sort((a, b) => (hot && b === hot.dom) - (hot && a === hot.dom))) {
     if (!d.places.size) { g.strokeStyle = "#59646f"; g.lineWidth = 1; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.stroke(); }
     const name = title(d.name) + (d.places.size ? "" : ", private"), half = g.measureText(name).width / 2 + 2;
-    const x = Math.min(Math.max(d.x, half), w - half), y = d.y - d.r - 9;
-    if (taken.some((t) => Math.abs(t.x - x) < t.half + half + 6 && Math.abs(t.y - y) < 17)) continue;
+    const x = Math.min(Math.max(d.x, half), w - half);
+    // above its dots, else below them where no other group starts, else no name: never on another name or on bright dots
+    const low = d.y + d.r + 20, free = !L.doms.some((o) => o !== d && Math.abs(o.x - x) < half + o.r && Math.abs(o.y - o.r - low) < 34);
+    const y = [d.y - d.r - 9, ...(free ? [low] : [])].find((y) => !taken.some((t) => Math.abs(t.x - x) < t.half + half + 6 && Math.abs(t.y - y) < 17)
+      && !bright.some((s) => Math.abs(s.x - x) < half + 5 && s.y > y - 17 && s.y < y + 8));
+    if (!y) continue;
     taken.push({ x, y, half });
     g.fillStyle = hot && hot.dom === d ? "#eef3f8" : "#98a5b2";
     g.fillText(name, x, y);

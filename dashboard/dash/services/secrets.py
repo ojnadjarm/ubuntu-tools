@@ -3,6 +3,7 @@ import os, sys
 from urllib.parse import quote
 from dash.env import HOME
 from dash.routes import route
+from dash.services.chat import is_owner
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "lib"))
 from vault import wire  # noqa: E402
@@ -68,5 +69,7 @@ def summary():
 
 @route("GET", "/api/secrets")
 def list_route(h, path):
+    if not is_owner(h):
+        return h.json({"error": "Only your own login can see the vault. Open this page at its https address."}, 403)
     s = summary()
     h.json(s, 503 if s["error"] else 200)

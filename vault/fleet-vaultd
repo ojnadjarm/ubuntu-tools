@@ -5,6 +5,7 @@ import os
 import pwd
 import socketserver
 import sys
+import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 from vault import wire  # noqa: E402
@@ -51,6 +52,7 @@ def main():
     allowed = {0} | {pwd.getpwnam(u).pw_uid for u in a.clients.split(",") if u}
     sealer = SystemdCreds(a.cred_dir, a.seal_socket)
     audit = Audit(os.path.join(a.state, "uses.jsonl"))
+    threading.Thread(target=audit.summary, daemon=True).start()   # the first read of a long log takes seconds
     leases = Leases(path=os.path.join(a.state, "leases.json"))
     ntfy = Ntfy(a.upstream)
     push = Push(lambda: admin.entries, sealer, ntfy)

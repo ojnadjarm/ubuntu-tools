@@ -33,4 +33,4 @@ try {
     const rows = secrets.filter((s) => s.class === c).sort((a, b) => (a.state === "sealed") - (b.state === "sealed") || (b.last_used || 0) - (a.last_used || 0));
     return rows.length ? el("section", {}, el("h2", {}, name, el("em", { textContent: rows.length })), el("p", { textContent: why }), el("div", { className: "rows" }, ...rows.map(row))) : "";
   }));
-} catch (e) { $("head").textContent = "The vault does not answer."; $("about").textContent = e.message; }
+} catch (e) { $("head").textContent = "The vault stays closed."; $("about").textContent = e.message; }
