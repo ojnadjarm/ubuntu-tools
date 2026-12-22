@@ -6,7 +6,7 @@ const TABS = [
   ["Sites", "/new/sites", ["Sites", "/new/sites", "sites"], ["Drop", "/new/drop", "drop"]],
   ["Health", "/new/health"],
   ["Finance", "/new/finance"],
-  ["Machine", "/new/vitals", ["Vitals", "/new/vitals", "vitals"], ["Terminal", "/#terminal"], ["Vault", "/#vault"], ["Memory", "/#memory", "memory"], ["Style", "/#style"]],
+  ["Machine", "/new/vitals", ["Vitals", "/new/vitals", "vitals"], ["Terminal", "/new/terminal"], ["Vault", "/#vault"], ["Memory", "/new/memory", "memory"], ["Style", "/new/style"]],
 ];
 const nav = document.querySelector("nav[data-on]"), veil = document.createElement("div"), phone = matchMedia("(max-width:899px)");
 const link = (href, text) => Object.assign(document.createElement("a"), { href: BASE + href, textContent: text });
