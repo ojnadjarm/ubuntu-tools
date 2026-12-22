@@ -1,13 +1,12 @@
-# Standing owner decisions: the ledgers and the subagent digest
+# Owner decisions: the ledgers and the subagent digest
 
-Index: standing owner decisions per project (ailearning, portfolio, the work project, fleet): ledgers, digest handed to subagents at start (T396) · triggers: decision, decisions, DECISIONS.md, ledger, standing rule, owner said, re-broken, several times, already said · skill: orbit-hook · verified 2026-11-17
+Index: owner decisions per project (ailearning, portfolio, the work project): ledgers, digest handed to subagents at start (T396) · triggers: decision, decisions, ledger, owner said, re-broken, several times, already said · skill: orbit-hook · verified 2026-12-22
 
-Ticket: T396, T1754 · Last verified: 2026-11-17 (`bin/tests/brief-check.test.sh` green)
+Ticket: T396, T1754, T2853 · Last verified: 2026-12-22 (`bin/tests/orbit-hook.test.py` green)
 
 ## When to use
-The owner states a standing decision ("desktop only", "Chapter 1 stays"): add one line `- YYYY-MM-DD · decision · "owner's words"`
-to `~/agents/KB/DECISIONS.md` (fleet) or `$AGENT_WORK/decisions/<project>.md` (owner repos stay clean). Not for one-off actions.
-Why: 9 owner messages in 6 days re-reported decisions ("I have tell you that several times", T392).
+He decides something about a project ("desktop only", "Chapter 1 stays"): one line `- YYYY-MM-DD · decision · "his words"` in
+`$AGENT_WORK/decisions/<project>.md` (owner repos stay clean). A remark about one job is not a decision: leave it out.
 
 ## Exact commands
 ```bash

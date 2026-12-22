@@ -25,8 +25,7 @@
   repeat after another repeat (`'.{0,30}x.{0,30}'`, `'[^"]*x[^"]{0,40}'`: `exceeds complexity limits`, exit 2; GNU grep takes
   them); bfs takes only ISO dates or `@epoch` (`-newermt '-1 day'`: `Invalid timestamp`). Use `command grep`/`command find`
   (or rg, `-newermt $(date -d '-1 day' +%F)`). A command that `cd`s into a dir and then `rm -rf`s it fails the tool's closing
-  `pwd` (exit 1, getcwd) even when every step worked: `cd ~ && rm -rf "$d"`. The sleep-loop-block hook hints the first two and
-  denies the third (T1082). (verified 2026-12-20: `type grep find` shows the functions; ugrep probe rc 2, `command grep` rc 1 = no match, no error)
+  `pwd` (exit 1, getcwd) even when every step worked: `cd ~ && rm -rf "$d"`. (verified 2026-12-20: `type grep find` shows the functions; ugrep probe rc 2, `command grep` rc 1 = no match, no error)
 - `pkill -f <name>` from a script kills the calling shell too (its cmdline matches). Use `killall`
   (`killall gnome-calculator` works; `killall gnome-calculato` is the one that says "no process found"). (verified 2026-12-20: pgrep -f of a pattern in its own bash -c line matches that shell)
 - Scripts that touch the desktop must source `~/agents/bin/env.sh` (XDG_RUNTIME_DIR, WAYLAND_DISPLAY,

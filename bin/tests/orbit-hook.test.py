@@ -386,22 +386,22 @@ open(f"{root}/aw/decisions/ailearning.md", "w").write("# ledger\n" + "".join(
     f'- 2026-10-{i:02d} · Decision number {i} keeps the sheet as it is, padded to look like a real ledger row · "quote {i}"\n'
     for i in range(1, 31)))
 open(f"{root}/aw/decisions/acme.md", "w").write('- 2026-10-06 · No git writes in his checkout · (owner)\n')
-open(f"{root}/agents/KB/DECISIONS.md", "w").write('- 2026-09-07 · Never push · "never again"\n')
+open(f"{root}/aw/decisions/portfolio.md", "w").write('- 2026-09-07 · Location is Girona · "Girona"\n')
 spawn(TP4, ("dc0001aaaaaaaaaa", "worker", "T396 ailearning sheet fix"))
 dt = ctx_of(hook("start", {"agent_id": "dc0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
 dg = dt[dt.find("Owner decisions for ailearning"):]
 check(f"decisions: a description naming a project gets its ledger, quotes cut, <= 300 tokens ({len(dg) // 4} est.)",
       "- 2026-10-01 · Decision number 1 keeps the sheet" in dg and '"quote' not in dg and 0 < len(dg) <= 1200)
 check("decisions: a long ledger ends with a pointer to the rest", "more in " + f"{root}/aw/decisions/ailearning.md)" in dg)
-spawn(TP4, ("dc0002aaaaaaaaaa", "worker", "acme fleet check"))
+spawn(TP4, ("dc0002aaaaaaaaaa", "worker", "acme portfolio check"))
 dv = ctx_of(hook("start", {"agent_id": "dc0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"},
                  dict(ENV, PROTECTED_PROJECTS="acme"))).get("additionalContext", "")
-check("decisions: every named project is handed over", "No git writes in his checkout" in dv and "Never push" in dv
+check("decisions: every named project is handed over", "No git writes in his checkout" in dv and "Location is Girona" in dv
       and "ailearning" not in dv)
-spawn(TP4, ("dc0004aaaaaaaaaa", "worker", "acme fleet check"))
+spawn(TP4, ("dc0004aaaaaaaaaa", "worker", "acme portfolio check"))
 dn = ctx_of(hook("start", {"agent_id": "dc0004aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"},
                  {**{k: v for k, v in ENV.items() if k != "PROTECTED_PROJECTS"}, "HARNESS_CONFIG": f"{root}/none.env"})).get("additionalContext", "")
-check("decisions: with no protected project the name hands no ledger", "No git writes in his checkout" not in dn and "Never push" in dn)
+check("decisions: with no protected project the name hands no ledger", "No git writes in his checkout" not in dn and "Location is Girona" in dn)
 spawn(TP4, ("dc0003aaaaaaaaaa", "worker", "zzz qqq"))
 check("decisions: no project and no guide prints nothing",
       hook("start", {"agent_id": "dc0003aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
