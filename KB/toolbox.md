@@ -39,6 +39,7 @@ Briefs and tickets:
 - `claims {add,done,release,diff,list,check,expire} ...` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
 - `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs (guide `change-tiers`).
 - `followups [--open] [--json] [--checks] [--run] [--line N] [--apply] [file]` — the state of each planner seed line in FOLLOWUPS.md.
+- `changed-lines [REPO] [--commit REF | --staged | --agent TRANSCRIPT]` — reads only added lines: long comments, a browser with a window or sound, private values, a test that lost a check, Moodle rules; runs no test. The hand-back hook asks once, `hooks/pre-commit` stops a private value.
 - `push-ready [--untracked] <repo-dir>` — read-only "can I push?" verdict.
 - `protected list|projects|match|entries` — the protected projects every guard refuses to touch.
 - `work-repo-guard [status|install|uninstall] [--apply]` — gitconfig includeIf pointing work repos at the guard hooks.

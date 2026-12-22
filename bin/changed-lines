@@ -1,0 +1,326 @@
+#!/usr/bin/python3 -I
+"""changed-lines: one quick look at the lines a change adds; names file and line, runs no test (T2860).
+
+usage: changed-lines [REPO]                 what is not committed in REPO (default: here), new files too
+       changed-lines [REPO] --commit REF    one commit
+       changed-lines [REPO] --staged        what the next commit holds, private values only (hooks/pre-commit)
+       changed-lines --agent TRANSCRIPT     what one agent changed since it began (subagent-stop-gate.py)
+Looks for: a comment with more than two lines of prose; a browser with a window or sound; a private value or an amount
+of money in a repo with a remote; a test that lost a check; in a Moodle plugin what `mrules` calls FAIL.
+A private value is named by its kind and never printed. Exit: 0 nothing, 1 something to look at, 2 usage.
+"""
+import argparse, ast, importlib.machinery, importlib.util, json, os, re, subprocess, sys
+
+sys.dont_write_bytecode = True
+BIN = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(BIN, '..', 'lib'))
+MRULES = os.path.expanduser('~/.claude/skills/moodle-ci/scripts/mrules')
+EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+MAX = 20
+
+GENERATED = re.compile(r'(^|/)(node_modules|vendor|dist|build|third_?party|addons)/|\.min\.|[.-]lock\b|\.(map|svg)$')
+HASH = {'.py', '.sh', '.bash', '.rb', '.gd', '.toml', '.yml', '.yaml', '.ini', '.conf', '.service', '.timer', '.tsv'}
+SLASH = {'.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.css', '.scss', '.php', '.java', '.c', '.h', '.cc', '.cpp', '.hpp',
+         '.glsl', '.vert', '.frag', '.comp', '.wgsl', '.gdshader', '.go', '.rs'}
+MARKUP = {'.html': ('<!--', '-->'), '.mustache': ('{{!', '}}'), '.vue': ('<!--', '-->'), '.xml': ('<!--', '-->')}
+LICENCE = re.compile(r'copyright|licen[cs]e|SPDX|@template\b', re.I)
+WORDS = re.compile(r"[^\W\d_]{2,}")
+
+LAUNCH = re.compile(r'\b(?:google-chrome(?:-stable)?|chromium(?:-browser)?|chrome-headless-shell)["\']?,?\s+["\']?--(?!version)')
+WINDOW = re.compile(r'\bheadless["\']?\s*[:=]\s*(?:false|False)\b|\bplaywright\b.*\s--headed\b')
+
+TOKEN = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')
+MONEY = re.compile(r'\d[.,]\d\d ?(?:€|EUR\b|euros?\b)|(?:€|\bEUR|\$) ?-?\d[\d.,]*[.,]\d\d\b')
+EXAMPLE = re.compile(r'1\.234,56|1,234\.56|\b0[.,]00\b')
+IBAN = re.compile(r'\b[A-Z]{2}\d{2}(?: ?\d{4}){4,6}\b')
+
+
+def git(repo, *args):
+    """stdout of a git command that takes no lock, '' when it fails."""
+    p = subprocess.run(['git', '-C', repo, '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', *args], capture_output=True,
+                       env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'})
+    return p.stdout.decode('utf-8', 'replace') if p.returncode == 0 else ''
+
+
+def load(name, path):
+    """A script without .py as a module."""
+    loader = importlib.machinery.SourceFileLoader(name, path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def split(diff, base):
+    """{path: (its old version as `ref:path`, or None, {line number: added text})} of a `git diff -U0` against BASE."""
+    out = {}
+    for part in re.split(r'^(?=diff --git )', diff, flags=re.M):
+        name = re.search(r'^\+\+\+ b/(.*?)\t?$', part, re.M)
+        if not name:
+            continue
+        added, no = {}, 0
+        for line in part[name.end() + 1:].split('\n'):
+            at = re.match(r'@@ -\S+ \+(\d+)', line)
+            if at:
+                no = int(at.group(1))
+            elif line.startswith('+'):
+                added[no] = line[1:]
+                no += 1
+        old = re.search(r'^--- a/(.*?)\t?$', part[:name.start()], re.M)
+        out[name.group(1)] = (old and f'{base}:{old.group(1)}', added)
+    return out
+
+
+def read(path):
+    """Text of a file, '' when it is binary, a link or gone."""
+    try:
+        raw = b'' if os.path.islink(path) else open(path, 'rb').read()
+    except OSError:
+        return ''
+    return '' if b'\0' in raw[:8192] else raw.decode('utf-8', 'replace')
+
+
+def comments(path, text):
+    """Each comment of a file as [(line number, text)]; a Python function's docstring is one, a module's is its help."""
+    ext, lines = os.path.splitext(path)[1], text.split('\n')
+    if not ext and lines[0].startswith('#!'):
+        ext = '.py' if 'python' in lines[0] else '.js' if 'node' in lines[0] else '.sh'
+    if ext == '.py':
+        try:
+            tree = ast.walk(ast.parse(text)) if '"""' in text or "'''" in text else ()
+        except (SyntaxError, ValueError):
+            tree = ()
+        for n in tree:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and ast.get_docstring(n, False):
+                d = n.body[0]
+                yield [(i, lines[i - 1]) for i in range(d.lineno, d.end_lineno + 1)]
+    line = '#' if ext in HASH else '//' if ext in SLASH else None
+    start, end = ('/*', '*/') if ext in SLASH else MARKUP.get(ext, (None, None))
+    block, inside = [], False
+    for i, l in enumerate(lines, 1):
+        s = l.strip()
+        if inside or (start and s.startswith(start)):
+            block.append((i, l))
+            inside = end not in (s if inside else s[len(start):])
+            if inside:
+                continue
+        elif line and s.startswith(line) and not s.startswith('#!'):
+            block.append((i, l))
+            continue
+        if block:
+            yield block
+        block = []
+    if block:
+        yield block
+
+
+def prose(block):
+    """Line numbers of a comment that hold prose: no tag, licence, rule, code or usage text."""
+    whole = '\n'.join(t for _, t in block)
+    if LICENCE.search(whole) or (block[0][0] <= 3 and re.search(r'\busage\b', whole, re.I)):
+        return []
+    out, tag = [], False
+    for no, t in block:
+        s = re.sub(r'^[\s/*#!<>{"\'-]+', '', t).strip()
+        tag = bool(s) and (tag or s.startswith('@') or bool(re.fullmatch(r'\w+:', s)))
+        if not tag and len(WORDS.findall(s)) >= 3 and not re.search(r'[;{}]$', s):
+            out.append(no)
+    return out
+
+
+def comment_rule(path, text, added):
+    for block in comments(path, text):
+        new = [n for n in prose(block) if n in added]
+        if len(new) > 2:
+            yield new[0], f'comment: {len(new)} lines of prose, two at most'
+
+
+def browser_rule(path, text, added):
+    if path.endswith('.md'):
+        return
+    muted, screenless = '--mute-audio' in text, 'xvfb-run' in text
+    for no, t in added.items():
+        if WINDOW.search(t) and not (screenless and muted):
+            yield no, 'browser: opens a window; headless, or xvfb-run with --mute-audio'
+        elif LAUNCH.search(t):
+            miss = [] if screenless or '--headless' in text or 'headless-shell' in t else ['--headless']
+            miss += [] if muted else ['--mute-audio']
+            if miss:
+                yield no, f"browser: started without {' and '.join(miss)}"
+
+
+def private_rule(repo, added, values):
+    from redact import patterns
+    for no, t in added.items():
+        if 'push-ready: test vector' in t:
+            continue
+        key = TOKEN.search(t) or next((m for m in patterns()[2].finditer(t) if re.search(r'\d', m.group())), None)
+        kind = ('a key or token' if key else 'a value of this machine' if values and values.search(t)
+                else 'an amount of money' if MONEY.search(EXAMPLE.sub('', t)) else 'an account number' if IBAN.search(t) else '')
+        if kind:
+            yield no, f'private: {kind}, and this repo is pushed'
+
+
+def machine_values():
+    """One pattern for the values no-machine-values.test.sh knows, without his name, user name and mail, which each commit shows anyway."""
+    p = subprocess.run(['bash', os.path.join(BIN, 'tests/no-machine-values.test.sh'), '--patterns'], capture_output=True, text=True)
+    conf = read(os.environ.get('HARNESS_CONFIG') or os.path.expanduser('~/.config/pc-harness/config.env'))
+    public = {os.path.basename(os.path.expanduser('~'))} | {git('.', 'config', '--global', k).strip().lower() for k in ('user.name', 'user.email')}
+    public |= {v.strip('"\'').lower() for v in re.findall(r'^HARNESS_OWNER_(?:NAME|EMAIL)=(.*)$', conf, re.M)}
+    pats = [l.replace('[:alnum:]', 'A-Za-z0-9') for l in p.stdout.split('\n') if l and l[16:-16].replace('\\', '').lower() not in public]
+    return re.compile('|'.join(f'(?:{x})' for x in pats), re.I) if pats else None
+
+
+def checks(tc, path, text):
+    """{test name: number of checks in its body}."""
+    out, name = {}, None
+    is_check = re.compile(r'\bshould\b') if path.endswith('.feature') else tc.ASSERT
+    for line in text.split('\n'):
+        m = tc.TESTDEF.search(line)
+        if m:
+            name = tc.name_of(m)
+            out[name] = 0
+        elif name and is_check.search(line):
+            out[name] += 1
+    return out
+
+
+def test_rule(tc, repo, path, text, old, added):
+    """Checks gone from a test that keeps its name, and new skips; a test removed or renamed as a whole is a choice in plain sight."""
+    if not old or not tc.TEST_FILE.search(path) or path.endswith('.sh'):
+        return
+    new = checks(tc, path, text)
+    for name, n in checks(tc, path, git(repo, 'show', old)).items():
+        if new.get(name, n) < n:
+            at = next(i for i, l in enumerate(text.split('\n'), 1) if (m := tc.TESTDEF.search(l)) and tc.name_of(m) == name)
+            yield at, f'test: {name} has {n - new[name]} check(s) fewer'
+    for no, t in added.items():
+        if tc.SKIP.search(t) and not re.match(r'\s*(?:return|exit)\b', t):
+            yield no, 'test: skipped'
+
+
+def moodle_rule(mr, repo, path, text, added):
+    if path.endswith('.md'):
+        return
+    d = os.path.dirname(path)
+    while not re.search(r'\$plugin->component', read(os.path.join(repo, d, 'version.php'))):
+        if not d:
+            return
+        d = os.path.dirname(d)
+    root = os.path.join(repo, d)
+    for no, rule, sev, msg in mr.check(os.path.relpath(path, d or '.'), text, mr.requires(root)):
+        if sev == 'FAIL' and no in added:
+            yield no, f'moodle {rule}: {msg}'
+
+
+def look(repo, files, content, private_only=False):
+    """['path:line what'] for {path: (old, added)}; content(path) gives a file's new text."""
+    out, values = [], None
+    pushed = bool(git(repo, 'remote').strip())
+    if pushed and files:
+        values = machine_values()
+    tc = load('test_changes', os.path.join(BIN, 'test-changes'))
+    mr = load('mrules', MRULES) if os.path.isfile(MRULES) else None
+    for path, (old, added) in sorted(files.items()):
+        found = list(private_rule(repo, added, values)) if pushed else []
+        if not private_only and not GENERATED.search(path):
+            text = content(path)
+            found += [*comment_rule(path, text, added), *browser_rule(path, text, added), *test_rule(tc, repo, path, text, old, added)]
+            found += moodle_rule(mr, repo, path, text, added) if mr else []
+        out += [f'{os.path.join(repo, path)}:{no} {what}' for no, what in sorted(set(found))]
+    return sorted(out, key=lambda l: ' private: ' not in l)
+
+
+def worktree(repo, base='HEAD', paths=()):
+    """The changes of a work tree against BASE, new files included."""
+    if not git(repo, 'rev-parse', '-q', '--verify', base + '^{tree}'):
+        base = EMPTY
+    files = split(git(repo, 'diff', '--no-ext-diff', '-M', '-U0', base, '--', *paths), base)
+    for f in git(repo, 'ls-files', '-z', '--others', '--exclude-standard', '--', *paths).split('\0'):
+        text = read(os.path.join(repo, f)) if f else ''
+        if text:
+            files[f] = (None, dict(enumerate(text.split('\n'), 1)))
+    return files
+
+
+def top_of(path):
+    """The git work tree that holds a path, or ''."""
+    while path != '/' and not os.path.exists(os.path.join(path, '.git')):
+        path = os.path.dirname(path)
+    return '' if path == '/' else path
+
+
+def agent_changes(transcript):
+    """[(repo, files)] an agent changed: the files it edited or claimed (of a claimed folder what is not committed), and those of its ticket's commits since it began."""
+    from claims import absolute, paths_of
+    start = ticket = ''
+    mine, seen = set(), set()
+    with open(transcript, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if not start and '"timestamp"' in line:
+                start = json.loads(line).get('timestamp') or ''
+            if not ticket and '"user"' in line:
+                m = re.search(r'briefs/(?:[^\s`]+/)?([Tt]\d+)[^\s/`]*\.md', line)
+                ticket = m.group(1).upper() if m else '-'
+            if '"tool_use"' not in line:
+                continue
+            content = (json.loads(line).get('message') or {}).get('content')
+            for b in content if isinstance(content, list) else ():
+                inp = b.get('input') or {} if b.get('type') == 'tool_use' else {}
+                if b.get('name') in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'):
+                    mine.add(inp.get('file_path') or inp.get('notebook_path') or '')
+                cmd = str(inp.get('command') or '')
+                for m in re.finditer(r'\bclaims\s+add\s+[\w.-]+\s+([^\n;|&]+)', cmd):
+                    mine.update(absolute(p) for p in paths_of(m.group(1)))
+                seen.update(re.findall(r'(?:~|/home/[\w.-]+)/[\w./-]+', cmd))
+    repos = {}
+    for p in mine | seen:
+        p = os.path.realpath(os.path.expanduser(p)) if p else '/'
+        top = top_of(p)
+        if top:
+            repos.setdefault(top, set())
+    for p in mine:
+        p = os.path.realpath(p) if p else '/'
+        top, rel = top_of(p), os.path.relpath(p, top_of(p) or '/')
+        if top and os.path.isdir(p):
+            repos[top].update(git(top, 'diff', '--name-only', 'HEAD', '--', rel).split('\n'))
+            repos[top].update(git(top, 'ls-files', '--others', '--exclude-standard', '--', rel).split('\n'))
+        elif top:
+            repos[top].add(rel)
+    for repo, paths in sorted(repos.items()):
+        if ticket > '-':
+            paths.update(git(repo, 'log', f'--since={start}', '--format=', '--name-only', '-E', f'--grep=^{ticket}\\b').split('\n'))
+        paths.discard('')
+        if paths:
+            base = git(repo, 'rev-list', '-1', f'--before={start}', 'HEAD').strip() or EMPTY
+            yield repo, worktree(repo, base, sorted(paths))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage=argparse.SUPPRESS)
+    ap.add_argument('repo', nargs='?', default='.')
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument('--commit')
+    how.add_argument('--staged', action='store_true')
+    how.add_argument('--agent')
+    a = ap.parse_args()
+    if a.agent:
+        out = [l for repo, files in agent_changes(a.agent) for l in look(repo, files, lambda p: read(os.path.join(repo, p)))]
+    else:
+        repo = git(a.repo, 'rev-parse', '--show-toplevel').strip()
+        if not repo:
+            ap.error(f'not a git repo: {a.repo}')
+        diff = ('diff', '--no-ext-diff', '-M', '-U0')
+        if a.staged:
+            head = 'HEAD' if git(repo, 'rev-parse', '-q', '--verify', 'HEAD') else EMPTY
+            out = look(repo, split(git(repo, *diff, '--cached', head), head), None, private_only=True)
+        elif a.commit:
+            old = git(repo, 'rev-parse', '-q', '--verify', a.commit + '^').strip() or EMPTY
+            out = look(repo, split(git(repo, *diff, old, a.commit), old), lambda p: git(repo, 'show', f'{a.commit}:{p}'))
+        else:
+            out = look(repo, worktree(repo), lambda p: read(os.path.join(repo, p)))
+    print('\n'.join(out[:MAX] + ([f'… and {len(out) - MAX} more'] if len(out) > MAX else [])), end='\n' if out else '')
+    sys.exit(bool(out))
+
+
+if __name__ == '__main__':
+    main()

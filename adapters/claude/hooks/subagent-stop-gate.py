@@ -1,8 +1,10 @@
 #!/usr/bin/python3 -IS
-"""Claude Code SubagentStop hook: block a ticket agent's handback (exit 2) until agent-verify left a green check.json (T419); a hand-back that passes releases its claims."""
+"""Claude Code SubagentStop hook: block a ticket agent's handback (exit 2) until agent-verify left a green check.json (T419), and name once what `changed-lines` sees in the lines it changed (T2860); a hand-back that passes releases its claims."""
 import glob, json, os, re, subprocess, sys
 
 BRIEF = re.compile(r'([^\s`\'"(]*briefs/(?:[^\s`]+/)?([Tt]\d+)[^\s/`]*\.md)')
+BIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', 'bin')
+LINES = 'Your changed lines, asked once: fix each, or say in your report why it stays.'
 CHECK = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*\S', re.M)
 
 
@@ -54,6 +56,18 @@ def verdict(hook, agent_work):
     return 0, ''
 
 
+def changed_lines(hook):
+    """What `changed-lines` sees in this agent's work, '' when it was already told or there is nothing."""
+    path = transcript(hook)
+    if hook.get('stop_hook_active') or not path:
+        return ''
+    with open(path, encoding='utf-8', errors='replace') as f:
+        if any(LINES in row and 'hook feedback' in row for row in f):
+            return ''
+    p = subprocess.run([os.path.join(BIN, 'changed-lines'), '--agent', path], capture_output=True, text=True, timeout=4)
+    return f'{LINES}\n{p.stdout}' if p.stdout else ''
+
+
 def release(hook):
     """Drop the claim rows of this agent's ticket when it edited or claimed; its next edit claims again."""
     path = transcript(hook)
@@ -61,8 +75,7 @@ def release(hook):
     with open(path, encoding='utf-8', errors='replace') as f:
         wrote = m and re.search(r'"name": ?"(?:Edit|Write|MultiEdit|NotebookEdit)"|claims add', f.read())
     if wrote:
-        claims = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', 'bin', 'claims')
-        subprocess.run([claims, 'done', m.group(2).upper()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        subprocess.run([os.path.join(BIN, 'claims'), 'done', m.group(2).upper()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
 
 
 def main():
@@ -70,6 +83,12 @@ def main():
     try:
         hook = json.load(sys.stdin)
         rc, why = verdict(hook, os.environ.get('AGENT_WORK') or os.path.expanduser('~/agent-work'))
+        try:
+            lines = changed_lines(hook)
+        except Exception:
+            lines = ''
+        if lines:
+            rc, why = 2, '\n'.join(filter(None, (why, lines)))
         if not rc:
             release(hook)
     except Exception:

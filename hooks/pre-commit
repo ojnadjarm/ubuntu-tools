@@ -1,0 +1,7 @@
+#!/bin/sh
+# A private value in the lines about to be committed stops the commit.
+# On in one of our own repos: ln -s ~/agents/hooks/pre-commit <repo>/.git/hooks/pre-commit
+found=$("$HOME/agents/bin/changed-lines" --staged)
+[ -z "$found" ] && exit 0
+printf '%s\nNot committed. Take the value out; if it is not private: git commit --no-verify\n' "$found" >&2
+exit 1

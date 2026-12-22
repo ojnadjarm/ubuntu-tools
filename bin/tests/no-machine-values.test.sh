@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T278: no file git would push may hold this machine's values; they live in config.env and private-values.
-# Usage: no-machine-values.test.sh [repo-dir]   (default: the repo this script lives in)
+# Usage: no-machine-values.test.sh [repo-dir | --patterns]   (default: the repo this script lives in; --patterns: for changed-lines)
 # Values are read at run time, never written here: config.env, hostname, tailnet/LAN IPs, MACs, $HOME,
 # $USER, git identity, and the deny list ~/.config/pc-harness/private-values (one literal per line).
 set -uo pipefail
@@ -34,6 +34,8 @@ patterns() {
     printf '(^|[^[:alnum:]])%s([^[:alnum:]]|$)\n' "$e"
   done
 }
+
+[ "${1:-}" = --patterns ] && { patterns; exit 0; }
 
 # scan <dir> <patternfile>: prints "file:line:text" for every hit in a file git would push.
 scan() {

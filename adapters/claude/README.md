@@ -16,7 +16,7 @@ the other adapters are measured against it.
 | `hooks/audit-log.py` | maps Claude's PostToolUse event onto `hooks/audit-log.py`'s generic record |
 | `hooks/spawn-context` | SubagentStart: `harness context --worker` plus the cards of the brief's `Memory:` line; the brief comes from `lib/spawn.py`, by agent id |
 | `hooks/agent-spawn-gate` | PreToolUse on Agent: refuses a spawn whose brief `brief-lint` fails |
-| `hooks/subagent-stop-gate.py` | SubagentStop: asks once for the brief's CHECK, then releases the ticket's claims |
+| `hooks/subagent-stop-gate.py` | SubagentStop: asks once for the brief's CHECK and for what `changed-lines` sees in the agent's own lines, then releases the ticket's claims |
 
 ## Flags `run` uses
 
