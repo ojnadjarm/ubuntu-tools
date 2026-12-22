@@ -14,7 +14,7 @@ import sys
 from importlib.util import find_spec
 
 # Packages every Ubuntu install has: their commands need no DEPS.tsv row.
-BASE = {'bash', 'dash', 'coreutils', 'rust-coreutils', 'gnu-coreutils', 'grep', 'sed', 'mawk', 'findutils', 'gzip',
+BASE = {'bash', 'dash', 'coreutils', 'rust-coreutils', 'gnu-coreutils', 'coreutils-from-uutils', 'grep', 'sed', 'mawk', 'findutils', 'gzip',
         'tar', 'util-linux', 'bsdutils', 'procps', 'libc-bin', 'perl-base', 'debianutils', 'dpkg', 'apt', 'hostname',
         'diffutils', 'mount', 'systemd'}
 SEARCH = os.environ.get('PATH', '') + ':/usr/local/sbin:/usr/sbin:/sbin'

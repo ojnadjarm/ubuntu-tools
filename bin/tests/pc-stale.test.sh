@@ -5,7 +5,7 @@ BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 R=$(mktemp -d); trap 'rm -rf "$R"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 
-export PC_FIXTURE="$R/fx" PC_LEDGER="$R/changes.jsonl" NR="$R/nr.out" BT="$R/bt.out" LOG="$R/pc.log"
+export PROTECTED_PROJECTS=acme PROTECTED_ACME_UNITS='acme*' PC_FIXTURE="$R/fx" PC_LEDGER="$R/changes.jsonl" NR="$R/nr.out" BT="$R/bt.out" LOG="$R/pc.log"
 mkdir -p "$PC_FIXTURE/bin"
 cat >"$PC_FIXTURE/bin/needrestart" <<'EOF'
 #!/bin/sh
@@ -32,12 +32,12 @@ NEEDRESTART-KSTA: 1'
 svc() { printf '%s\n' "$hdr"; for u in "$@"; do printf 'NEEDRESTART-SVC: %s\n' "$u"; done; }
 : >"$BT"
 
-svc fwupd.service NetworkManager.service ssh.service docker.service user@$UID.service moodle45-x.service bluetooth.service >"$NR"
+svc fwupd.service NetworkManager.service ssh.service docker.service user@$UID.service acme-x.service bluetooth.service >"$NR"
 out=$("$BIN/pc-stale")
 is 'safe units → restart' "$(grep '^restart ' <<<"$out" | paste -sd,)" 'restart fwupd.service,restart bluetooth.service'
 is 'NetworkManager → held with the reboot date' "$(grep NetworkManager <<<"$out")" 'held NetworkManager.service (network: next reboot 2026-10-25)'
 is 'ssh, docker, user@, work project held' "$(grep -oE '^held [^ ]+ \([^:]+' <<<"$out" | sed 's/^held //; s/ (/=/' | paste -sd,)" \
-  "NetworkManager.service=network,ssh.service=access,docker.service=fleet,user@$UID.service=access,moodle45-x.service=not ours"
+  "NetworkManager.service=network,ssh.service=access,docker.service=fleet,user@$UID.service=access,acme-x.service=not ours"
 is 'dry run ends with would:' "$(tail -1 <<<"$out")" 'would: restart 2 units (--apply)'
 [ ! -e "$LOG" ] && ok 'dry run calls no pc units' || nok 'dry run' "called: $(cat "$LOG")"
 

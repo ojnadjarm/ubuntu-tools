@@ -145,7 +145,7 @@ done
 ln -s /etc/hostname "$R/etc/sysctl.d/98-link.conf"
 o=$(pc put /etc/sysctl.d/98-link.conf --line a --apply 2>&1); is 'symlink target refused' "$?|${o%%:*}" '2|refused'
 ok_paths=(/etc/systemd/system/foo-.service.d/x.conf /etc/systemd/system/user@.service.d/x.conf /etc/systemd/oomd.conf.d/x.conf /etc/tmpfiles.d/x.conf /etc/netdata/go.d/logind.conf /etc/default/grub.d/x.cfg "$HOME/.config/systemd/user/pc-x.timer" /var/lib/fwupd/remotes.d/lvfs.conf /etc/modprobe.d/90-agents-x.conf)
-for p in "${ok_paths[@]}"; do pc put "$p" --line a | grep -q '^would:' || { nok "allow $p" 'not a would: line'; n=1; }; done
+for p in "${ok_paths[@]}"; do pc put "$p" --line a | grep '^would:' >/dev/null || { nok "allow $p" 'not a would: line'; n=1; }; done
 [ $n = 0 ] && ok 'allowed roots dry-run'
 pc put /etc/sysctl.d/x.conf >/dev/null 2>&1; is 'no content exits 2' $? 2
 r=''; for a in '--line' '--line a --from' '--line a --reload' '--line a --reload=' '--from='; do
@@ -251,7 +251,7 @@ is 'direct write to an allowed path refused (not nested)' "$(refused pc write /e
 is 'direct restore to an allowed path refused (not nested)' "$(refused pc restore /etc/sysctl.d/95-keep.conf "$PC_CONF_BACKUP/b")|$(cat "$R/etc/sysctl.d/95-keep.conf")" '|keep'
 is 'nested write or restore from outside the backup dir refused' "$(PC_NESTED=1 refused pc write /etc/sysctl.d/94-x.conf "$WORK/evil")$(PC_NESTED=1 refused pc restore /etc/sysctl.d/95-keep.conf "$WORK/gone")|$([ -e "$R/etc/sysctl.d/94-x.conf" ] && echo file)|$(cat "$R/etc/sysctl.d/95-keep.conf")" '||keep'
 is 'state of a denied path refused' "$(refused pc state /etc/sudoers.d/owner)" ''
-is 'refused internal verbs ran no sudo, ledgered nothing' "$(calls | wc -l)|$(grep -c 'sshd_config\|sudoers\|9[45]-' "$PC_LEDGER")" '0|0'
+is 'refused internal verbs ran no sudo, ledgered nothing' "$(calls | wc -l)|$(grep -c 'sshd_config\|sudoers\|/9[45]-' "$PC_LEDGER")" '0|0'
 
 is 'real /etc and ledger untouched' "$(real_sum)" "$before"
 exit $bad

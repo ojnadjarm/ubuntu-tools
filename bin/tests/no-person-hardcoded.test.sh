@@ -36,7 +36,7 @@ discord-liaison/tests/test_liaison.py someone redaction sample the liaison must 
 discord-liaison/tests/test_file_attach.py alguien home-path sample the relay must refuse in an attached file
 bin/tests/outbox-post.test.sh someone home-path sample outbox-post must refuse
 '
-HOME_RE='/home/[A-Za-z0-9._-]+'
+HOME_RE='(^|[^A-Za-z0-9_])/home/[A-Za-z0-9._-]+'  # not a web path such as /api/home/x
 
 home_hits() { # home_hits <dir> <file list>: /home/<user> literals, minus $VAR/home fixtures and ALLOW_HOME
   (cd "$1" && printf '%s\n' "$2" | tr '\n' '\0' | xargs -0 grep -HnIE --devices=skip "$HOME_RE" 2>/dev/null) \

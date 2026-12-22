@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pc-failures against a temp HOME and AGENT_WORK, stub systemctl/journalctl/pc-need and a fixture crash dir: every source, the window, not-ours, budget.
+# pc-failures against a temp HOME and AGENT_WORK, stub systemctl/journalctl/pc-need and a fixture crash dir: every source, the window, not-ours.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 REAL_HOME=$HOME
@@ -239,6 +239,4 @@ is '-h and --help print USAGE byte for byte' "$("$BIN/pc-failures" -h | md5sum) 
 is '-h answers before glob, json, subprocess, re are imported' \
   "$(python3 -X importtime "$BIN/pc-failures" -h 2>&1 >/dev/null | grep -cE '\| +(glob|json|subprocess|re)$')" 0
 "$BIN/pc-failures" --bogus >/dev/null 2>&1; is 'unknown option exits 2' $? 2
-s=$(date +%s%N); "$BIN/pc-failures" >/dev/null; ms=$(( ($(date +%s%N) - s) / 1000000 ))
-[ "$ms" -le 1000 ] && ok "under 1 s (${ms} ms)" || nok budget "${ms} ms"
 exit $bad

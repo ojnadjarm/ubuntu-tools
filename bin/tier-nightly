@@ -19,7 +19,7 @@ usage: tier-nightly [--dry-run]    --dry-run: only say what tonight would run
   and the plugins that live only in a Moodle env under $ENVS. Never: $NEVER
   Changed: HEAD (or the plugin's files) differs from the last green night in $STATE; a red one runs again the next night.
   Suites: each Moodle plugin mci full, in the env whose copy equals HEAD; package.json npm ci + npm test;
-  tests/run.sh, else test.sh, else tests/*.test.sh; Godot tests/run_tests.tscn, else GUT in test/. A red suite runs once more.
+  tests/run.sh, else test.sh, else tests/*.test.sh; Godot tests/run_tests.tscn, else GUT in test/, with the assets/ folder of the real one. A red suite runs once more.
   A project with its own <name>-ci-daily, and ~/agents (fleet-ci-daily), are left to those.
 The last line names what ran, what is red and what has no suite; the 08:00 digest repeats it. Output: $OUTDIR/<date>.txt; exit 1 when red.
 EOH
@@ -94,6 +94,7 @@ project() {
   done < <(find "$src" -maxdepth 2 -name package.json)
   while read -r d; do
     d=${d%/project.godot}
+    cp -rn "$r${d#"$src"}/assets" "$d/" 2>/dev/null  # art and fonts can be git-ignored
     if [ -f "$d/tests/run_tests.tscn" ]; then
       suite "$name" 'Godot tests' "$d" 'godot --headless --path . --import >/dev/null 2>&1; godot --headless --audio-driver Dummy --path . res://tests/run_tests.tscn'
     elif [ -d "$d/test" ]; then suite "$name" 'Godot GUT' "$d" "'$GUT' --all ."; fi

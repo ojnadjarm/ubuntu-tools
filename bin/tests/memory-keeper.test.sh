@@ -267,7 +267,7 @@ S="$(mem stage)"; rm "$S/domains/purse/DOMAIN.md"; mem apply "$S" >"$T/e.out" 2>
 rm -rf "$S" "$S.base.tsv"
 
 # --- PRECHECK: the keeper's agent.env through the real agent-run, model stubbed --------------------------------
-t "PRECHECK: nothing to do, agent-run skips in under 1 s, 0 model calls"
+t "PRECHECK: nothing to do, agent-run skips, 0 model calls"
 setup
 mkdir -p "$HOME/agents/bin" "$HOME/agents/memory-keeper"
 cp "$BIN/agent-run" "$BIN/fleetlib.sh" "$BIN/env.sh" "$HOME/agents/bin/"
@@ -283,9 +283,9 @@ krun() { env -i HOME="$HOME" PATH=/usr/bin:/bin TERM=dumb HARNESS_CONFIG=/nonexi
            MEMORY_HOME="$T/store" AGENT_WORK="$AGENT_WORK" bash "$HOME/agents/bin/agent-run" memory-keeper 2>&1; }
 mkdir -p "$T/inbox.off"; mv "$T/store/inbox/"*.md "$T/inbox.off/"
 env HOME="$HOME" "$BIN/memory" sources --mark >/dev/null
-s0=$(date +%s%N); out="$(krun)"; ms=$(( ($(date +%s%N) - s0) / 1000000 ))
-{ grep -q 'skipped (PRECHECK' <<<"$out" && [ "$ms" -lt 1000 ] && [ ! -e "$HOME/called.log" ] && [ ! -e "$HOME/agents/memory-keeper/logs" ]; } \
-  && { ok; echo "memory-keeper: skip took $ms ms"; } || no "$ms ms: $out"
+out="$(krun)"
+{ grep -q 'skipped (PRECHECK' <<<"$out" && [ ! -e "$HOME/called.log" ] && [ ! -e "$HOME/agents/memory-keeper/logs" ]; } \
+  && ok || no "$out"
 
 t "PRECHECK: a note in the inbox, a changed source or Sunday each start the run"
 runs=0

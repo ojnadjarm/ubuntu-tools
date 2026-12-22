@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # T1557-C2 po-context `repo`: REPO.md from a clone, read-only.
 # Fixture-only (FLEET §5.6): bwrap --unshare-net, HARNESS_HOME and AGENT_WORK in a temp dir, a fixture git repo with a
-# bare remote, a fake gh; the selftest proves no route out and that the real PO folders are untouched.
+# bare remote, a fake gh; the selftest proves no route out and that the real agents tree is read-only.
 set -uo pipefail
 SELF=$(readlink -f "$0"); BIN=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -z "${PO_SANDBOXED:-}" ]; then
-  exec bwrap --dev-bind / / --unshare-net --setenv PO_SANDBOXED 1 -- bash "$SELF"
+  REAL_HOME=$(readlink -f "${HARNESS_HOME:-$HOME/agents}")
+  exec bwrap --dev-bind / / --ro-bind "$REAL_HOME" "$REAL_HOME" --unshare-net --setenv PO_SANDBOXED 1 \
+    --setenv REAL_HOME "$REAL_HOME" -- bash "$SELF"
 fi
 . "$BIN/tests/lib/assert.sh"
-REAL_HOME="${HARNESS_HOME:-$HOME/agents}"
-real_sum() { find "$REAL_HOME"/po-*/state -maxdepth 1 -type f -printf '%p %s %T@\n' 2>/dev/null | sort | sha1sum; }
-real_before=$(real_sum)
 
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 export HARNESS_ENV_LOADED=1 HARNESS_HOME="$WORK/agents" AGENT_WORK="$WORK/agent-work" HARNESS_CONFIG=/dev/null HOME="$WORK"
@@ -84,6 +83,6 @@ is 'decisions: an old ledger still a real file wins' "$(py kite)" "$AGENT_WORK/d
 po-context repo nope >/dev/null 2>&1; is 'usage: unknown PO exits 2' "$?" 2
 po-context frob fx >/dev/null 2>&1; is 'usage: unknown verb exits 2' "$?" 2
 
-is 'selftest: real PO state untouched' "$(real_sum)" "$real_before"
+touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 [ "$bad" = 0 ] && echo "po-context.test: all passed" || echo "po-context.test: FAILED"
 exit $bad
