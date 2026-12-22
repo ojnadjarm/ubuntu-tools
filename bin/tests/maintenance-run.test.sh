@@ -94,6 +94,12 @@ has 'CI + another unit: refused naming the other' "$out" 'pc-status-check(host.f
 grep -q 'ci-daily' <<<"$out" && nok 'CI + another unit: CI unit not named' "$out" || ok 'CI + another unit: CI unit not named'
 pcstub 'FAIL host.failed_units: 1: user:fleet-ci-daily.service\nFAIL services.docker: inactive' 1
 has 'CI unit + another FAIL row: refused' "$(gate_mr)" 'pc-status-check(services.docker: inactive)'
+# T2821: a failed agent@ run is that run's own result (it alerts by itself), not a machine fault.
+pcstub 'FAIL host.failed_units: 1: user:agent@code-review.service' 1
+out=$(gate_mr)
+grep -q 'pc-status-check' <<<"$out" && nok 'only a failed agent run: no health refusal' "$out" || ok 'only a failed agent run: no health refusal'
+pcstub 'FAIL host.failed_units: 2: user:agent@code-review.service, user:pcbench-fail-fixture.service' 1
+has 'agent run + another unit: refused naming the other' "$(gate_mr)" 'pc-status-check(host.failed_units: 1: user:pcbench-fail-fixture.service)'
 printf 'HARNESS_HOST=fixture\nMAINT_AUTO_REBOOT=1\nMAINT_GATE_VERDICT_UNITS=\n' >"$WORK/config.env"
 pcstub 'FAIL host.failed_units: 1: user:fleet-ci-daily.service' 1
 has 'empty MAINT_GATE_VERDICT_UNITS counts CI units again' \
@@ -153,7 +159,7 @@ out=$(HOME="$FH" HARNESS_CONFIG="$WORK/config.env" bash "$BIN/maintenance-run" -
 has 'unset defaults to auto-reboot off' "$out" 'REBOOT REFUSED: auto-reboot-disabled-by-owner'
 
 # Audit: every dry run's apt-get -s reached the stub, never /usr/bin/apt-get.
-is 'selftest: all 19 dry runs used the apt-get stub' "$(grep -c '^apt-get -s full-upgrade' "$AUDIT")" 19
+is 'selftest: all 21 dry runs used the apt-get stub' "$(grep -c '^apt-get -s full-upgrade' "$AUDIT")" 21
 
 # 4. Real run: the upgrade count is this run's "Setting up" lines, printed once.
 printf 'Setting up old-run (1)\nSetting up old-run (2)\n' >"$FH/agents/maintenance/state/last-apt.log"

@@ -160,14 +160,14 @@ refuse=""
 hour=$(TZ=Europe/Madrid date +%-H)
 [ "$ignore_window" = 1 ] || { [ "$hour" -ge "$WINDOW_START" ] && [ "$hour" -lt "$WINDOW_END" ]; } \
   || refuse="$refuse time-window(now ${hour}h, allowed ${WINDOW_START}-${WINDOW_END}h Europe/Madrid);"
-# The pending reboot is the fault this run clears, so it never blocks itself (T347-10); CI verdict units are dropped (T1039).
+# The pending reboot is the fault this run clears, so it never blocks itself (T347-10); CI verdict units (T1039) and failed agent runs are dropped.
 health() { # [--fresh] -> the FAIL rows that block a reboot; empty when the check passes
   local o; o=$(pc status --check "$@" 2>/dev/null) && return 0
   awk -v skip=" $VERDICT_UNITS " '
     /^FAIL host\.reboot_required:/ {next}
     /^FAIL host\.failed_units: [0-9]+: / {
       sub(/^FAIL host\.failed_units: [0-9]+: /, ""); n = split($0, u, ", "); keep = ""; k = 0
-      for (i = 1; i <= n; i++) { b = u[i]; sub(/^[a-z]+:/, "", b); if (!index(skip, " " b " ")) keep = keep (k++ ? ", " : "") u[i] }
+      for (i = 1; i <= n; i++) { b = u[i]; sub(/^[a-z]+:/, "", b); if (!index(skip, " " b " ") && b !~ /^agent@/) keep = keep (k++ ? ", " : "") u[i] }
       if (k) print "FAIL host.failed_units: " k ": " keep
       next }
     {print}' <<<"${o:-no output}"

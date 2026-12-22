@@ -95,7 +95,7 @@ case "$verb" in
 
   grep)
     re=${ARGS[1]:-}; [ -n "$re" ] || { echo "pc journal grep: need a pattern" >&2; exit 2; }
-    rows=$(journalctl -o json --since "-${SINCE:-1h}" 2>/dev/null | shape | jq -s --arg re "$re" '[.[] | select(.MESSAGE | test($re))]')
+    rows=$(journalctl -o json --since "-${SINCE:-1h}" --case-sensitive=true --grep="$re" 2>/dev/null | shape | jq -s .)
     if [ "$JSON" = 1 ]; then printf '%s\n' "$rows"; else
       jq -r '.[] | [(.ts|todate),.ident,.MESSAGE] | @tsv' <<<"$rows"
     fi

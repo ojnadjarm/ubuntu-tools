@@ -73,7 +73,7 @@ agent-now code-review                                  # one real run now, throu
   that file (log-trim archives, stale-locks depth) shows as FAIL. Read the finding before calling it a false positive.
 - Headless, the Workflow call returns at once with a run id: wait for the completion notification (BRIEF step 2).
 - `claude -p` kills background tasks after 600 s by default (first real run, 2026-09-24: $38.69 for 10 min, found 0).
-  `agent.env` exports `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=13500000` (under `TIMEOUT`) so the session waits for the swarm.
+  `agent.env` exports `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=42600000` (under `TIMEOUT`) so the session waits for the swarm.
 - A run can die on the account session limit (second real run, 2026-09-24 14:21: exit 1, 669 s, $37.55, log is only
   "You've hit your session limit · resets 3pm"). `finish` never runs; `cleanup`/`deliver` push a generic "run error"
   (found 0) that does not name the limit: read `logs/<run>.log`. Keep heavy interactive use off the Sat 03:00 slot.
