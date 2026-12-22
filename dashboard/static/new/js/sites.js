@@ -21,7 +21,7 @@ function login(s) {
   const c = open.get(s.port);
   if (!c) return el("button", { className: "more", textContent: "Test login", onclick: async (e) => {
     const r = await fetch("/api/sites/login?port=" + s.port).catch(() => null);
-    if (!r?.ok) return void (e.target.textContent = "No login here");
+    if (!r?.ok) return void (e.target.textContent = r?.status === 403 ? "Only for your own login, at the https address" : "No login here");
     open.set(s.port, await r.json()); draw();
   } });
   const line = (label, value) => [el("dt", { textContent: label }), el("dd", {}, el("button", { title: "Copy", onclick: (e) => {

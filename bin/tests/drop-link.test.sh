@@ -21,6 +21,9 @@ out=$("$BIN/drop-link" "$T/drop/t99/site/index.html"); rc=$?
 ev "index.html already in drop: folder link, no copy" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/site/" ]'
 out=$("$BIN/drop-link" "$T/src/page.html" t99 2>/dev/null); rc=$?
 ev "other .html: direct page link" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/page.html" ]'
+mkdir -p "$T/src/two pics" "$T/drop/new"; echo p > "$T/src/two pics/a.png"; echo d > "$T/drop/new/drop"
+out=$(DROP_FILES_URL=$DROP_URL "$BIN/drop-link" "$T/src/two pics" t99); rc=$?
+ev "folder without a page: the new Drop page, opened on that folder" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/new/drop?p=t99%2Ftwo%20pics" ]'
 "$BIN/drop-link" "$T/src/a b.txt" "../x" >/dev/null 2>&1; rc=$?
 ev "sub with .. is refused (exit 2)" '[ $rc = 2 ] && [ ! -e "$T/x" ]'
 DROP_URL=http://127.0.0.1:9 "$BIN/drop-link" "$T/src/a b.txt" t99 >/dev/null 2>&1; rc=$?

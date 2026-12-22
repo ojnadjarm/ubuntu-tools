@@ -37,7 +37,7 @@ tests/               pytest + node test_pronunciation_page.js (registerHooks map
 - Slow reads go behind `cached()` / `swr()`; no idle timers (idle cost stays ~0 CPU).
 - Tests use fixtures only: temp corpus. Never record into or delete from `~/agents/asr-corpus`.
 - Private endpoints are tailnet only via `sites.trusted(ip, X-Forwarded-For)`. The only password served is the admin login of
-  the local Moodle test sites (`/api/sites/login`); vault values and tokens never enter `/api/status`, logs or state.
+  the local Moodle test sites (`/api/sites/login`, his own login only: `chat.is_owner`); vault values and tokens never enter `/api/status`, logs or state.
 - Before done: the tests of the screen or endpoint you changed (`python3 -m pytest tests/test_<name>.py -q`,
   `node tests/test_<name>.js`), and a look at the screen at 1366 and 400 px.
 

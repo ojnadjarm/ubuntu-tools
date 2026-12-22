@@ -286,7 +286,10 @@ def has_login(port):
 
 @route("GET", "/api/sites/login")
 def login_route(h, path):
-    """User and password of one site with a login, from machine config at request time; never cached."""
+    """User and password of one site with a login, from machine config at request time, for the owner's own login; never cached."""
+    from dash.services.chat import is_owner  # chat imports this module
+    if not is_owner(h):
+        return h.send(403, b'{"error": "owner only"}', "application/json", cache="no-store")
     port = parse_qs(h.path.partition("?")[2]).get("port", [""])[0]
     login = LOGINS.get(int(port)) if port.isdigit() else None
     pw = login and config_value(login[1])
