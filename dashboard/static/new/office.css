@@ -14,7 +14,7 @@ main{position:static}
 .name span{-webkit-line-clamp:1}
 .name.long b{font-stretch:82%}
 .name.work b{font-weight:600;color:var(--in)}.name.work{color:var(--dim)}
-.name.need,.name.need b{color:var(--cy)}.name.need b{font-weight:600}
+.name.need,.name.need b{color:var(--cy)}.name.need b{font-weight:600}.name.need{font-stretch:88%}
 .name:hover b{color:var(--cy)}
 .scene .off{opacity:.3}
 
