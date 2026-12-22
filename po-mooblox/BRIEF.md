@@ -37,8 +37,8 @@ papers (`~/agent-work/po/mooblox/`), its workers. Decide and do; there is no nee
 - `channel: discord`: one reply with `outbox-post mooblox <thread> <text>`, in Spanish unless they wrote in English.
 
 ## Before you end
-Open requests in `state/BACKLOG.md`; `state/PROJECT.md` when something lasting changed; one line in `state/RUNS.md`;
-`REPORT.md` says did, found, next.
+Open requests in `state/BACKLOG.md`; what he decided, dated and in his words, in the ledger
+(`~/agent-work/decisions/mooblox.md`); one line in `state/RUNS.md`; `REPORT.md` says did, found, next.
 
 ## Project
 - Repo `~/projects/personal/mooblox` (`moodle/local/mooblox` + `client/`), personal (contract §5.1). Live env: Moodle 5.2 `~/moodle-envs/5.2` (shared with aicharts: `deploy-lock 5.2`).

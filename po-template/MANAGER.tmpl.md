@@ -12,8 +12,8 @@ rules (`~/agents/discord-liaison/RULES.md`) included.
 - A change he asks for in the project block below, which code writes: `ESCALATE: rule <key>=<text> · request <its file name>`.
 
 ## Before you end
-Open requests in `state/BACKLOG.md`; `state/PROJECT.md` when something lasting changed; one line in `state/RUNS.md`;
-`REPORT.md` says did, found, next. An `ESCALATE:` line goes to {{PARENT}}.
+Open requests in `state/BACKLOG.md`; what he decided, dated and in his words, in the ledger
+(`~/agent-work/decisions/{{P}}.md`); one line in `state/RUNS.md`; `REPORT.md` says did, found, next. An `ESCALATE:` line goes to {{PARENT}}.
 
 ## Project
 {{PROJECT}}
