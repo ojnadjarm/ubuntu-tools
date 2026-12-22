@@ -104,7 +104,7 @@ def _carrier():
 
 
 def ask(prompt, domains, store):
-    """The one model call, (answer, tokens): the carrier's seam (MEMORY_QUIZ_CMD, else haiku through agent-exec, closed-book);
+    """The one model call, (answer, tokens): the carrier's seam (MEMORY_QUIZ_CMD, else sonnet low through agent-exec, closed-book);
     its `memory load` reads the quizzed store (a staging copy during `memory apply`), not the live one."""
     os.environ["PATH"] = os.path.join(ROOT, "bin") + os.pathsep + os.environ.get("PATH", "")
     old = os.environ.get("MEMORY_HOME")

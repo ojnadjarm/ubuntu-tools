@@ -315,8 +315,8 @@ def main():
     p = sub.add_parser("check", help="the gate: budgets, ids, format, secrets, machine values, untrusted, provenance, experience")
     p.add_argument("--before", help="the store folder to compare ids against (default: the store's git HEAD)")
     p.add_argument("folders", nargs="*", help="check only these folders of the store")
-    p.add_argument("--live", action="store_true", help=f"then ask {LIVE_N} quiz questions through one real headless agent (haiku)")
-    p.add_argument("--quiz", action="store_true", help="also the closed-book quiz (haiku): a question green in checks/quiz-baseline.tsv that turns red")
+    p.add_argument("--live", action="store_true", help=f"then ask {LIVE_N} quiz questions through one real headless agent (sonnet low)")
+    p.add_argument("--quiz", action="store_true", help="also the closed-book quiz (sonnet low): a question green in checks/quiz-baseline.tsv that turns red")
     p.add_argument("--changed", action="store_true", help="--quiz: only the questions of pages changed since --before (default: git HEAD)")
     p.add_argument("--domains", type=lambda v: [d for d in re.split(r"[\s,]+", v) if d], default=[],
                    help="--live: the domains the agent gets besides core (comma-separated)")

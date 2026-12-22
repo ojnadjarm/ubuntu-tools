@@ -12,6 +12,7 @@ H=$(mktemp -d); trap 'rm -rf "$H"' EXIT
 mkdir -p "$H/agents/bin" "$H/agents/discord-liaison" "$H/agents/discord-bot/.venv/bin"
 cp "$HOME/agents/bin/discord-liaison" "$H/agents/bin/"; : >"$H/agents/bin/env.sh"
 cp "$HOME/agents/discord-liaison/agent.env" "$H/agents/discord-liaison/"
+printf 'LIAISON_JOB_MODEL=m-test\nLIAISON_JOB_EFFORT=low\n' >>"$H/agents/discord-liaison/agent.env"  # the real file leaves both empty (T2820)
 printf '#!/bin/sh\necho "$LIAISON_JOB_MODEL|$LIAISON_JOB_EFFORT"\n' >"$H/agents/discord-bot/.venv/bin/python"; chmod +x "$H/agents/discord-bot/.venv/bin/python"
 want=$(. "$H/agents/discord-liaison/agent.env"; echo "$LIAISON_JOB_MODEL|$LIAISON_JOB_EFFORT")
 got=$(HOME="$H" env -u LIAISON_JOB_MODEL -u LIAISON_JOB_EFFORT bash "$H/agents/bin/discord-liaison" status)

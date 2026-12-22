@@ -13,7 +13,7 @@ def main() -> None:
     ap.add_argument("out", type=Path, help="results folder (corpus.jsonl, calibration.json, results.json live here)")
     ap.add_argument("--lengths", default="32000,128000,200000,300000")
     ap.add_argument("--seeds", default="1,2,3")
-    ap.add_argument("--model", default="claude-opus-5-5[1m]")
+    ap.add_argument("--model", default="claude-opus-5-6[1m]")
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--hard", action="store_true", help="one superseded value and a twin entity per fact; facts buried in tool output")
     ap.add_argument("--updates", type=int, default=0, help="N superseded values per fact (implies --hard; mode stressN)")

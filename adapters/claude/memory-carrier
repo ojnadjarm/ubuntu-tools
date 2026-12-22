@@ -313,7 +313,7 @@ def install(store, plan=False):
 
 
 def ask(prompt, domains):
-    """The model seam: MEMORY_QUIZ_CMD (prompt on stdin, answer on stdout), else one headless haiku run through the Claude adapter."""
+    """The model seam: MEMORY_QUIZ_CMD (prompt on stdin, answer on stdout), else one headless sonnet run at low effort through the Claude adapter."""
     return ask_usage(prompt, domains)[0]
 
 
@@ -328,12 +328,12 @@ def ask_usage(prompt, domains):
             return out, _tokens(t)
         for k in [k for k in env if k == "CLAUDECODE" or k.startswith("CLAUDE_CODE_")]:
             del env[k]
-        env.update(HARNESS_AGENT="claude", AGENT_TOOLS="")
+        env.update(HARNESS_AGENT="claude", AGENT_TOOLS="", EFFORT="low")
         pf = os.path.join(t, "prompt.md")
         with open(pf, "w", encoding="utf-8") as f:
             f.write(prompt)
         try:
-            out = subprocess.run([os.path.join(ROOT, "bin", "agent-exec"), "--prompt-file", pf, "--model", "haiku",
+            out = subprocess.run([os.path.join(ROOT, "bin", "agent-exec"), "--prompt-file", pf, "--model", "sonnet",
                                   "--cwd", t, "--name", "memory-live", "--timeout", "300"],
                                  env=env, cwd=t, capture_output=True, text=True, timeout=400).stdout
             return out, _tokens(t)

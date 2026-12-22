@@ -19,7 +19,7 @@ mkdir -p "$OUT/drop" && cp -rT "$OUT/page" "$OUT/drop/context-rot" && ~/agents/b
 python3 ~/.claude/skills/context-rot/selftest.py $OUT/corpus.jsonl   # offline oracle: plumbing, token targeting, spread
 ```
 
-- Flags: `--model` (default `claude-opus-5-5[1m]`), `--effort` (default `medium`, the global setting), `--seeds`, `--variant control|rest|quote|pad|checkpoint` (T144/T145 prompt arms; mode `stressN+variant`).
+- Flags: `--model` (default `claude-opus-5-6[1m]`), `--effort` (default `medium`, the global setting), `--seeds`, `--variant control|rest|quote|pad|checkpoint` (T144/T145 prompt arms; mode `stressN+variant`).
 - Isolation: every call is `claude -p --tools "" --strict-mcp-config --setting-sources "" --system-prompt …
   --no-session-persistence` from a temp dir; ~441 tokens of overhead, no tools, no CLAUDE.md, no hooks.
 - Token targeting uses one calibration call (`calibration.json`, chars per token of this corpus); approximate: ±6 % at 32k, ±3.5 % at 128k+ (T129).
