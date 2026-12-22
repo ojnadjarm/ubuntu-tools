@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0f14">
+<title>Office</title>
+<link rel="icon" id="icon" href="data:,">
+<link rel="preload" href="/api/building" as="fetch" crossorigin>
+<link rel="modulepreload" href="/static/new/office3d/live.js">
+<link rel="preload" href="/static/new/art/hubot-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/new/shell.css">
+<link rel="stylesheet" href="/static/new/office.css">
+<script type="module" src="/static/new/js/office.js"></script>
+</head>
+<body>
+<div class="air" aria-hidden="true"></div>
+<main>
+<section class="head" id="head"></section>
+<section class="need" id="need" aria-live="polite"></section>
+<div class="house" id="house"></div>
+<div id="teams"></div>
+</main>
+<p class="tip" id="tip" hidden></p>
+<dialog class="card" id="card" aria-label="About"></dialog>
+<nav data-on="Team"></nav>
+</body>
+</html>

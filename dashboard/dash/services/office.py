@@ -96,3 +96,9 @@ def office_route(h, path):
 def page_route(h, path):
     """Every team of the new Office has its own address; the page reads it."""
     h.static("/static/new/office.html")
+
+
+@route("GET", "/new/office-3d/", prefix=True)
+def live_page_route(h, path):
+    """The same teams with the building live."""
+    h.static("/static/new/office-3d.html")

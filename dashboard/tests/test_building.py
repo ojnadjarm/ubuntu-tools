@@ -37,6 +37,13 @@ class Building(unittest.TestCase):
         self.assertEqual([state[i] for i in ("game", "bot", "d1", "d0", "tests")], ["work", "work", "need", "rest", "away"])
         self.assertEqual([p["workers"] for p in rooms if p["id"] == "game"], [[{"name": "T7", "job": "Draw the map", "since": ""}]])
 
+    def test_the_live_page_gets_a_room_for_everyone_and_a_new_project_at_once(self):
+        for n in (3, 4):
+            page = self.compose(n)
+            people = {p["id"] for b in page["blocks"] for t in b["teams"] for p in t["rooms"]}
+            self.assertEqual({r["id"] for f in page["views"]["whole"]["rows"] for t in f["teams"] for r in t["rooms"]}, people)
+            self.assertIn("d%d" % (n - 1), people)
+
     def test_floors_hold_a_big_team_and_no_row_is_too_long(self):
         for n in (6, 12, 24, 40):
             rows = building.views(building.blocks(team(n)))

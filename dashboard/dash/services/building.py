@@ -209,12 +209,13 @@ def compose():
         return {"id": i, "name": p["name"], "title": p.get("area") or p["name"], "rank": p.get("rank", ""), "role": role, "state": state, "call": call, "line": line,
                 "chat": i in seats, "workers": crew.get(i, []), **details(p, o, seats)}
     bl = blocks(o)
-    want = {n: {**v, "sig": signature(v)} for n, v in views(bl).items()}
+    plan = views(bl)
+    want = {n: {**v, "sig": signature(v)} for n, v in plan.items()}
     ceo = person(home.CEO, "ceo") if home.CEO in seats else None
     if ceo and claims:
         ceo["files"] = "Held by " + ", ".join(c.split(" · ")[0] for c in claims[-8:])
     return {"ceo": ceo, "blocks": [{"id": b["id"], "teams": [{"id": t["id"], "name": t["name"], "rooms": [person(r["id"], r["role"]) for r in t["rooms"]]} for t in b["teams"]]} for b in bl],
-            "needs": page["needs"], "working": page["working"], "of": len(page["people"]), "parts": page["parts"], "pictures": pictures(), "drawing": bool(ceo and not o.get("error")) and bake(want), **({"error": o["error"]} if o.get("error") else {})}
+            "views": plan, "needs": page["needs"], "working": page["working"], "of": len(page["people"]), "parts": page["parts"], "pictures": pictures(), "drawing": bool(ceo and not o.get("error")) and bake(want), **({"error": o["error"]} if o.get("error") else {})}
 
 
 @route("GET", "/api/building")
@@ -228,6 +229,16 @@ def building_route(h, path):
 def index_route(h, path):
     """Where every room is in the pictures."""
     h.json(baked())
+
+
+@route("GET", "/api/building/rooms")
+def rooms_route(h, path):
+    """Whose room holds which thing in the live building; written by tools/office/things.py, not in git."""
+    try:
+        with open(os.path.join(ART, "rooms.json")) as f:
+            h.json(json.load(f))
+    except OSError:
+        h.json({})
 
 
 @route("GET", "/api/building/art/", prefix=True)

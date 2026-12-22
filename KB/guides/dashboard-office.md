@@ -33,6 +33,18 @@ Not for chat rules or seats' wakes (guide `agent-chat`) or the dashboard eye (gu
 - By hand: `python3 dashboard/tools/office/bake.py dashboard/state/office/plan.json dashboard/state/office [view]`; `KEEP=<dir>` keeps the
   renders, `HOUSE="s=6 k=.5"` draws a rough one. The packaged Blender has no denoiser, so the bake runs bpy 5.0.1 through `uv`.
 
+## The live Office (/new/office-3d, T2893)
+- Same page code and data as /new/office. `house.js` builds the whole building in the browser from `views` in `/api/building`, so a new
+  project has its room and a body at the next read (10 s), without Blender. No WebGL2, or reduced motion set: the baked pictures serve.
+- Cost: only rooms where something moves are repainted, at most 30 a second (24 on a phone); all at rest, tab hidden or building
+  scrolled away: no frames. `document.querySelector("canvas.live").live.seen` counts frames, ms and pixels.
+- Light: visibility is worked out once per building, per corner, on the card (`Stage.steps`); lamps and colours are in the shaders of `stage.js`,
+  a creature's own lamp in `Live.draw`. A lit room has its lamp in front on the left (`LAMP`): the building's key light never reaches the creature.
+- Helpers = `workers` of a person: heads beside the boss (at most eight drawn) and the number over the room, which is always the true count.
+- After a change in `parts.py` or `projects.py` export the objects again: `node tools/office/cast.mjs <spec> <cast>`, then
+  `uv run --no-project --python 3.11 --with bpy==5.0.1 python tools/office/things.py -- cast=<cast> out=static/new/office3d state=state/office`. Who has which object
+  is `state/office/rooms.json`, served at `/api/building/rooms`: this repo is public, so names and seats stay out of it.
+
 ## Exact commands
 ```bash
 cd ~/agents
@@ -72,6 +84,6 @@ GPU=1 node tools/shots.mjs ~/drop/T<n>/after org        # 3D shots at 5 widths (
 - Unread mark over a creature: left out (T1658); it needs a per-creature lamp in `model.js` + `gl/` (Room.key, diff).
 
 ## Links
-- New Office: `dashboard/dash/services/building.py`, `dashboard/static/new/{office.html,office.css,js/office.js}`, `dashboard/tools/office/`, `dashboard/tests/test_building.py`
+- New Office: `dashboard/dash/services/building.py`, `dashboard/static/new/{office.html,office.css,js/office.js,office-3d.html,office3d/}`, `dashboard/tools/office/`, `dashboard/tests/test_building.py`
 - Code: `~/agents/lib/staff.py`, `dashboard/dash/services/office.py`, `dashboard/static/next/js/office/`, `screens/org.js`
 - Tests: `dashboard/tests/test_staff.py`, `test_office_*`, fixture `tests/fixtures/office.json`

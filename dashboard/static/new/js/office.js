@@ -1,15 +1,15 @@
 // The Office: the whole team in one building, a team on its own floor, and what needs him. /api/building says who does what, the pictures come from tools/office/bake.py.
-// Addresses: /new/office the whole building, /new/office/<team>.
+// Addresses: /new/office the whole building, /new/office/<team>. /new/office-3d is the same page with the building live (office3d/live.js); the pictures serve where that cannot run.
 import { words } from "./nav.js";
 import { el, OUT, plural } from "./el.js";
 import { face } from "./face.js";
 import { BUTTONS, HEAD, answer } from "./need.js";
 
-const $ = (id) => document.getElementById(id), phone = matchMedia("(max-width:899px)"), ROOT = "/new/office", ART = "/api/building/art/";
+const $ = (id) => document.getElementById(id), phone = matchMedia("(max-width:899px)"), ROOT = location.pathname.match(/^\/new\/office(-3d)?/)[0], ART = "/api/building/art/";
 const NUM = "no one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
 const num = (n) => NUM[n] || String(n), cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a.at(-1) : a[0] || "");
-let D = null, A = {}, art = null, chosen = "", V = null, S = null, drawn = "", over = null;
+let D = null, A = {}, art = null, chosen = "", V = null, S = null, drawn = "", over = null, live = null;
 
 const get = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("error " + r.status))));
 const teams = () => D.blocks.flatMap((b) => b.teams.map((t) => ({ ...t, block: b.id })));
@@ -40,8 +40,9 @@ function scene(name) {
   const a = A[name], X = (x) => (x / a.w) * 100 + "%", Y = (y) => (y / a.h) * 100 + "%", box = el("div", { className: "scene " + name.split("-")[0] });
   const put = (e, [x0, y0, x1, y1]) => Object.assign(e.style, { left: X(x0), top: Y(y0), width: X(x1 - x0), height: Y(y1 - y0) }) && e;
   const pic = (t, cls = "") => put(el("img", { src: ART + t.src, alt: "", className: "tile" + (cls === "need" || cls === "help" ? " up" : ""), decoding: "async", draggable: false, onload() { requestAnimationFrame(() => this.classList.add("on")); } }), t.at);
-  const base = el("img", { src: ART + a.base, alt: "", className: "base", draggable: false, onload: () => box.classList.add("on") }), on = {}, spots = {};
+  const base = live ? live.canvas : el("img", { src: ART + a.base, alt: "", className: "base", draggable: false, onload: () => box.classList.add("on") }), on = {}, spots = {};
   box.append(base);
+  if (live) { live.enter(name); requestAnimationFrame(() => box.classList.add("on")); }
   for (const [id, r] of Object.entries(a.rooms)) {
     const xs = r.room.map((p) => p[0]), ys = r.room.map((p) => p[1]);
     box.append((spots[id] = put(el("a", { className: "spot", draggable: false }), [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)])));
@@ -53,11 +54,13 @@ function scene(name) {
 /** Lays the rooms that are not at rest on the picture; a changed room fades over. */
 function dress(s) {
   const who = Object.fromEntries(people().map((p) => [p.id, p]));
+  live?.set(who);
   for (const [id, r] of Object.entries(s.a.rooms)) {
     const p = who[id], state = p ? p.state : "away", want = {}, spot = s.spots[id];
-    if (state !== "rest" && r[state]) want[id + state] = [r[state], state];
-    if (p && state !== "need") p.workers.slice(0, r.help.length).forEach((w, j) => { want[id + state] ||= [r.work, "work"]; want[id + "h" + j] = [r.help[j], "help"]; });
-    if (p && state === "need" && p.role === "ceo") p.workers.slice(0, r.help.length).forEach((w, j) => (want[id + "h" + j] = [r.help[j], "help"]));
+    if (live) hands(s, id, r, p);
+    else if (state !== "rest" && r[state]) want[id + state] = [r[state], state];
+    if (!live && p && state !== "need") p.workers.slice(0, r.help.length).forEach((w, j) => { want[id + state] ||= [r.work, "work"]; want[id + "h" + j] = [r.help[j], "help"]; });
+    if (!live && p && state === "need" && p.role === "ceo") p.workers.slice(0, r.help.length).forEach((w, j) => (want[id + "h" + j] = [r.help[j], "help"]));
     for (const k in s.on) if (s.on[k].room === id && !want[k]) { const e = s.on[k].e; delete s.on[k]; e.classList.remove("on"); setTimeout(() => e.remove(), 700); }
     for (const k in want) if (!s.on[k]) { const e = s.pic(...want[k]); s.on[k] = { room: id, e }; spot.before(e); }
     spot.hidden = !p;
@@ -69,6 +72,11 @@ function dress(s) {
     if (spot.tag) label(s, spot.tag, r, p, off);
     spot.classList.toggle("off", !!off);
   }
+}
+/** How many helpers work for someone, over the room. */
+function hands(s, id, r, p) {
+  const n = p?.workers.length || 0, [x, y] = r.hands[0], b = (s.count ||= {})[id] ||= s.box.appendChild(el("span", { className: "count" }));
+  Object.assign(b.style, { left: s.X(x), top: s.Y(y) }); b.hidden = !n; if (n) b.textContent = n;
 }
 function label(s, b, r, p, off) {
   const [[x, y], [u, v]] = p.state === "need" ? r.out : r.label, wide = Math.abs(r.wide[1][0] - r.wide[0][0]);
@@ -87,10 +95,13 @@ function view() {
 function show() {
   if (!D || !art) return;
   if (V && !team()) { V = ""; history.replaceState(null, "", ROOT); }
-  const name = view(), a = A[name], old = S;
+  const name = view(), old = S;
+  if (live) A[name] = live.shape(name, D.views[name]);
+  const a = A[name];
   document.body.classList.toggle("in", !!V);
   if (!a) { if (old) old.box.remove(); S = null; }
   else if (!old || old.name !== name || old.a.base !== a.base) {
+    if (live && old) { old.box.prepend(live.still()); if (old.name === "whole") localStorage.officeSmall = live.small(); }
     S = scene(name); $("house").append(S.box);
     if (old) { if (old.name !== name) zoom(old, S); old.box.classList.remove("on"); old.box.classList.add("gone"); setTimeout(() => old.box.remove(), 600); }
   }
@@ -131,6 +142,7 @@ function layout() {
   if (name !== "phone" && !name.startsWith("phone")) house.dataset.cut = "";
   Object.assign(box.style, { width: a.w * s + "px", height: a.h * s + "px", left: x + "px", top: y + "px" });
   box.style.setProperty("--s", s);
+  live?.place([Math.max(0, -x / s), Math.max(0, -y / s), Math.min(a.w, (W - x) / s), Math.min(a.h, (house.clientHeight - y) / s)], s);
   if (name === "whole") for (const g of $("teams").children) g.style.top = phone.matches ? "" : y + (+g.dataset.y) * s + "px";
 }
 
@@ -153,7 +165,7 @@ function drawHead() {
   if (!t) return $("head").replaceChildren();
   const need = has(t.rooms, "need").length, rest = has(t.rooms, "rest").length, w = busy(t.rooms).length, call = t.rooms.filter((p) => p.call).length, away = has(t.rooms, "away").length;
   const line = [w ? `${num(w)} at work` : "", call ? `${num(call)} on call` : "", rest ? `${num(rest)} rest${rest === 1 ? "s" : ""}` : "", away ? `${num(away)} away` : "", need ? `${num(need)} need${need === 1 ? "s" : ""} you` : ""].filter(Boolean).join(", ");
-  const small = A.whole && el("img", { src: ART + A.whole.small, alt: "" }), late = t.rooms.filter((p) => !S?.a.rooms[p.id]);
+  const small = live ? localStorage.officeSmall && el("img", { src: localStorage.officeSmall, alt: "" }) : A.whole && el("img", { src: ART + A.whole.small, alt: "" }), late = t.rooms.filter((p) => !S?.a.rooms[p.id]);
   $("head").replaceChildren(el("h1", { textContent: t.name }), el("p", {}, made(t) ? made(t) + ". " : "", cap(line) + "."),
     late.length ? el("p", { className: "late" }, "Room being built: ", ...late.flatMap((p, i) => [i ? ", " : "", el("a", { href: chat(p), textContent: p.title })])) : "",
     el("a", { className: "back", href: ROOT }, el("span", { textContent: phone.matches ? "Building" : "Whole building" }), small));
@@ -263,7 +275,9 @@ async function pull(force) {
   try {
     j = await get("/api/building");
     if (!j.ceo) throw new Error(j.error);
-    if (art !== j.pictures) { A = await get("/api/building/art"); art = j.pictures; was = ""; }
+    if (ROOT.endsWith("-3d") && live === null) live = await import("/static/new/office3d/live.js").then((m) => (m.able() ? m.Live.open(() => { live = undefined; pull(true); }) : undefined)).catch((e) => console.warn(e));
+    if (live) art = "live";
+    else if (art !== j.pictures) { A = await get("/api/building/art"); art = j.pictures; was = ""; }
   } catch (e) { j = null; if (!D) $("need").replaceChildren(el("p", { textContent: "The team does not answer. Trying again." })); }
   asking = false;
   const text = j && JSON.stringify(j);
