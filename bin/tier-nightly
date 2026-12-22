@@ -10,7 +10,6 @@ STATE="${TIER_STATE:-$HOME/agents/state/tier-nightly}"
 OUTDIR="${TIER_LOGDIR:-$HOME/agents/log/tier-nightly}"
 NEVER="${TIER_NEVER:-$("$BIN/protected" entries path | paste -sd' ')}"
 owner() { git -C "$1" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/]+)/[^/]+$#\1#'; }
-ME="${TIER_OWNER:-$(owner "$BIN")}"
 
 DRY=
 case "${1:-}" in
@@ -30,6 +29,7 @@ EOH
   *) echo "tier-nightly: unknown argument $1 (see --help)" >&2; exit 2;;
 esac
 
+ME="${TIER_OWNER:-$(owner "$BIN")}"
 if [ -z "$DRY" ]; then
   mkdir -p "$STATE" "$OUTDIR"
   exec > >(tee -a "$OUTDIR/$(date +%F).txt") 2>&1
