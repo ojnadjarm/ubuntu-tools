@@ -90,3 +90,9 @@ def office_route(h, path):
     body = cached("office", OFFICE_TTL, office_payload, empty=EMPTY)
     err = cache_meta({"office": (office_payload, None, OFFICE_TTL)})[1].get("office")
     h.json({**body, "error": err} if err else body)
+
+
+@route("GET", "/new/office/", prefix=True)
+def page_route(h, path):
+    """Every team of the new Office has its own address; the page reads it."""
+    h.static("/static/new/office.html")

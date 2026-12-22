@@ -1,8 +1,8 @@
 # Dashboard office: add a team, a member, a name; the 3D Org page (`staff.json`, `/api/office`)
 
-Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat or machine floor in org.local.json (never tracked org.json), new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu · verified 2026-11-18
+Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat or machine floor in org.local.json (never tracked org.json), new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu, new office, building, office bake · verified 2026-12-22
 
-Ticket: T1601, T1658, T1666, T1687, T1755-T1759, T1767 · Last verified: 2026-11-18 (T1767 tests, shots `~/drop/T1767/`)
+Ticket: T1601, T1658, T1666, T1687, T1755-T1759, T1767, T2893 · Last verified: 2026-11-18 (T1767 tests, shots `~/drop/T1767/`)
 
 ## When to use
 Not for chat rules or seats' wakes (guide `agent-chat`) or the dashboard eye (guide `dashboard-threejs-glyph-eye`).
@@ -21,6 +21,17 @@ Not for chat rules or seats' wakes (guide `agent-chat`) or the dashboard eye (gu
   an unlisted staff team to the `"rest": ["team"]` floor. Without a CEO line the old `main` floor returns (T1755/T1756 fixtures).
 - CEO floor = the Switchboard (T1758, T1767): its own shell when the line holds only the CEO and the desk pool. A new floor
   shell is one `{hall, rooms, at}` entry in `build/index.js` `shellOf` plus a plan in `layout.js`.
+
+## The new Office (/new/office, T2893)
+- Pictures, not 3D: Blender draws the building asleep (`base`) and every room at work, asking, away and with up to two helpers;
+  the page lays only the rooms that are not at rest over it. No WebGL, no loop: it asks `/api/building` every 10 s while visible.
+- Nothing to do for a new project or member: `building.py` compares the team with `state/office/index.json` and starts the bake
+  itself (`systemd-run --user`, one Blender at a time, CPU); a Discord project redraws the whole building and the Discord floor.
+  Until then the page names the newcomer without a room. A bake that failed is tried again after 6 h.
+- States are Home's (`home.compose()`): cyan drawer = needs him, lit = at work or on call, dark = rests, shutter = `status` away.
+- What stands in a project's room: `PROJECT` and `OTHERS` by seat id in `tools/office/projects.py`; an unknown one gets one of `SPARE` (`house.py`) by its name.
+- By hand: `python3 dashboard/tools/office/bake.py dashboard/state/office/plan.json dashboard/state/office [view]`; `KEEP=<dir>` keeps the
+  renders, `HOUSE="s=6 k=.5"` draws a rough one. The packaged Blender has no denoiser, so the bake runs bpy 5.0.1 through `uv`.
 
 ## Exact commands
 ```bash
@@ -61,5 +72,6 @@ GPU=1 node tools/shots.mjs ~/drop/T<n>/after org        # 3D shots at 5 widths (
 - Unread mark over a creature: left out (T1658); it needs a per-creature lamp in `model.js` + `gl/` (Room.key, diff).
 
 ## Links
+- New Office: `dashboard/dash/services/building.py`, `dashboard/static/new/{office.html,office.css,js/office.js}`, `dashboard/tools/office/`, `dashboard/tests/test_building.py`
 - Code: `~/agents/lib/staff.py`, `dashboard/dash/services/office.py`, `dashboard/static/next/js/office/`, `screens/org.js`
 - Tests: `dashboard/tests/test_staff.py`, `test_office_*`, fixture `tests/fixtures/office.json`
