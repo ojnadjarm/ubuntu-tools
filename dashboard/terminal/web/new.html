@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<title>Terminal</title>
+<link rel="stylesheet" href="/new.css">
+<script type="module" src="/keys.js"></script>
+<script type="module" src="/new.js"></script>
+</head>
+<body>
+<iframe id="tty" src="/tty/" title="Shell"></iframe>
+<div class="bar">
+<nav class="keys" id="keys" aria-label="Terminal keys">
+<button data-k="esc">esc</button><button data-k="tab">tab</button><button data-k="ctrl" aria-pressed="false">ctrl</button><button data-k="^c">^C</button><button data-k="left" aria-label="Left">&larr;</button><button data-k="down" aria-label="Down">&darr;</button><button data-k="up" aria-label="Up">&uarr;</button><button data-k="right" aria-label="Right">&rarr;</button><button data-k="|">|</button><button data-k="~">~</button><button data-k="/">/</button><button data-k="-">-</button>
+</nav>
+<div class="size"><button data-size="-1" aria-label="Smaller text">A</button><button data-size="1" aria-label="Larger text">A</button></div>
+</div>
+</body>
+</html>

@@ -3,7 +3,7 @@ const BASE = new URL(import.meta.url).origin;
 const TABS = [
   ["Home", "/new"],
   ["Team", "/#org", ["Office", "/#org", "office"], ["Chat", "/#chat", "chat"]],
-  ["Sites", "/#sites", ["Sites", "/#sites", "sites"], ["Drop", "/#files", "drop"]],
+  ["Sites", "/new/sites", ["Sites", "/new/sites", "sites"], ["Drop", "/new/drop", "drop"]],
   ["Health", "/new/health"],
   ["Finance", "/new/finance"],
   ["Machine", "/new/vitals", ["Vitals", "/new/vitals", "vitals"], ["Terminal", "/#terminal"], ["Vault", "/#vault"], ["Memory", "/#memory", "memory"], ["Style", "/#style"]],

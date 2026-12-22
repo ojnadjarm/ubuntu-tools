@@ -1,0 +1,15 @@
+/* Terminal: the shell takes the page; on the phone it goes to the edges and the bar leaves while he types. */
+body{height:100vh;overflow:hidden}
+main{position:absolute;inset:calc(130*var(--p)) calc(96*var(--p)) calc(64*var(--p));display:flex;flex-direction:column;z-index:1;transition:opacity .35s}
+iframe{flex:1;min-height:0;width:100%;border:0;border-radius:max(8px,14*var(--p));background:#080c10;box-shadow:0 0 0 1px rgb(200 220 240/.06)}
+main p{margin-top:max(8px,14*var(--p));color:var(--low);font-size:max(13px,16*var(--p))}
+main p a{color:var(--dim)}main p a:hover{color:var(--cy)}
+.open main{opacity:.4}
+@media (max-width:899px){
+  body{height:100dvh;min-height:0;position:fixed;inset:0}
+  main{inset:env(safe-area-inset-top) 0 calc(56px + env(safe-area-inset-bottom))}
+  iframe{border-radius:0;box-shadow:none}
+  main p{display:none}
+  nav{background:#0a0e12}
+  .typing main{bottom:0}.typing nav{display:none}
+}
