@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 # live-sudo: the PC_DOCTOR_LIVE rows read the real machine
-# PT15: `pc doctor` is night-safe (no window, no pixel, no probe left running) and its rows are
-# machine-readable. Nothing here mutates the machine.
-# Every row is judged on fixtures; PC_DOCTOR_LIVE=1 adds the live window, screenshot and
-# sink checks, which read the real desktop (T444).
+# `pc doctor` rows on fixtures; PC_DOCTOR_LIVE=1 adds the live window, screenshot and sink checks (T444).
 set -uo pipefail
 BIN="$HOME/agents/bin"; PC="$BIN/pc"
 . "$HOME/agents/bin/tests/lib/assert.sh"

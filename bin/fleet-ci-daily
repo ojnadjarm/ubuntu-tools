@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# fleet-ci-daily — the nightly fleet suite (bin/tests/run.sh --all -j 8 --skills); output in ~/agents/log/fleet-ci/<date>.txt (T459).
-# Each red file runs once more, alone; `✖ fleet ci red: <files>` (ci-autofix's cause line) names only files red twice.
-# Mon–Sat it passes --skip-unchanged (heavy green skill tests nothing touched are skipped, T717); Sunday or FLEET_CI_FULL=1 runs all.
-# CI_AUTOFIX_RERUN=<first log> (ci-autofix after a fix attempt, T733): only that log's red files run again.
-# --recheck (T853): the newest log's red files run again; all green clears the failed unit and the fleet nightly need (rc 3 when that fails).
+# The nightly fleet suite; a red file runs once more, alone, and `✖ fleet ci red: <files>` (read by ci-autofix) names only files red twice.
+# CI_AUTOFIX_RERUN=<log> runs only the red files of that log again; the rest is in --help.
 set -uo pipefail
 B="$HOME/agents/bin"
 LOG="$HOME/agents/log/fleet-ci/$(date +%F).txt"
