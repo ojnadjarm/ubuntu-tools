@@ -1,4 +1,5 @@
 # lid — panel off while the lid is closed (`pc lid`, T44)
+Words: lid closed, laptop closed, OLED, screen off, burn-in
 
 The built-in panel is an OLED (Samsung ATNA56YX03). With no other monitor, mutter keeps it as the
 only output when the lid closes, so it stays lit (power, heat, burn-in). `pc-lid.service` fixes that.
