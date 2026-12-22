@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fleet-ci-daily — the nightly fleet suite (bin/tests/run.sh -j 8 --skills) once the machine is quiet; output in ~/agents/log/fleet-ci/<date>.txt (T459).
+# fleet-ci-daily — the nightly fleet suite (bin/tests/run.sh --all -j 8 --skills) once the machine is quiet; output in ~/agents/log/fleet-ci/<date>.txt (T459).
 # Red files re-run once serially after a quiet wait: green ones print `load-noise: <files>`; `✖ fleet ci red: <files>` (ci-autofix's cause line)
 # names only files red twice, after `ci-load: contention …` when the 1-min load was > 6.
 # Mon–Sat it passes --skip-unchanged (heavy green skill tests nothing touched are skipped, T717); Sunday or FLEET_CI_FULL=1 runs all.
@@ -15,7 +15,7 @@ LOADAVG="${CI_LOADAVG:-/proc/loadavg}"
 RECHECK=
 case "${1:-}" in
   -h|--help) echo "usage: fleet-ci-daily [--recheck]   (--recheck: re-run the last log's red files alone, append \`recheck <time>: N/M green\`, all green → reset the failed unit + resolve the fleet nightly need; rc 1 on any red, rc 3 when the reset or the resolve failed)"
-    echo "       fleet-ci-daily   (waits for ci-window --quiet, runs $B/tests/run.sh -j 8 --skills [--skip-unchanged Mon–Sat; Sunday or FLEET_CI_FULL=1: all], writes ${LOG/#$HOME/\~}; nightly via fleet-ci-daily.timer)"; exit 0;;
+    echo "       fleet-ci-daily   (waits for ci-window --quiet, runs $B/tests/run.sh --all -j 8 --skills [--skip-unchanged Mon–Sat; Sunday or FLEET_CI_FULL=1: all], writes ${LOG/#$HOME/\~}; nightly via fleet-ci-daily.timer)"; exit 0;;
   "") ;;
   --recheck) RECHECK=1;;
   *) echo "usage: fleet-ci-daily   (unknown argument $1; see --help)" >&2; exit 2;;
@@ -103,7 +103,7 @@ l0=$(qg_load1 "$LOADAVG")
 skipu=--skip-unchanged
 { [ "${FLEET_CI_DOW:-$(date +%u)}" = 7 ] || [ "${FLEET_CI_FULL:-}" = 1 ] || [ -e "$FULL" ]; } && skipu=
 rm -f "$FULL"
-bash "$B/tests/run.sh" -j 8 --skills $skipu; rc=$?
+bash "$B/tests/run.sh" --all -j 8 --skills $skipu; rc=$?
 owner_data
 [ -x "$B/agent-verify" ] && { "$B/agent-verify" --recheck || echo "fleet-ci-daily: agent-verify --recheck failed rc $?"; }
 [ "$rc" -eq 0 ] && exit 0

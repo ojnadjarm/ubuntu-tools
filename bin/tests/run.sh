@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs every fleet test home in parallel; prints `ok|FAIL <file> <s>` per file and a `PASS|FAIL <ok>/<total> files in <s> s` summary.
-# usage: run.sh [-j N] [--only <glob>] [--no-wait] [--portable] [--skills] [--skip-unchanged [--plan]]   (glob matches the path under ~/agents, e.g. 'bin/tests/pc-*' or '*dashboard*')
+# Runs the fleet tests you name in parallel (--only; --all for the night); bare, it lists the tests that name the files changed in git and runs nothing. Prints `ok|FAIL <file> <s>` per file and a `PASS|FAIL <ok>/<total> files in <s> s` summary.
+# usage: run.sh [-j N] [--only <glob> | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged [--plan]]   (glob matches the path under ~/agents, e.g. 'bin/tests/pc-*' or '*dashboard*')
 #        --portable (or FLEET_FRESH=1) prints `SKIP host-only <file>` for files listed in host-only.txt or with a `# host-only` line in their first 5 lines; they count as ok.
 #        Every file gets lib/sudo-shim as `sudo` (logged, refused) unless a `# live-sudo` line sits in its first 5 lines.
 #        --skills (implied by --only 'skills/...') adds <skill>/tests/*.test.* as skills/<skill>/..., docker shimmed.
@@ -33,24 +33,26 @@ vcpkg="${VCPKG_ROOT:-$HOME/opt/gamedev/vcpkg}"
 skip_deps="${RUN_TESTS_SKIP_DEPS:-$HOME/opt/gamedev:$vcpkg/versions/baseline.json}"
 # A fixture run.sh inside a test must resolve its own root, never this one (T505: nested full suites, load 248).
 unset RUN_TESTS_ROOT RUN_TESTS_LOCK RUN_TESTS_SKILLS RUN_TESTS_SKIP_DEPS
-jobs=8 only='*' tmo="${RUN_TESTS_TIMEOUT:-170}" wait=1 portable=${FLEET_FRESH:+1} skills= skipu= plan=
+jobs=8 only='*' all_files= tmo="${RUN_TESTS_TIMEOUT:-170}" wait=1 portable=${FLEET_FRESH:+1} skills= skipu= plan=
 while (($#)); do
   case $1 in
     -j) jobs=${2:?-j needs N}; shift 2 ;;
     --only) only=${2:?--only needs a glob}; shift 2 ;;
+    --all) all_files=1; shift ;;
     --no-wait) wait=; shift ;;
     --portable) portable=1; shift ;;
     --skills) skills=1; shift ;;
     --skip-unchanged) skipu=1; shift ;;
     --plan) plan=1; shift ;;
     -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "run.sh: unknown argument $1 (usage: run.sh [-j N] [--only <glob>] [--no-wait] [--portable] [--skills] [--skip-unchanged [--plan]])" >&2; exit 2 ;;
+    *) echo "run.sh: unknown argument $1 (usage: run.sh [-j N] [--only <glob> | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged [--plan]])" >&2; exit 2 ;;
   esac
 done
 [[ $only == skills/* ]] && skills=1
+show=; [[ $only == '*' && -z $all_files && -z $plan ]] && show=1 skills=1
 
 # One full run at a time; --only runs and runs nested under the holder (fixture suites inside tests) skip the lock.
-if [[ $only == '*' && -z ${FLEET_SUITE_HOLDER:-} && -z $plan ]]; then
+if [[ $only == '*' && -z ${FLEET_SUITE_HOLDER:-} && -z $plan && -z $show ]]; then
   exec 8>>"$lock"
   if ! flock -n 8; then
     [[ -z $wait ]] && { echo "run.sh: suite lock held by $(<"$lock"); --no-wait" >&2; exit 75; }
@@ -67,7 +69,7 @@ SERIAL=(
   bin/tests/pc-hw.test.sh bin/tests/pc-io.test.sh bin/tests/pc-journal.test.sh bin/tests/pc-mutter.test.sh
   bin/tests/pc-net.test.sh bin/tests/pc-top.test.sh bin/tests/pc-explain.test.sh bin/tests/pc-power.test.sh
   bin/tests/pc-audio.test.sh bin/tests/pc-input.test.sh bin/tests/pc-idle.test.sh bin/tests/ci-window.test.sh
-  bin/tests/wait-nudge.test.py dashboard/tests/test_thumbs.py
+  dashboard/tests/test_thumbs.py
 )
 # The pool starts longest-first by last duration (state/test-timings.tsv: file, seconds, rc, cpu_s; rewritten each run); files of
 # at least SLOW_S s run at full priority, the rest at nice 10. Files with no row yet fall back to this hand list (2026-10-19).
@@ -75,7 +77,7 @@ SLOW_S=20
 SLOW=(
   bin/tests/toolsmith-inputs.test.sh bin/tests/pc-doctor.test.sh bin/tests/pc-status-facts.test.sh
   bin/tests/pc-status.test.sh bin/tests/pc-trace.test.sh dashboard/tests/test_sites_header.js bin/tests/pcbench.test.sh
-  hooks/sleep-loop-block.test.py bin/tests/orbit-hook.test.py bin/tests/code-review.test.sh bin/tests/maintenance-run.test.sh
+  bin/tests/orbit-hook.test.py bin/tests/code-review.test.sh bin/tests/maintenance-run.test.sh
   bin/tests/body-sandbox.test.sh bin/tests/sentinel-check.test.sh dashboard/tests/test_transcribe.py
 )
 # Skill tests left out, printed as `skip <file> (<why>)` (T530, 2026-10-19).
@@ -122,6 +124,11 @@ list() {
     done
   done
 }
+
+if [[ -n $show ]]; then
+  logs=$(mktemp -d); trap 'rm -rf "$logs"' EXIT
+  list | python3 "$root/lib/covering.py" "$root"; exit
+fi
 
 # --skip-unchanged (T717, T849): the inputs of skill test $1 in skill dir $2 (realpath), one path per line. Tokens of the
 # test (full-line # comments left out) name skill entries; named scripts are scanned in turn (shared libs and non-scripts are inputs, not scanned);

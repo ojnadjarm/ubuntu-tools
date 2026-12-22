@@ -7,17 +7,21 @@ usage: change-class [--base REF] [--repo DIR] [--at-least CLASS]
   Rules: the first `.change-classes` from DIR up to the repo top, else a built-in Moodle default when DIR is a plugin
   (version.php names $plugin->component), else a docs-only default. Rule lines: `<glob> <class>` (first match wins per
   file; `*` crosses `/`; a glob without `/` also matches the basename), `diff:<regex> <class>` (any added/removed
-  line), `checks <class> <text>`. A file no glob matches is class full; the highest class of all files wins.
+  line), `checks <class> <text>`. A file no glob matches is class unknown, which raises nothing; the highest class of all files wins.
+  Then `tests: <files>`, the repo's test files that name a changed one, and `no test names: <files>`. It never asks for a whole suite.
   Class `deps` (package.json): engine when dependencies, devDependencies, peerDependencies, optionalDependencies,
   overrides or engines changed, else docs (a scripts-only edit). version.php is docs in the Moodle default: the
   db/ files of the same diff carry schema, a bump alone runs no PHPUnit.
   --at-least CLASS raises the result to CLASS (a brief's declared `Class:`), never lowers it.
-Classes, low to high: none docs ui content logic schema engine security full.
+Classes, low to high: none unknown docs ui content logic schema engine security full.
 Exit: 0; 2 usage.
 """
 import fnmatch, os, re, subprocess, sys
 
-RANK = ['none', 'docs', 'ui', 'content', 'logic', 'schema', 'engine', 'security', 'full']
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'lib'))
+from covering import read, split
+
+RANK = ['none', 'unknown', 'docs', 'ui', 'content', 'logic', 'schema', 'engine', 'security', 'full']
 MOODLE = r'''
 classes/privacy/* security
 classes/external/* security
@@ -51,8 +55,8 @@ checks ui mci auto: codechecker, phpcs-delta, lang, mustache; screenshots at 400
 checks content mci auto: codechecker, phpcs-delta, lang
 checks logic mci auto: the quick steps, PHPUnit on the changed classes' tests (mtest --changed)
 checks schema mci auto: the quick steps, savepoints, privacy; mupgrade
-checks security mci full (privacy, validate) + Behat on the touched feature
-checks full mci full (class unknown)
+checks security mci auto: the quick steps, validate, privacy; Behat on the touched feature
+checks unknown the tests below, if any
 '''
 GENERIC = r'''
 *.md docs
@@ -60,8 +64,10 @@ README* docs
 *.txt docs
 checks none nothing changed
 checks docs none beyond a read-back
-checks full the repo's full test suite (class unknown)
+checks unknown the tests below, if any
 '''
+
+TEST = re.compile(r'(^|/)test_[^/]*$|[._-](test|spec)\.[^/]+$')
 
 
 def git(d, *a):
@@ -129,7 +135,7 @@ def classify(path, globs):
     for pat, cls in globs:
         if fnmatch.fnmatchcase(path, pat) or ('/' not in pat and fnmatch.fnmatchcase(os.path.basename(path), pat)):
             return cls
-    return 'full'
+    return 'unknown'
 
 
 def main(argv):
@@ -156,7 +162,7 @@ def main(argv):
     d = os.path.realpath(repo)
     top = git(d, 'rev-parse', '--show-toplevel') if os.path.isdir(d) else None
     if top is None:
-        print(f'class: full\nchecks: the full suite (not a git repo: {d})\ndecided by: -\nfiles: 0')
+        print(f'class: unknown\nchecks: name a test yourself (not a git repo: {d})\ndecided by: -\nfiles: 0')
         return 0
     text, rel, src = rules_for(d, top.strip())
     globs, diffs, checks = parse(text)
@@ -164,7 +170,7 @@ def main(argv):
         base = git(rel, 'hash-object', '-t', 'tree', '/dev/null').strip()
     names = git(rel, 'diff', '--name-only', '--relative', base, '--', d)
     if names is None:
-        print(f'class: full\nchecks: {checks.get("full", "the full suite")} (git diff vs {base} failed)\ndecided by: -\nfiles: 0')
+        print(f'class: unknown\nchecks: name a test yourself (git diff vs {base} failed)\ndecided by: -\nfiles: 0')
         return 0
     files = sorted(set(names.split('\n') + (git(rel, 'ls-files', '-o', '--exclude-standard', '--', d) or '').split('\n')) - {''})
     per = {f: classify(f, globs) for f in files}
@@ -188,6 +194,11 @@ def main(argv):
     print(f'checks: {checks.get(cls, "see " + src)}')
     print(f'decided by: {", ".join(deciders[:5])}' + (f' (+{len(deciders) - 5})' if len(deciders) > 5 else ''))
     print(f'files: {len(files)}' + (' (' + ', '.join(f'{c} {count[c]}' for c in RANK if c in count) + ')' if count else '') + f'; rules: {src}')
+    tests, bare = split(files, read(rel, [f for f in (git(rel, 'ls-files', '-co', '--exclude-standard') or '').split('\n') if TEST.search(f)]))
+    if tests:
+        print(f'tests: {" ".join(tests)}')
+    if bare:
+        print(f'no test names: {" ".join(bare)}')
     return 0
 
 

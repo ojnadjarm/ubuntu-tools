@@ -3,8 +3,7 @@
 Fixed rules for this session, in addition to the proposal above:
 
 1. Change only the files the proposal names, unless you say why; commit message `TSP-nnn: …`.
-2. Run `bash bin/tests/run.sh` only when `pcbench away` says away (it mutates audio); otherwise only the suites
-   your change touched.
+2. Run the tests that name your files: bare `bash bin/tests/run.sh` lists them, `--only <test>` runs one.
 3. `pc doctor --quick` must PASS before and after your change.
 4. Report real before and after numbers for the Success check metric, never "should work".
 5. A bench-task metric: when `pcbench away` says away, run `pcbench run --task <ID> -n 3 --arm both --require-away`;

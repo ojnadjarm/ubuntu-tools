@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016,SC2034,SC2154,SC1007  # ev evals its single-quoted checks; bad comes from lib/assert.sh
-# T2399 sentinel-digest-gather: the daily digest with no model: 5 REPORT lines, one history line a day, one push <= 200 chars;
+# T2399 sentinel-digest-gather: the daily digest with no model: 6 REPORT lines, one history line a day, one push <= 200 chars;
 # a source that fails exits 1 with no push. Sandbox only (AGENTS.md §5.6): HARNESS_HOME is a temp tree, pc, agents-log
 # and notify-owner are stubs first on PATH; the selftest proves it. T2399_GATHER=<file> tests another copy.
 set -uo pipefail
@@ -37,7 +37,7 @@ mkdir -p "$SB/proc"; printf 'MemTotal: 32000000 kB\nMemAvailable: 30000000 kB\nS
 gather() { HARNESS_HOME="$A" PC_PROC="$SB/proc" PATH="$ST:$PATH" bash "$G" --report "$R" "$@" 2>"$SB/err"; }
 
 gather; is 'a run: exit 0' "$?" 0
-is 'REPORT has 5 lines' "$(grep -c . "$R" 2>/dev/null)" 5
+is 'REPORT has 6 lines' "$(grep -c . "$R" 2>/dev/null)" 6
 grep -q '^- Incidents: 1 in 24 h (1 cleared or fixed, 0 escalated). Doctor FAIL: roster = MISMATCH fixture.$' "$R" 2>/dev/null && ok 'incidents and doctor FAIL rows' || nok 'incidents and doctor FAIL rows' "$(sed -n 1p "$R" 2>&1)"
 grep -qE '^- Runaway: (killed 1, removed 2|removed 2, killed 1)\.$' "$R" 2>/dev/null && ok 'runaway counts the window only' || nok 'runaway' "$(sed -n 2p "$R" 2>&1)"
 grep -q '^- Agent runs: 3, not exit 0: other 1\. Tokens: 40 turns, mean ctx 1,000, cacheR 22.0 M, out 4.0 k\. Top 3 token sinks: bbbbbbbb 9.5 M, dddddddd 7.0 M, aaaaaaaa 5.0 M\.$' "$R" 2>/dev/null && ok 'runs, failed runs, tokens, top 3' || nok 'runs line' "$(sed -n 3p "$R" 2>&1)"
@@ -46,6 +46,10 @@ is 'one push' "$(grep -c . "$SB/push.log" 2>/dev/null)" 1
 p=$(sed 's/^-t daily digest //' "$SB/push.log" 2>/dev/null); ev 'the push is <= 200 chars and names the failure' '[ -n "$p" ] && [ "${#p}" -le 200 ] && grep -q "failed: other 1" <<<"$p"'
 is 'one history line for today' "$(grep -c "^$(date +%F)	49	59	1	3	PASSED	7	72$" "$H")" 1
 gather; is 'a second run the same day adds no history line' "$(grep -c "^$(date +%F)" "$H")" 1
+grep -q '^- Night: tier-nightly left no line today\.$' "$R" && ok 'no night log: says so' || nok 'no night log' "$(sed -n 5p "$R")"
+mkdir -p "$A/log/tier-nightly"; echo 'tier-nightly: FAIL · ran: a (npm test), b (test.sh) · red: a (npm test) · no suite: c' >"$A/log/tier-nightly/$(date +%F).txt"
+rm -f "$SB/push.log"; gather
+ev 'a red night: the whole line in the report, the red one first in the push' 'grep -q "^- Night: FAIL · ran: a (npm test), b (test.sh) · red: a (npm test) · no suite: c\.$" "$R" && grep -q "night red: a (npm test); " "$SB/push.log"'
 rm -f "$SB/push.log"; gather --dry-run >"$SB/dry"; ev 'dry-run: no push' '[ ! -e "$SB/push.log" ]'
 touch "$SB/doctor-broken"; gather; rc=$?
 ev 'a broken doctor: exit 1, no push, the reason on stderr' '[ "$rc" = 1 ] && [ ! -e "$SB/push.log" ] && grep -q "pc doctor" "$SB/err"'

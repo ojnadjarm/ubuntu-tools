@@ -1,8 +1,7 @@
-"""Fix-lane gates: area tests before/after a fix, lint for areas without tests, and the post-session cleanup."""
+"""Fix-lane gates: the tests that name what a fix touched, before and after, lint for areas without tests, and the post-session cleanup."""
 import argparse
 import datetime as dt
 import fcntl
-import fnmatch
 import glob
 import json
 import os
@@ -13,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import time
+
+from covering import read, split
 
 from .backups import displace, manifest, restore, retired_now
 from .claims import drop_rows
@@ -45,39 +46,16 @@ HOMES = ('bin/tests/*.test.sh', 'bin/tests/*.test.py', 'hooks/*.test.py', 'adapt
          'dashboard/tests/test_*.py', 'dashboard/tests/test_*.js')  # run.sh's list()
 
 
-def covering(p, suite):
-    """Suite files for agents-relative path P: itself if a suite file, those named after its stem, those naming it."""
-    if any(fnmatch.fnmatchcase(p, h) and p.count('/') == h.count('/') for h in HOMES):
-        return [p]
-    b = os.path.basename(p)
-    stem = b.split('.')[0]
-    name = b if os.path.dirname(p) in ('bin', 'hooks') else '/'.join(p.split('/')[-2:])  # a bare `run` or `state.py` names too much
-    rx = re.compile(r'(?<![\w.-])' + re.escape(name) + r'(?![\w-])')
-    own = re.compile(re.escape(stem) + r'[._-]')
-    return [t for t, text in suite.items()
-            if rx.search(text) or len(stem) >= 4 and own.match(re.sub(r'^test_', '', os.path.basename(t)))]
-
-
 def gate(rows):
-    """Test commands for a fix: run.sh --only on the suite files covering its touched files; a file none covers adds its area's tests."""
-    suite = {}
-    for h in HOMES:
-        for t in sorted(glob.glob(h, root_dir=AGENTS)):
-            suite[t] = open(os.path.join(AGENTS, t), errors='replace').read()
-    picked, keys = [], []
-    for _, r in rows:
-        k = areas_of([os.path.join(HOME, r)])
-        if not k:
-            continue
-        got = covering(r[len('agents/'):], suite) if k[0] in SELECTED else []
-        picked += [t for t in got if t not in picked]
-        if not got and k[0] not in keys:
-            keys.append(k[0])
-    cmds = area_tests(keys)
-    if picked and SUITE not in cmds and test_exists(SUITE):
-        pat = picked[0] if len(picked) == 1 else '@(' + '|'.join(picked) + ')'
-        cmds.insert(0, f'{SUITE} --only {shlex.quote(pat)}')
-    return cmds
+    """(test commands for a fix, the touched files no test names): run.sh --only on the suite files naming what it touched, plus its area's lint."""
+    suite = read(AGENTS, [t for h in HOMES for t in sorted(glob.glob(h, root_dir=AGENTS))])
+    paths = [r for _, r in rows if areas_of([os.path.join(HOME, r)])]
+    fleet = [r[len('agents/'):] for r in paths if areas_of([os.path.join(HOME, r)])[0] in SELECTED]
+    picked, bare = split(fleet, suite)
+    cmds = area_tests(areas_of([os.path.join(HOME, r) for r in paths]))
+    if picked and test_exists(SUITE):
+        cmds.insert(0, f"{SUITE} --only {shlex.quote(picked[0] if len(picked) == 1 else '@(' + '|'.join(picked) + ')')}")
+    return cmds, bare
 
 
 def files_run(out):
@@ -191,7 +169,7 @@ def without_fix(base, rows, files, budget=300):
 
 
 def cmd_tests(a):
-    """Run the area tests for a backed-up finding, serialized across lanes; `after` marks the backup VERIFIED or not."""
+    """Run the tests that name a backed-up finding's files, serialized across lanes; `after` marks the backup VERIFIED or not."""
     base = os.path.join(BACKUPS, current_run(), a.id)
     if not os.path.isfile(os.path.join(base, 'MANIFEST.tsv')):
         die(f'no backup at {rel(base)}: run code-review backup {a.id} <paths> first', 2)
@@ -201,8 +179,10 @@ def cmd_tests(a):
         fcntl.flock(mine, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         die(f'tests {a.id} {a.phase} is already running (an earlier call, maybe moved to the background): wait for that '
-            f'call and read its output; a second call would run the whole suite again', 6)
-    cmds = gate(rows)
+            f'call and read its output; a second call would run the same tests again', 6)
+    cmds, bare = gate(rows)
+    if bare:
+        print(f'no test names {", ".join(bare)}: nothing runs for it, judge it by reading')
     rc, out = locked(os.path.join(STATE, 'tests'), lambda: run_tests(cmds))
     open(os.path.join(base, f'tests.{a.phase}.log'), 'w').write(out)
     fails = fail_lines(out)

@@ -16,7 +16,7 @@ is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected '$3
 has() { if grep -qE -- "$3" <<<"$2"; then echo "ok   $1"; else echo "FAIL $1: no /$3/ in: $(tr '\n' '|' <<<"$2")"; fail=1; fi; }
 
 t0=$(date +%s)
-out=$(RUN_TESTS_ROOT="$W" RUN_TESTS_TIMEOUT=2 bash "$RUN" -j 3 2>&1); rc=$?
+out=$(RUN_TESTS_ROOT="$W" RUN_TESTS_TIMEOUT=2 bash "$RUN" --all -j 3 2>&1); rc=$?
 dt=$(( $(date +%s) - t0 ))
 is  'mixed run exits 1' "$rc" 1
 has 'pass gets an ok line with seconds' "$out" '^ok bin/tests/pass\.test\.sh [0-9]+\.[0-9]$'
@@ -117,8 +117,8 @@ bash "$RUN" -h | grep -q 'run.sh \[-j N\]'; is '-h prints usage' "$?" 0
 # A nested run.sh (a fixture suite inside a test) sees only its own root, even when the outer run had RUN_TESTS_ROOT set.
 N="$W/nest"; mkdir -p "$N/outer/bin/tests" "$N/inner/bin/tests"
 cp "$RUN" "$N/inner/bin/tests/run.sh"; printf 'echo inner fine\n' >"$N/inner/bin/tests/own.test.sh"
-printf '[ -n "${NESTED:-}" ] && { echo "LEAK nested run reached the outer root"; exit 0; }\nNESTED=1 bash %q -j 1 >%q 2>&1\n' "$N/inner/bin/tests/run.sh" "$N/inner.out" >"$N/outer/bin/tests/nest.test.sh"
-out=$(RUN_TESTS_ROOT="$N/outer" RUN_TESTS_TIMEOUT=20 bash "$RUN" -j 1 2>&1)
+printf '[ -n "${NESTED:-}" ] && { echo "LEAK nested run reached the outer root"; exit 0; }\nNESTED=1 bash %q --all -j 1 >%q 2>&1\n' "$N/inner/bin/tests/run.sh" "$N/inner.out" >"$N/outer/bin/tests/nest.test.sh"
+out=$(RUN_TESTS_ROOT="$N/outer" RUN_TESTS_TIMEOUT=20 bash "$RUN" --all -j 1 2>&1)
 is  'nested full run under the holder is not blocked' "$(tail -1 <<<"$out" | grep -cE '^PASS 1/1 files')" 1
 has 'nested run.sh runs only its own root' "$(cat "$N/inner.out" 2>/dev/null)" '^PASS 1/1 files'
 is  'nested run.sh never reaches the outer root' "$(grep -c 'nest.test.sh' "$N/inner.out" 2>/dev/null)" 0
@@ -126,16 +126,16 @@ is  'nested run.sh never reaches the outer root' "$(grep -c 'nest.test.sh' "$N/i
 # One full run at a time: a second full run waits on the lock, --only runs and --no-wait do not.
 S="$W/lock"; mkdir -p "$S/bin/tests"
 printf 'echo "s $(date +%%s.%%N)" >>%q; sleep 1.5; echo "e $(date +%%s.%%N)" >>%q\n' "$S/spans" "$S/spans" >"$S/bin/tests/slow.test.sh"
-RUN_TESTS_ROOT="$S" bash "$RUN" -j 1 >"$S/a.out" 2>&1 & a=$!
+RUN_TESTS_ROOT="$S" bash "$RUN" --all -j 1 >"$S/a.out" 2>&1 & a=$!
 sleep 0.5
-RUN_TESTS_ROOT="$S" bash "$RUN" -j 1 >"$S/b.out" 2>&1 & b=$!
+RUN_TESTS_ROOT="$S" bash "$RUN" --all -j 1 >"$S/b.out" 2>&1 & b=$!
 wait $a $b
 is  'two full runs are serialised' "$(awk '{print $1}' "$S/spans" | paste -sd ' ')" 's e s e'
 has 'the second run says who holds the lock' "$(cat "$S/b.out")" '^waiting for the suite lock held by pid [0-9]+'
 exec 9>>"$RUN_TESTS_LOCK"; flock -n 9; echo "pid $$ T505-test" >"$RUN_TESTS_LOCK"
 out=$(RUN_TESTS_ROOT="$S" timeout 10 bash "$RUN" --only '*slow*' 2>&1)
 is  '--only run is not blocked by the lock' "$(tail -1 <<<"$out" | grep -cE '^PASS 1/1 files')" 1
-out=$(RUN_TESTS_ROOT="$S" timeout 10 bash "$RUN" --no-wait 2>&1); rc=$?
+out=$(RUN_TESTS_ROOT="$S" timeout 10 bash "$RUN" --all --no-wait 2>&1); rc=$?
 is  '--no-wait full run exits 75 while held' "$rc" 75
 has '--no-wait names the holder' "$out" 'T505-test'
 exec 9>&-
@@ -167,7 +167,7 @@ printf 'echo "$(command -v docker) rc=$(docker ps >/dev/null 2>&1; echo $?) cwd=
 printf 'touch %q\n' "$K/lesson.ran" >"$K/claude/make-lesson/tests/x.test.sh"
 mkdir -p "$R/skills/held/tests"; printf 'held\tfixture pause\n# comment\n' >"$R/bin/tests/paused-skills.txt"
 printf 'touch %q\n' "$K/held.ran" >"$R/skills/held/tests/h.test.sh"
-sk() { RUN_TESTS_ROOT="$R" RUN_TESTS_SKILLS="$K/claude:$R/skills" bash "$RUN" -j 2 "$@" 2>&1; }
+sk() { RUN_TESTS_ROOT="$R" RUN_TESTS_SKILLS="$K/claude:$R/skills" bash "$RUN" --all -j 2 "$@" 2>&1; }
 out=$(sk)
 is  'skills: a full run without --skills leaves them out' "$(tail -1 <<<"$out" | grep -cE '^PASS 1/1 files')" 1
 is  'skills: no skill test ran without --skills' "$(test -e "$K/dock.out" && echo ran || echo none)" none
@@ -191,7 +191,7 @@ U="$W/su"; mkdir -p "$U/bin/tests/lib"; cp "$(dirname "$RUN")/lib/sudo-shim" "$U
 printf 'echo "path=$(command -v sudo)" >%q\nsudo -n true; echo "deny=$?" >>%q\nSUDO_SHIM_MODE=allow sudo -n true; echo "allow=$?" >>%q\nsudo -n ufw status; echo "rest=$?" >>%q\ncat "$SUDO_SHIM_LOG" >>%q\necho "rootlog=${PC_TEST_ROOT_LOG:-}" >>%q\n' \
   "$U/shim.out" "$U/shim.out" "$U/shim.out" "$U/shim.out" "$U/shim.out" "$U/shim.out" >"$U/bin/tests/shim.test.sh"
 printf '#!/usr/bin/env bash\n# live-sudo: fixture\necho "path=$(command -v sudo)" >%q\necho "rootlog=${PC_TEST_ROOT_LOG:-}" >>%q\n' "$U/live.out" "$U/live.out" >"$U/bin/tests/live.test.sh"
-out=$(bash "$U/bin/tests/run.sh" -j 2 2>&1)
+out=$(bash "$U/bin/tests/run.sh" --all -j 2 2>&1)
 is  'sudo: both files pass' "$(tail -1 <<<"$out" | grep -cE '^PASS 2/2 files')" 1
 has 'selftest: sudo in a test is the run shim' "$(cat "$U/shim.out" 2>/dev/null)" '^path=.*/run-tests\.[A-Za-z0-9]+/sudo/sudo$'
 has 'sudo shim: -n true is denied by default' "$(cat "$U/shim.out" 2>/dev/null)" '^deny=1$'
@@ -207,7 +207,7 @@ has 'a shimmed file gets no root log' "$(cat "$U/shim.out" 2>/dev/null)" '^rootl
 P="$W/tmpres"; mkdir -p "$P/root/bin/tests" "$P/base"
 printf 'd=$(mktemp -d) && touch "$d/x" && echo "$d" >%q\n' "$P/leave.out" >"$P/root/bin/tests/leave-it.test.sh"
 printf 'd=$(mktemp -d) && touch "$d/x" && echo "$d" >%q && %s\n' "$P/killed.out" "$hang" >"$P/root/bin/tests/killed.test.sh"
-out=$(TMPDIR="$P/base" RUN_TESTS_ROOT="$P/root" RUN_TESTS_TIMEOUT=2 bash "$RUN" -j 2 2>&1)
+out=$(TMPDIR="$P/base" RUN_TESTS_ROOT="$P/root" RUN_TESTS_TIMEOUT=2 bash "$RUN" --all -j 2 2>&1)
 has 'tmpdir: the killed test is cut by the timeout' "$out" '^FAIL bin/tests/killed\.test\.sh [0-9.]+ timeout$'
 has 'tmpdir: mktemp lands in a per-file dir under the run root' "$(cat "$P/leave.out" 2>/dev/null)" '/tmpres/base/fleet-tmp\.[A-Za-z0-9]{6}/t\.[A-Za-z0-9]{4}/tmp\.'
 is  'tmpdir: each file gets its own dir' "$([ "$(dirname "$(cat "$P/killed.out")")" != "$(dirname "$(cat "$P/leave.out")")" ] && echo own || echo shared)" own
@@ -312,14 +312,14 @@ hrow() { printf '%s\tbin/tests/%s.test.sh\t%s\t%s\t1.0\t1.0\n' "$(date +%FT%T)" 
 for s in 10 10 100 120 130 110 140; do hrow p120 "$s"; done; hrow p120 999 124; hrow p120 900 1
 for s in 400 400 400; do hrow p400 "$s"; done
 for s in 40 60; do hrow p50 "$s"; done
-out=$(RUN_TESTS_ROOT="$C" bash "$RUN" -j 4 2>&1)
+out=$(RUN_TESTS_ROOT="$C" bash "$RUN" --all -j 4 2>&1)
 has 'caps: p50 120 of the last 5 ok runs -> 240, p50 400 -> 600 (cap)' "$out" '^timeouts raised: 240 s bin/tests/p120\.test\.sh \(p50 120\.0\), 600 s bin/tests/p400\.test\.sh \(p50 400\.0\)$'
 is  'caps: p50 50 and no history keep 170' "$(grep -cE 'p50\.test|none\.test' <<<"$(grep '^timeouts raised' <<<"$out")")" 0
 has 'caps: run passes' "$(tail -1 <<<"$out")" '^PASS 4/4 files'
 D="$W/caps2"; mkdir -p "$D/bin/tests" "$D/state"
 printf 'sleep 3\n' >"$D/bin/tests/known.test.sh"; printf 'sleep 3\n' >"$D/bin/tests/fresh.test.sh"
 for i in 1 2 3; do printf '%s\tbin/tests/known.test.sh\t2.0\t0\t1.0\t0.0\n' "$(date +%FT%T)" >>"$D/state/test-timings-history.tsv"; done
-out=$(RUN_TESTS_ROOT="$D" RUN_TESTS_TIMEOUT=2 bash "$RUN" -j 2 2>&1)
+out=$(RUN_TESTS_ROOT="$D" RUN_TESTS_TIMEOUT=2 bash "$RUN" --all -j 2 2>&1)
 has 'caps: a raised cap (2 x 2 s) lets a 3 s file finish' "$out" '^ok bin/tests/known\.test\.sh [0-9.]+$'
 has 'caps: a file with no history keeps RUN_TESTS_TIMEOUT' "$out" '^FAIL bin/tests/fresh\.test\.sh [0-9.]+ timeout$'
 
@@ -327,11 +327,11 @@ has 'caps: a file with no history keeps RUN_TESTS_TIMEOUT' "$out" '^FAIL bin/tes
 G="$W/quiet"; mkdir -p "$G/bin/tests"
 for b in busy1 busy2; do printf 'touch %q; sleep 1; rm -f %q\n' "$G/on.$b" "$G/on.$b" >"$G/bin/tests/$b.test.sh"; done
 printf 'sleep 0.3; ls %q/on.* >/dev/null 2>&1 && { echo "FAIL ran beside the pool"; exit 1; }; echo alone\n' "$G" >"$G/bin/tests/lonely.test.sh"
-out=$(RUN_TESTS_ROOT="$G" bash "$RUN" -j 3 2>&1)
+out=$(RUN_TESTS_ROOT="$G" bash "$RUN" --all -j 3 2>&1)
 has 'selftest: unlisted lonely stub fails beside the pool' "$out" '^FAIL bin/tests/lonely\.test\.sh [0-9.]+$'
 printf '# fixture\nbin/tests/lonely.test.sh  # fails beside another stub\nbin/tests/stuck.test.sh  # hangs\n' >"$G/bin/tests/quiet-gated.txt"
 echo "$hang" >"$G/bin/tests/stuck.test.sh"
-out=$(RUN_TESTS_ROOT="$G" RUN_TESTS_TIMEOUT=2 bash "$RUN" -j 3 2>&1)
+out=$(RUN_TESTS_ROOT="$G" RUN_TESTS_TIMEOUT=2 bash "$RUN" --all -j 3 2>&1)
 has 'tail: headline counts the quiet-gated files' "$out" '^serial tail: 2 quiet-gated$'
 has 'tail: listed lonely stub passes after the pool' "$out" '^ok bin/tests/lonely\.test\.sh [0-9]+\.[0-9]$'
 is  'tail: runs after every pool file' "$(awk '/^(ok|FAIL) bin\//{print $2}' <<<"$out" | tail -n 2 | sort | paste -sd ' ')" 'bin/tests/lonely.test.sh bin/tests/stuck.test.sh'
@@ -344,14 +344,14 @@ has '--only one quiet-gated file still runs it' "$(tail -1 <<<"$out")" '^PASS 1/
 L="$W/led"; RL="$HARNESS_HOME/log/creative-ci.jsonl"; mkdir -p "$L/bin/tests" "${RL%/*}"; echo '{"seed": 1}' >"$RL"
 LIB="$(cd "$(dirname "$RUN")/../.." && pwd)/skills/gamedev/scripts/ci-lib.sh"
 printf 'source %q; echo "{}" >s.json; ci_log cpp-ci demo true "[]" s.json; echo "$CREATIVE_CI_LOG $(wc -l <"$CREATIVE_CI_LOG")" >%q\n' "$LIB" "$L/own.out" >"$L/bin/tests/own.test.sh"
-out=$(RUN_TESTS_ROOT="$L" bash "$RUN" 2>&1); rc=$?
+out=$(RUN_TESTS_ROOT="$L" bash "$RUN" --all 2>&1); rc=$?
 is  'ledger: a ci_log test passes' "$rc" 0
 has 'ledger: its row lands in the run root ledger' "$(cat "$L/own.out" 2>/dev/null)" '/fleet-tmp\.[A-Za-z0-9]{6}/creative-ci\.jsonl 1$'
 is  'ledger: the real ledger is unchanged' "$(cat "$RL")" '{"seed": 1}'
 is  'ledger: no summary copy in the real dir' "$(find "${RL%/*}" -name '*.json' | wc -l)" 0
 has 'ledger: the run ledger is removed at exit' "$(test -e "$(cut -d' ' -f1 "$L/own.out")" && echo left || echo gone)" gone
 printf 'source %q; echo "{}" >s.json; HARNESS_HOME=%q CREATIVE_CI_LOG= ci_log cpp-ci demo true "[]" s.json\n' "$LIB" "$HARNESS_HOME" >"$L/bin/tests/force.test.sh"
-out=$(RUN_TESTS_ROOT="$L" bash "$RUN" 2>&1); rc=$?
+out=$(RUN_TESTS_ROOT="$L" bash "$RUN" --all 2>&1); rc=$?
 is  'ledger: forcing the real path exits 1' "$rc" 1
 has 'ledger: the write is named' "$out" '^run\.sh: tests wrote the real creative ledger \(1 rows, 1 summary copies in '
 has 'ledger: the summary is FAIL though every file passed' "$(tail -1 <<<"$out")" '^FAIL 2/2 files in [0-9]+ s$'
@@ -375,7 +375,7 @@ has 'ledger: and the run passes' "$(tail -1 <<<"$out")" '^PASS 1/1 files'
 R="$W/fails"; mkdir -p "$R/bin/tests" "$R/state/test-fails"; F="$R/state/test-fails/bin__tests__red.test.sh.txt"
 printf 'echo "## 1 brief section"; echo "## Summary"; echo "FAIL red thing"; exit 3\n' >"$R/bin/tests/red.test.sh"; printf 'echo fine\n' >"$R/bin/tests/green.test.sh"
 printf '## %s rc 1 load 1 wall 1.0\n  | FAIL too old\n## %s rc 1 load 1 wall 1.0\n  | FAIL recent\n' "$(date -d '31 days ago' +%FT%T)" "$(date -d '29 days ago' +%FT%T)" >"$F"
-RUN_TESTS_ROOT="$R" bash "$RUN" >/dev/null 2>&1
+RUN_TESTS_ROOT="$R" bash "$RUN" --all >/dev/null 2>&1
 has 'fails: red run appends `## ts rc load wall` then its excerpt as `  | ` lines' "$(tail -n 4 "$F")" '^## 20[0-9-]{8}T[0-9:]{8} rc 3 load [0-9.]+ wall [0-9.]+
   \| ## 1 brief section
   \| ## Summary
@@ -385,32 +385,40 @@ is  'fails: excerpt lines starting `## ` are no records' "$(grep -c '^## ' "$F")
 is  'fails: green file writes nothing' "$(ls "$R/state/test-fails")" bin__tests__red.test.sh.txt
 for i in $(seq -w 1 20); do printf '## %s rc 1 load 1 wall 1.0\n  | FAIL seed %s\n' "$(date -d "$((30 - ${i#0})) days ago" +%FT%T)" "$i"; done >"$F"
 touch -d '31 days ago' "$R/state/test-fails/bin__tests__gone.test.sh.txt"
-RUN_TESTS_ROOT="$R" bash "$RUN" >/dev/null 2>&1
+RUN_TESTS_ROOT="$R" bash "$RUN" --all >/dev/null 2>&1
 is  'fails: 21 reds -> 20 records kept, the oldest seed dropped' "$(grep -c '^## ' "$F") $(grep -c 'FAIL seed 01$' "$F")" '20 0'
 is  'fails: a file untouched for > 30 days is deleted' "$(ls "$R/state/test-fails")" bin__tests__red.test.sh.txt
 R="$W/tap"; mkdir -p "$R/bin/tests"
 printf 'echo "not ok - x"; for i in 1 2 3 4 5 6 7 8 9; do echo "ok - $i"; done; exit 1\n' >"$R/bin/tests/tap.test.sh"
-RUN_TESTS_ROOT="$R" bash "$RUN" >/dev/null 2>&1
+RUN_TESTS_ROOT="$R" bash "$RUN" --all >/dev/null 2>&1
 is  'fails: a TAP `not ok` line is kept in the record' "$(grep -c '^  | not ok - x$' "$R/state/test-fails/bin__tests__tap.test.sh.txt" 2>/dev/null)" 1
 
 # TSP-058: a red `# owner-data` file prints OWNER lines, counts as ok and leaves rc alone.
 O=$(mktemp -d "$W/od.XXXX"); mkdir -p "$O/bin/tests"; printf 'echo fine\n' >"$O/bin/tests/pass.test.sh"
 printf '#!/bin/sh\n# owner-data: fixture\necho "FAIL index over the cap: chars 6473 > 6000"; exit 1\n' >"$O/bin/tests/od.test.sh"
-out=$(RUN_TESTS_ROOT="$O" bash "$RUN" 2>&1); rc=$?
+out=$(RUN_TESTS_ROOT="$O" bash "$RUN" --all 2>&1); rc=$?
 is  'owner-data: rc 0' "$rc" 0
 has 'owner-data: OWNER line names file and message' "$out" '^OWNER bin/tests/od\.test\.sh: FAIL index over the cap: chars 6473 > 6000$'
 has 'owner-data: summary counts it apart' "$(tail -1 <<<"$out")" '^PASS 2/2 files in [0-9]+ s, owner-data 1$'
-printf 'exit 1\n' >"$O/bin/tests/red.test.sh"; out=$(RUN_TESTS_ROOT="$O" bash "$RUN" 2>&1); rc=$?
+printf 'exit 1\n' >"$O/bin/tests/red.test.sh"; out=$(RUN_TESTS_ROOT="$O" bash "$RUN" --all 2>&1); rc=$?
 is  'owner-data: a real red beside it still fails the run' "$rc $(tail -1 <<<"$out" | grep -cE '^FAIL 2/3 files in [0-9]+ s, owner-data 1$')" '1 1'
 
 # Clean env (T1514): a file starts from an allow-list, so a caller's exported fleet config never reaches it.
 E="$W/envc"; mkdir -p "$E/bin/tests"
 printf '[ -z "${PLANTED_LEAK+x}${HARNESS_BRAND+x}${BOOT_CHECK_ENVS+x}${MOODLE_ENVS_DIR+x}" ] || { echo "FAIL caller env leaked"; exit 1; }\nenv | cut -d= -f1 | sort >%q\n' "$E/vars" >"$E/bin/tests/env.test.sh"
-out=$(PLANTED_LEAK=1 HARNESS_BRAND=leak BOOT_CHECK_ENVS=leak MOODLE_ENVS_DIR=/leak RUN_TESTS_ROOT="$E" bash "$RUN" 2>&1); rc=$?
+out=$(PLANTED_LEAK=1 HARNESS_BRAND=leak BOOT_CHECK_ENVS=leak MOODLE_ENVS_DIR=/leak RUN_TESTS_ROOT="$E" bash "$RUN" --all 2>&1); rc=$?
 is  'clean env: planted caller vars do not reach a file' "$rc $(grep -c 'caller env leaked' <<<"$out")" '0 0'
 for v in PATH HOME TMPDIR SUDO_SHIM_TEST SUDO_SHIM_LOG CREATIVE_CI_LOG RUN_TESTS_ID CI_UNITS; do
   is "clean env: $v is kept" "$(grep -cx "$v" "$E/vars" 2>/dev/null)" 1
 done
+
+# Bare: lists the tests that name the changed files, runs nothing.
+B="$W/bare"; mkdir -p "$B/bin/tests" "$B/lib"; cp "$(dirname "$RUN")/../../lib/covering.py" "$B/lib/"
+printf 'touch %q # reads bin/widget\n' "$B/ran" >"$B/bin/tests/uses.test.sh"; touch "$B/bin/widget" "$B/bin/lonely"
+git -C "$B" init -q; git -C "$B" add -A; git -C "$B" -c user.name=t -c user.email=t@t commit -qm base; echo x | tee "$B/bin/widget" >"$B/bin/lonely"
+out=$(RUN_TESTS_ROOT="$B" RUN_TESTS_SKILLS="$B/none" bash "$RUN" 2>&1); rc=$?
+is  'bare: rc 0, the test of the changed file, the file without one, nothing run' "$rc|$(head -2 <<<"$out" | paste -sd'|')|$(test -e "$B/ran" && echo ran || echo none)" \
+  '0|bin/widget: bin/tests/uses.test.sh|no test names: bin/lonely|none'
 
 [ $fail = 0 ] && echo "run-sh.test.sh: all green" || echo "run-sh.test.sh: FAILURES"
 exit $fail

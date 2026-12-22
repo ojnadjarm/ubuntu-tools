@@ -1,79 +1,135 @@
 #!/usr/bin/env bash
-# tier-nightly — the change-tier safety net (T1399): what tiered tickets skipped runs once a night on a quiet machine.
+# tier-nightly — at night every project of ours that changed since its last green night runs its own full suite, one after the other.
 set -uo pipefail
 BIN="$(dirname "$(readlink -f "$0")")"
-REPO="${TIER_MOOBLOX:-$HOME/projects/personal/mooblox}"
-LOGS="${XDG_STATE_HOME:-$HOME/.local/state}/moodle-harness/logs"
+REPOS="${TIER_REPOS:-$HOME/projects/personal/* $HOME/moodle-harness}"
+ENVS="${TIER_ENVS:-$HOME/moodle-envs}"
 MCI="${TIER_MCI:-$HOME/.claude/skills/moodle-ci/scripts/mci}"
+GUT="${TIER_GUT:-$HOME/.claude/skills/gamedev/scripts/godot-test.sh}"
 STATE="${TIER_STATE:-$HOME/agents/state/tier-nightly}"
 OUTDIR="${TIER_LOGDIR:-$HOME/agents/log/tier-nightly}"
 NEVER="${TIER_NEVER:-$("$BIN/protected" entries path | paste -sd' ')}"
+owner() { git -C "$1" remote get-url origin 2>/dev/null | sed -E 's#^.*[:/]([^/]+)/[^/]+$#\1#'; }
+ME="${TIER_OWNER:-$(owner "$BIN")}"
 
+DRY=
 case "${1:-}" in
-  -h|--help) cat <<EOF
-usage: tier-nightly    one pass, after ci-window --quiet (load < 4, no fleet CI unit active):
-  1. Mooblox HEAD ($REPO, a git archive in a temp dir, npm ci): npm test; a red run reruns once:
-     green then = noise, row 0; red again = row red, or skip when other cgroups kept this one off the CPU >= ${TIER_STALL_PCT:-10} % of the rerun (PSI full, TIER_STALL_PCT; T2353)
-  2. mci full on every Moodle plugin with an mci log (<log>.plugin) newer than the last pass (first pass: 24 h);
-     never under: $NEVER
-The fleet suite is fleet-ci-daily's (02:10). Output: $OUTDIR/<date>.txt; exit 1 when any row is red, so the
-failed unit reaches pc failures and the 08:00 digest (no push of its own).
-EOF
+  -h|--help) cat <<EOH
+usage: tier-nightly [--dry-run]    --dry-run: only say what tonight would run
+  Projects: the git repos in $REPOS whose origin is ours or that have none, at HEAD in a temp copy;
+  and the plugins that live only in a Moodle env under $ENVS. Never: $NEVER
+  Changed: HEAD (or the plugin's files) differs from the last green night in $STATE; a red one runs again the next night.
+  Suites: each Moodle plugin mci full, in the env whose copy equals HEAD; package.json npm ci + npm test;
+  tests/run.sh, else test.sh, else tests/*.test.sh; Godot tests/run_tests.tscn, else GUT in test/. A red suite runs once more.
+  A project with its own <name>-ci-daily, and ~/agents (fleet-ci-daily), are left to those.
+The last line names what ran, what is red and what has no suite; the 08:00 digest repeats it. Output: $OUTDIR/<date>.txt; exit 1 when red.
+EOH
      exit 0;;
+  --dry-run) DRY=1;;
   "") ;;
   *) echo "tier-nightly: unknown argument $1 (see --help)" >&2; exit 2;;
 esac
 
-mkdir -p "$STATE" "$OUTDIR"
-exec > >(tee -a "$OUTDIR/$(date +%F).txt") 2>&1
-echo "tier-nightly $(date '+%F %T')"
-"$BIN/ci-window" --quiet
-PSI="${TIER_PSI:-/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/cpu.pressure}" STALL="${TIER_STALL_PCT:-10}"
-rows=() red=0
-row() { rows+=("$(printf '%-44s %-4s %5s s' "$1" "$2" "$3")"); [ "$2" = 0 ] || [ "$2" = skip ] || red=$((red + 1)); }
-timed() { local t0=$SECONDS; "${@:2}"; local rc=$?; row "$1" "$rc" $((SECONDS - t0)); return "$rc"; }
-cpu_waited() { awk '/^full/ {sub("total=", "", $5); print $5; f = 1} END {if (!f) print 0}' "$PSI" 2>/dev/null || echo 0; }
-# confirm NAME CMD...: a red row reruns once (T2353); verdict 0 = green again (noise), skip = red again while other cgroups held all its tasks off the CPU (PSI full, not its own pool) >= STALL % of the rerun, else 1.
-confirm() {
-  local w0 t0 rc pct
-  echo "tier-nightly: $1 red, rerun to confirm"
-  w0=$(cpu_waited) t0=$(date +%s%N)
-  "${@:2}"; rc=$?
-  pct=$(( ($(cpu_waited) - w0) * 100000 / ($(date +%s%N) - t0 + 1) ))
-  if [ "$rc" = 0 ]; then verdict=0; echo "tier-nightly: $1 green on the rerun: machine noise, not a regression"
-  elif [ "$pct" -ge "$STALL" ]; then verdict=skip; echo "tier-nightly: $1 not judged, red again while waiting for CPU $pct % of the rerun"
-  else verdict=1; echo "tier-nightly: $1 red again (CPU wait $pct %): a real regression"; fi
-}
-# keep N PATTERN: the last N lines plus every line matching PATTERN.
-keep() { awk -v n="$1" -v p="$2" '{l[NR] = $0} END {for (i = 1; i <= NR; i++) if (i > NR - n || l[i] ~ p) print l[i]}'; }
-vitest() { (set -o pipefail; cd "$tmp/client" && nice -n 19 npm test 2>&1 | keep 5 '(^| )(FAIL|×) '); }
-
-if git -C "$REPO" rev-parse --verify -q HEAD >/dev/null 2>&1; then
-  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-  head=$(git -C "$REPO" rev-parse --short HEAD)
-  git -C "$REPO" archive HEAD | tar -x -C "$tmp"
-  if timed "mooblox $head npm ci" bash -c "cd '$tmp/client' && nice -n 19 npm ci --prefer-offline --no-audit --no-fund >/dev/null"; then
-    t0=$SECONDS
-    vitest; rc=$?
-    [ "$rc" = 0 ] || { confirm "npm test" vitest; rc=$verdict; }
-    row "mooblox $head npm test" "$rc" $((SECONDS - t0))
-  fi
-  rm -rf "$tmp"
-else
-  echo "tier-nightly: no git repo at $REPO; Mooblox skipped"
+if [ -z "$DRY" ]; then
+  mkdir -p "$STATE" "$OUTDIR"
+  exec > >(tee -a "$OUTDIR/$(date +%F).txt") 2>&1
+  echo "tier-nightly $(date '+%F %T')"
+  "$BIN/ci-window" --quiet
 fi
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+start=$(date +%s) since=$(( $(date +%s) - 86400 ))
+[ -f "$STATE/last" ] && since=$(stat -c %Y "$STATE/last")
+export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)/@playwright/mcp/node_modules}"
+rows=() ran=() reds=() none=() dirty=()
 
-since=(-mmin -1440); [ -f "$STATE/last" ] && since=(-newer "$STATE/last")
-mapfile -t plugins < <(find "$LOGS" -mindepth 2 -maxdepth 2 -name 'mci-*.log.plugin' "${since[@]}" -exec cat {} + 2>/dev/null | sort -u)
-for p in "${plugins[@]}"; do
-  [ -d "$p" ] || continue
-  skip=0; for n in $NEVER; do case "$p/" in "$n"/*) skip=1;; esac; done
-  [ "$skip" = 1 ] && { echo "tier-nightly: never $p"; continue; }
-  timed "mci full $p" bash -c "set -o pipefail; '$MCI' full '$p' | tail -3"
+never() { local n; for n in $NEVER; do case "$(realpath "$1")/" in "$n"/*) return 0;; esac; done; return 1; }
+# changed NAME FINGERPRINT TIME: against its last green night, else against the last pass.
+changed() { if [ -f "$STATE/$1" ]; then [ "$(<"$STATE/$1")" != "$2" ]; else [ "$3" -gt "$since" ]; fi; }
+component() { sed -nE "s/^.*\\\$plugin->component *= *['\"]([a-z0-9_]+)['\"].*/\1/p" "$1/version.php" 2>/dev/null | head -1; }
+files() { find "$1" \( -name .git -o -name node_modules \) -prune -o -type f "${@:2}"; }
+# same SRC DIR: every file of SRC is in DIR with the same content.
+same() { (cd "$1" && files . -print0 | xargs -0 sha256sum) | (cd "$2" && sha256sum -c --status 2>/dev/null); }
+# suite PROJECT LABEL DIR COMMAND: one row; a red suite runs once more, alone.
+suite() {
+  local rc t0=$SECONDS log="$tmp/out"
+  ran+=("$1 ($2)")
+  [ -n "$DRY" ] && { echo "would run: $1: $2 [$3]"; return; }
+  echo "== $1: $2"
+  for _ in 1 2; do
+    (cd "$3" && nice -n 19 bash -c "$4") >"$log" 2>&1 </dev/null; rc=$?
+    [ "$rc" = 0 ] && break
+    grep -E '(^|[ \t])(FAIL|FAILED|not ok|×|✖|✗)|^== ' "$log" | head -40
+  done
+  tail -n 5 "$log"
+  rows+=("$(printf '%-52s %-4s %5s s' "$1: $2" "$rc" $((SECONDS - t0)))")
+  [ "$rc" = 0 ] || { reds+=("$1 ($2)"); ok=; }
+}
+# finish NAME FINGERPRINT: a green project rests until it changes again.
+finish() { [ -n "$DRY" ] || { [ -n "$ok" ] && echo "$2" || echo red; } >"$STATE/$1"; }
+
+# The plugins in the dev envs: "component<TAB>dir".
+plugins=$(for w in "$ENVS"/*/www; do
+  [ -d "$w" ] && ! never "$w" || continue
+  git -C "$w" ls-files -o --directory --exclude-standard 2>/dev/null | while read -r d; do
+    c=$(component "$w/${d%/}"); [ -z "$c" ] || printf '%s\t%s\n' "$c" "$w/${d%/}"
+  done
+done)
+
+project() {
+  local r=$1 name=${1##*/} head src d c e n=${#ran[@]} ok=1
+  head=$(git -C "$r" rev-parse HEAD)
+  [ -z "$(cd "$r" && git diff --name-only --diff-filter=d -z HEAD | xargs -0 -r -I{} find {} -newermt "@$since")" ] || dirty+=("$name")
+  src="$tmp/$name"; mkdir "$src"; git -C "$r" archive HEAD | tar -x -C "$src"
+  while read -r d; do
+    d=${d%/version.php} c=$(component "$d"); [ -n "$c" ] || continue
+    sources+=" $c "
+    [ -n "$go" ] || continue
+    e=$(awk -F'\t' -v c="$c" '$1 == c { print $2 }' <<<"$plugins" | while read -r e; do same "$d" "$e" && { echo "$e"; break; }; done)
+    if [ -n "$e" ]; then suite "$name" "mci full $c" "$e" "'$MCI' full ."
+    else suite "$name" "mci full $c, style only: no env has HEAD" "$d" "'$MCI' full ."; fi
+  done < <(find "$src" -maxdepth 4 -name version.php)
+  [ -n "$go" ] || { rm -rf "$src"; return; }
+  while read -r d; do
+    d=${d%/package.json}; jq -e .scripts.test "$d/package.json" >/dev/null 2>&1 || continue
+    c=${d#"$src"}; suite "$name" "npm test${c:+ in ${c#/}}" "$d" 'npm ci --prefer-offline --no-audit --no-fund && npm test'
+  done < <(find "$src" -maxdepth 2 -name package.json)
+  while read -r d; do
+    d=${d%/project.godot}
+    if [ -f "$d/tests/run_tests.tscn" ]; then
+      suite "$name" 'Godot tests' "$d" 'godot --headless --path . --import >/dev/null 2>&1; godot --headless --audio-driver Dummy --path . res://tests/run_tests.tscn'
+    elif [ -d "$d/test" ]; then suite "$name" 'Godot GUT' "$d" "'$GUT' --all ."; fi
+  done < <(find "$src" -maxdepth 3 -name project.godot)
+  if [ -f "$src/tests/run.sh" ]; then suite "$name" tests/run.sh "$src" 'bash tests/run.sh'
+  elif [ -f "$src/test.sh" ]; then suite "$name" test.sh "$src" 'bash test.sh'
+  elif compgen -G "$src/tests/*.test.sh" >/dev/null; then suite "$name" 'tests/*.test.sh' "$src" 'r=0; for t in tests/*.test.sh; do bash "$t" || r=1; done; exit $r'; fi
+  [ "${#ran[@]}" -gt "$n" ] || none+=("$name")
+  finish "$name" "$head"
+  rm -rf "$src"
+}
+
+sources=
+for r in $REPOS; do
+  git -C "$r" rev-parse -q --verify HEAD >/dev/null 2>&1 && ! never "$r" || continue
+  o=$(owner "$r"); [ -z "$o" ] || [ "$o" = "$ME" ] || continue
+  [ ! -x "$BIN/${r##*/}-ci-daily" ] || continue
+  go=; changed "${r##*/}" "$(git -C "$r" rev-parse HEAD)" "$(git -C "$r" log -1 --format=%ct)" && go=1
+  project "$r"
 done
-[ "${#plugins[@]}" -gt 0 ] || echo "tier-nightly: no mci run since the last pass"
-touch "$STATE/last"
+while IFS=$'\t' read -r c d; do
+  [ -n "$c" ] && [[ $sources != *" $c "* ]] || continue
+  fp=$(cd "$d" && files . -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-40)
+  [[ ${seen:-} != *"$c$fp"* ]] || continue
+  name="$c-$(cut -d/ -f1 <<<"${d#"$ENVS"/}")"
+  changed "$name" "$fp" "$(files "$d" -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" || continue
+  seen+=" $c$fp" ok=1
+  suite "$name" 'mci full' "$d" "'$MCI' full ."
+  finish "$name" "$fp"
+done <<<"$plugins"
 
-printf '%s\n' "${rows[@]}"
-echo "tier-nightly: $([ "$red" = 0 ] && echo PASS || echo FAIL) $red/${#rows[@]} rows red"
-[ "$red" = 0 ]
+list() { [ $# = 0 ] && echo none && return; printf '%s' "$1"; [ $# = 1 ] || printf ', %s' "${@:2}"; }
+verdict=PASS; [ "${#reds[@]}" = 0 ] || verdict=FAIL; [ -z "$DRY" ] || verdict='dry run'
+line="tier-nightly: $verdict · ran: $(list "${ran[@]}") · red: $(list "${reds[@]}") · no suite: $(list "${none[@]}")"
+[ "${#dirty[@]}" = 0 ] || line+=" · not committed, so not tested: $(list "${dirty[@]}")"
+[ -n "$DRY" ] || { touch -d "@$start" "$STATE/last"; printf '%s\n' "${rows[@]}"; }
+echo "$line"
+[ "${#reds[@]}" = 0 ]

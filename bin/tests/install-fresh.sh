@@ -124,7 +124,7 @@ for v in "${VERSIONS[@]}"; do
     so="${SUITE_OUT%.txt}-$v.txt"
     mkdir -p "$(dirname "$so")"
     vb=; [ "$gd" = 1 ] && vb="export VCPKG_BINARY_SOURCES='clear;files,/opt/vcpkg-archives,read'; "
-    X "${vb}export FLEET_FRESH=1; ~/agents/bin/tests/run.sh -j 4 $SKILLS ${SUITE_ONLY:+--only '$SUITE_ONLY'} 2>&1" >"$so.log"
+    X "${vb}export FLEET_FRESH=1; ~/agents/bin/tests/run.sh -j 4 $SKILLS $([ -n "$SUITE_ONLY" ] && echo "--only '$SUITE_ONLY'" || echo --all) 2>&1" >"$so.log"
     { tail -n 1 "$so.log"
       [ -n "$SKILLS" ] && awk '/^SKIP host-only skills\// || $1 ~ /^(ok|FAIL)$/ && $2 ~ /^skills\// { t++; if ($1 != "FAIL") g++ } END { printf "skills %d/%d pass-or-skip\n", g, t }' "$so.log"
       grep -E '^FAIL (bin|hooks|adapters|dashboard|skills)/' "$so.log" | sort -k2 | while read -r _ f rest; do

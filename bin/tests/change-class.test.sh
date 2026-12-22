@@ -50,7 +50,12 @@ is 'moodle bump + db/upgrade.php: schema' "$(cls --repo "$P")" schema
 reset "$P"; sed -i 's/version = 1;/version = 2;/' "$P/version.php"; echo '<?php $tasks = [];' >"$P/db/tasks.php"
 is 'moodle bump + db/tasks.php: schema' "$(cls --repo "$P")" schema
 reset "$P"; echo x >"$P/notes.bin"
-is 'moodle untracked unknown file: full' "$(cls --repo "$P")" full
+is 'moodle file no rule knows: unknown, no whole suite asked' "$(cls --repo "$P"; "$BIN/change-class" --repo "$P" | grep -cE 'full|^no test names: notes.bin$')" $'unknown\n1'
+echo '<?php // x' >"$P/lib.php"
+is 'moodle unknown file beside lib.php: logic' "$(cls --repo "$P")" logic
+reset "$P"; mkdir -p "$P/tests"; echo '<?php // classes/a.php' >"$P/tests/a_test.php"; git -C "$P" add -A; git -C "$P" commit -qm test; echo '<?php // b' >"$P/classes/a.php"
+is 'the test of a changed class is named' "$("$BIN/change-class" --repo "$P" | sed -n 's/^tests: //p')" tests/a_test.php
+git -C "$P" checkout -q -- .
 reset "$P"; echo "<?php \$string['b'] = 'Ok';" >"$P/lang/en/local_x.php"
 is '--at-least engine raises docs' "$(cls --repo "$P" --at-least engine)" engine
 is '--at-least docs never lowers logic' "$(echo '<?php //' >"$P/lib.php"; cls --repo "$P" --at-least docs)" logic
@@ -94,6 +99,6 @@ reset "$M"; echo "<?php \$string['go'] = 'Play';" >"$M/moodle/local/mooblox/lang
 is 'mooblox Moodle lang string from the repo root: docs' "$(cls --repo "$M")" docs
 is 'mooblox plugin dir uses the Moodle default: docs' "$("$BIN/change-class" --repo "$M/moodle/local/mooblox" | grep -c '^class: docs$\|rules: moodle default' )" 2
 
-is 'not a git repo: full' "$(mkdir -p "$T/plain"; cls --repo "$T/plain")" full
+is 'not a git repo: unknown' "$(mkdir -p "$T/plain"; cls --repo "$T/plain")" unknown
 "$BIN/change-class" --at-least huge >/dev/null 2>&1; is 'bad --at-least: rc 2' $? 2
 exit $bad

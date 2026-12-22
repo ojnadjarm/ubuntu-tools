@@ -796,10 +796,9 @@ t "tests: a new failure in a selected file is still not verified (rc 5)"
 printf 'bad\n' >"$SH/agents/bin/widget"; out="$(sr tests FS after)"; rc=$?; printf 'good\n' >"$SH/agents/bin/widget"
 { [ "$rc" = 5 ] && [ ! -f "$SB/FS/VERIFIED" ] && grep -q 'widget lost good' <<<"$out"; } && ok || no "rc=$rc $out"
 
-t "tests: a touched file no test names falls back to its area's whole suite"
-: >"$WORK/ran"; sr backup FL "$SH/agents/bin/lonely" >/dev/null; sr tests FL before >/dev/null
-{ [ "$(wc -l <"$WORK/ran")" = 4 ] && [ "$(jq -c '.cmds' "$SB/FL/tests.before.json")" = '["bash agents/bin/tests/run.sh"]' ] &&
-  [ "$(jq '.files' "$SB/FL/tests.before.json")" = 4 ]; } && ok || no "ran $(wc -l <"$WORK/ran"): $(cat "$SB/FL/tests.before.json")"
+t "tests: a touched file no test names runs nothing and is named"
+: >"$WORK/ran"; sr backup FL "$SH/agents/bin/lonely" >/dev/null; out="$(sr tests FL before)"
+{ [ ! -s "$WORK/ran" ] && [ "$(jq -c '.cmds' "$SB/FL/tests.before.json")" = '[]' ] && grep -q 'no test names bin/lonely' <<<"$out"; } && ok || no "ran $(wc -l <"$WORK/ran"): $(cat "$SB/FL/tests.before.json")"
 
 t "finish: the report names how many test files each verified fix ran"
 sr tests FS after >/dev/null; RS="$SH/agent-work/code-review/runs/2026-09-26-060000"; mkdir -p "$RS"

@@ -33,11 +33,10 @@ DATE = os.environ.get('CR_DATE') or dt.date.today().isoformat()
 NOW = float(os.environ.get('CR_NOW') or time.time())
 UNUSED_DAYS = 28
 
-AREAS = [  # key, paths under HOME, test commands (run from HOME)
-    ('bin', ['agents/bin'], ['bash agents/bin/tests/run.sh']),
-    ('dashboard', ['agents/dashboard'],
-     ['cd agents/dashboard && python3 -m pytest tests -q', 'cd agents/dashboard && node tests/test_pronunciation_page.js']),
-    ('plumbing', ['agents/hooks', 'agents/eye-relay', 'agents/adapters', 'agents/units'], ['bash agents/bin/tests/run.sh']),
+AREAS = [  # key, paths under HOME, lint (run from HOME); the tests are those that name the changed file (fixes.gate)
+    ('bin', ['agents/bin'], []),
+    ('dashboard', ['agents/dashboard'], []),
+    ('plumbing', ['agents/hooks', 'agents/eye-relay', 'agents/adapters', 'agents/units'], []),
     ('skills', ['.claude/skills'], ['code-review lint skills']),
     ('guides', ['agents/KB/guides'], ['code-review lint guides']),
 ]

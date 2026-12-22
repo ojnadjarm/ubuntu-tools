@@ -1,4 +1,4 @@
-# change-class rules for ~/agents (T1399): <glob> <class>, first match wins; unmatched files are class full.
+# change-class rules for ~/agents (T1399): <glob> <class>, first match wins; unmatched files are class unknown.
 *.md docs
 .change-classes docs
 KB/* docs
@@ -12,4 +12,4 @@ skills/* logic
 checks none nothing changed
 checks docs none beyond a read-back
 checks logic bash bin/tests/run.sh --only <the changed tests>; the full suite runs nightly (fleet-ci-daily 02:10)
-checks full bash bin/tests/run.sh (class unknown)
+checks unknown the tests below, if any

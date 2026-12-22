@@ -201,7 +201,7 @@ const fixPrompt = (f, area) => `${head}\n\nFIX LANE for finding ${f.id} (confirm
   `\`code-review retire <old path> --id ${f.id} --why superseded --by <replacement> --proof ${A.run_dir}/${f.id}-proof.txt\`. Otherwise queue it.\n` +
   `3. \`code-review claim ${f.id} <paths>\` (rc 3 = status skipped).\n` +
   `4. \`code-review backup ${f.id} <paths, including files you will create and guides you will correct>\`.\n` +
-  `5. \`code-review tests ${f.id} before\` (the baseline; it runs the area tests one lane at a time).\n` +
+  `5. \`code-review tests ${f.id} before\` (the baseline; it runs the tests that name the file, one lane at a time).\n` +
   `6. Write the failing test or reproduction first (in the area's tests dir when it has one) and show it fails.\n` +
   `7. Make the minimal fix; your test passes. Never delete, move or empty a file or skill here: removal is only done by ` +
   `\`code-review retire\`, and the verify step refuses deletions.\n` +
@@ -219,7 +219,7 @@ const retirePrompt = f => `${head}\n\nRETIRE LANE for finding ${f.id} (confirmed
   `${f.replacement ? ` --by ${f.replacement} --proof ${A.run_dir}/${f.id}-proof.txt` : ''} --check\`. rc 4 prints why it stays: return status kept with that reason.\n` +
   `3. Otherwise run the same command without --check; it copies the item to backups/retired/${A.date}/, removes it and prints the ` +
   `one-line restore command. Never rm anything yourself.\n` +
-  `4. Run the area tests; if anything that passed before now fails, run the restore command and return reverted.\n` +
+  `4. Run the tests that name the item; if anything that passed before now fails, run the restore command and return reverted.\n` +
   `5. Remove the item from any guide index line that lists it (${A.home}/agents/KB/guides/INDEX.md) only if one exists.\n` +
   `Return status (retired | kept | reverted), restore (the exact line), note.`
 
