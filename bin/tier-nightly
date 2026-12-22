@@ -47,8 +47,8 @@ never() { local n; for n in $NEVER; do case "$(realpath "$1")/" in "$n"/*) retur
 changed() { if [ -f "$STATE/$1" ]; then [ "$(<"$STATE/$1")" != "$2" ]; else [ "$3" -gt "$since" ]; fi; }
 component() { sed -nE "s/^.*\\\$plugin->component *= *['\"]([a-z0-9_]+)['\"].*/\1/p" "$1/version.php" 2>/dev/null | head -1; }
 files() { find "$1" \( -name .git -o -name node_modules \) -prune -o -type f "${@:2}"; }
-# same SRC DIR: every file of SRC is in DIR with the same content.
-same() { (cd "$1" && files . -print0 | xargs -0 sha256sum) | (cd "$2" && sha256sum -c --status 2>/dev/null); }
+# same SRC DIR: every file of SRC is in DIR with the same content; notes (*.md) do not count.
+same() { (cd "$1" && files . ! -name '*.md' -print0 | xargs -0 sha256sum) | (cd "$2" && sha256sum -c --status >/dev/null 2>&1); }
 # suite PROJECT LABEL DIR COMMAND: one row; a red suite runs once more, alone.
 suite() {
   local rc t0=$SECONDS log="$tmp/out"

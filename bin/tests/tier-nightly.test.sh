@@ -15,13 +15,13 @@ plugin() { mkdir -p "$1"; echo "<?php \$plugin->component = '$2';" >"$1/version.
 
 mkdir -p "$P/web/client" "$P/shell/tests" "$P/game/play/test" "$P/bare" "$P/theirs"
 echo '{"scripts":{"test":"x"}}' | tee "$P/web/client/package.json" "$P/theirs/package.json" >/dev/null
-plugin "$P/web/moodle/local/w" local_w; plugin "$P/stale" local_s
+plugin "$P/web/moodle/local/w" local_w; plugin "$P/stale" local_s; echo new >"$P/stale/notinenv.php"; echo notes >"$P/web/moodle/local/w/CLAUDE.md"
 echo 'echo ran >>"$CALLS"' >"$P/shell/tests/a.test.sh"; touch "$P/game/play/project.godot" "$P/game/play/test/test_a.gd" "$P/bare/README.md"
 for r in web shell game bare theirs stale; do repo "$P/$r"; done
 git -C "$P/theirs" remote add origin git@example.com:someone/theirs.git; git -C "$P/web" remote add origin git@example.com:me/web.git
 git -C "$W" init -q; echo core >"$W/local/readme.txt"; git -C "$W" add local/readme.txt; git -C "$W" commit -qm core
 git -C "$T/envs/acme/www" init -q; plugin "$T/envs/acme/www/local/v" local_v
-cp -r "$P/web/moodle/local/w" "$W/local/w"; plugin "$W/local/s" local_s; echo old >"$W/local/s/lib.php"; echo '//' >>"$W/local/s/version.php"
+cp -r "$P/web/moodle/local/w" "$W/local/w"; echo 'older notes' >"$W/local/w/CLAUDE.md"; plugin "$W/local/s" local_s; echo old >"$W/local/s/lib.php"; echo '//' >>"$W/local/s/version.php"
 plugin "$W/local/only" local_only; plugin "$W/local/quiet" local_quiet; touch -d '3 days ago' "$W/local/quiet/version.php"
 
 run() { : >"$T/calls"; env PATH="$T/bin:$PATH" HOME="$T/home" CALLS="$T/calls" CI_UNITS= CI_LOADAVG="$T/loadavg" CI_QUIET_EVERY=1 TIER_REPOS="$P/*" \
