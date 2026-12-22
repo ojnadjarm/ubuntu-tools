@@ -154,6 +154,16 @@ class ListenerCache(unittest.TestCase):
 LINK = "https://%s:8474/FAKESECRETTOKEN/" % HOST
 
 
+OWNER_LOGIN = "owner@example.com"
+
+
+def owner(login=OWNER_LOGIN, ip="127.0.0.1"):
+    """A request through the tailnet front, signed in as login."""
+    h = Fake(ip)
+    h.headers = {"Tailscale-User-Login": login}
+    return h
+
+
 class Fake:
     """Handler stand-in: records the response of a route."""
 
@@ -201,23 +211,28 @@ class FinanceTile(unittest.TestCase):
         for ip in ("192.168.50.20", "::ffff:192.168.50.20", "10.0.0.5", "172.17.0.2", "fe80::1"):
             self.assertFalse(S.trusted(ip), ip)
 
-    def test_resolver_redirects_trusted_and_refuses_lan(self):
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"CHAT_OWNER_LOGIN": OWNER_LOGIN})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_resolver_redirects_the_owner_only(self):
         with mock.patch.object(S, "run", return_value=LINK + "\n") as cli:
-            ok, lan = Fake("100.100.1.2"), Fake("192.168.50.20")
-            S.secret_route(ok, "/finance")
-            S.secret_route(lan, "/finance")
+            ok, other, none, lan = owner(), owner("someone@example.com"), Fake("127.0.0.1"), owner(ip="192.168.50.20")
+            for h in (ok, other, none, lan):
+                S.secret_route(h, "/finance")
         self.assertEqual((ok.code, ok.headers_out["Location"], ok.headers_out["Cache-Control"]), (302, LINK, "no-store"))
-        self.assertEqual((lan.code, lan.headers_out), (403, {}))
+        self.assertEqual([(h.code, h.headers_out) for h in (other, none, lan)], [(403, {})] * 3)
         self.assertEqual(cli.call_count, 1)
 
     def test_resolver_follows_the_cli_each_time(self):
-        h = Fake("127.0.0.1")
+        h = owner()
         with mock.patch.object(S, "run", return_value="https://%s:9999/NEWTOKEN/\n" % HOST):
             S.secret_route(h, "/finance")
         self.assertEqual(h.headers_out["Location"], "https://%s:9999/NEWTOKEN/" % HOST)
 
     def test_resolver_503_when_the_cli_prints_nothing(self):
-        h = Fake("127.0.0.1")
+        h = owner()
         with mock.patch.object(S, "run", return_value=""):
             S.secret_route(h, "/finance")
         self.assertEqual(h.code, 503)

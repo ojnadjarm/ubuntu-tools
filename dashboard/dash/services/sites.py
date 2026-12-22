@@ -247,9 +247,10 @@ def trusted(ip, fwd=None):
 
 
 def secret_route(h, path):
-    """302 to the secret link for a tailnet or local request, 403 for anyone else, 503 when the CLI has no link."""
-    if not trusted(h.client_address[0], h.headers.get("X-Forwarded-For")):
-        return h.send(403, b"tailnet only\n", "text/plain")
+    """302 to the secret link for the owner's own login, 403 for anyone else, 503 when the CLI has no link."""
+    from dash.services.chat import is_owner  # chat imports this module
+    if not is_owner(h):
+        return h.send(403, b"owner only\n", "text/plain")
     link = secret_link(path)
     if not link:
         return h.send(503, b"no link\n", "text/plain")
