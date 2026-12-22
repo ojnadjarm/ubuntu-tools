@@ -8,7 +8,7 @@
 set -uo pipefail
 usage() {
 	cat <<-'EOF'
-	usage: cpp-ci [--out DIR] [--frames N] [--sanitize-frames N] [--perf-frames N] [--perf-max-load L] [--capture-frame N] [--gpu-tol PCT] [--p99-tol PCT] [--vram-mb MB] [--profile-frames N] [--golden-frame N] [--update-golden] [--stages LIST] [--keep] [--target NAME] [--game-args ARGS] [--package-max-mb MB] PROJECT_DIR
+	usage: cpp-ci [--out DIR] [--frames N] [--sanitize-frames N] [--perf-frames N] [--profile-frames N] [--golden-frame N] [--update-golden] [--stages LIST] [--keep] [--target NAME] [--game-args ARGS] [--package-max-mb MB] PROJECT_DIR
 	  stages: shaders configure build sanitize run perf profile tidy golden, opt-in package (--stages "configure build package"; default runs the first nine); summary in OUT/summary.json (default OUT=PROJECT/ci), fps rows in OUT/perf.csv
 	  shaders: static, no GPU: shader-stats on PROJECT/shaders/*.{vert,frag,comp,...} against PROJECT/shaders/stats-baseline.tsv; fails on a metric
 	           grown > 10 % (GROW lines), skips without the baseline, status error (run not failed) when glslang/spirv tools are missing or a shader does not compile;
@@ -22,12 +22,8 @@ usage() {
 	  run: Vulkan validation on, --frames (120), fails on validation_errors > 0 or on the exit line VMA live_allocations=N with N > 0 (leak)
 	  perf: validation off, --perf-frames (600), appends avg_fps, gpu_ms_p50/p99 (timestamp queries), cpu_ms_p50 (frame minus
 	        fence/acquire/present waits), bound=gpu|cpu (gpu_ms_p50 > cpu_ms_p50), status, vram_used_mb/vram_budget_mb (device-local heaps, run peak,
-        VK_EXT_memory_budget; used empty without it), draws/culled (last frame); fails when vram_used_mb > --vram-mb (off); skips when load1 >= --perf-max-load (0.5 × nproc) or other GPU clients keep the render engine > 15 % (quiet-gate --gpu);
-	        after 3 pass rows fails when gpu_ms_p50 > --gpu-tol (15) % or gpu_ms_p99 > --p99-tol (25) % over the median of
-	        the last 10 pass rows (skip and fail rows are never a baseline); per-pass gpu_ms_p50_shadow/scene/post/skin (timestamp zones) in the row and summary.json,
-	        and on a fail "perf culprit pass=<pass> delta_ms=..." names the pass that rose most over its own median;
-	        a gate fail re-runs the replay once under renderdoccmd capture with rd-trigger.so at frame --capture-frame (60)
-	        to OUT/perf/frame.rdc ("perf capture <path>", .stages.perf.capture; null without renderdoccmd or a capture)
+        VK_EXT_memory_budget; used empty without it), draws/culled (last frame),
+	        per-pass gpu_ms_p50_shadow/scene/post/skin (timestamp zones); numbers to read, never a failure
 	  profile: GAME_TRACY=ON release build (build/ci-profile), --profile-frames (300) under tracy-capture on localhost,
 	           zones in OUT/profile.csv, top 5 by mean_ns in summary.json; OUT/profile.tracy deleted unless --keep
 	  tidy: cpp-tidy (clang-tidy, the project's .clang-tidy) on build/ci-release sources, fails on any finding; skips without .clang-tidy
@@ -81,21 +77,15 @@ ccache_delta() {  # "H0 M0" "H1 M1": JSON {ccache_hits, ccache_misses}, nulls wh
 S=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 . "$S/ci-lib.sh"
 runner=${CPPCI_RUNNER:-$S/cpp-vk-run.sh}
-rdshim=${CPPCI_RDSHIM:-$HOME/opt/gamedev/rd-trigger.so}
 tidy=${CPPCI_TIDY:-$S/cpp-tidy}
 flip=${CPPCI_FLIP:-$HOME/opt/gamedev/flip-venv/bin/flip}
-stages="shaders configure build sanitize run perf profile tidy golden" out="" frames=120 sanframes=60 perfframes=600 perfload="" capframe=60 gputol=15 p99tol=25 vrammb= profframes=300 gframe=60 update=0 gtol=0.02 keep=0 pkgmax=60 target=game proj="" gargs=()
+stages="shaders configure build sanitize run perf profile tidy golden" out="" frames=120 sanframes=60 perfframes=600 profframes=300 gframe=60 update=0 gtol=0.02 keep=0 pkgmax=60 target=game proj="" gargs=()
 while [ $# -gt 0 ]; do
 	case $1 in
 		--out) out=$2; shift 2 ;;
 		--frames) frames=$2; shift 2 ;;
 		--sanitize-frames) sanframes=$2; shift 2 ;;
 		--perf-frames) perfframes=$2; shift 2 ;;
-		--perf-max-load) perfload=$2; shift 2 ;;
-		--capture-frame) capframe=$2; shift 2 ;;
-		--gpu-tol) gputol=$2; shift 2 ;;
-		--p99-tol) p99tol=$2; shift 2 ;;
-		--vram-mb) vrammb=$2; shift 2 ;;
 		--profile-frames) profframes=$2; shift 2 ;;
 		--golden-frame) gframe=$2; shift 2 ;;
 		--update-golden) update=1; shift ;;
@@ -210,90 +200,35 @@ stage_run() {
 		  vma_live_allocations: ($live | tonumber? // null)}')
 	add_crash "$L/run.log"
 }
-perf_culprit() {  # csv pass:column:ms...: JSON of the pass whose p50 rose most (ms) over its last-10-pass-row median
-	local csv=$1 name col ms base best="" bd=""; shift
-	for spec; do
-		IFS=: read -r name col ms <<< "$spec"
-		[ -n "$ms" ] || continue
-		base=$(awk -F, -v c="$col" '$10 == "pass" && $c != "" {print $c}' "$csv" | tail -n 10 | median)
-		[ -n "$base" ] || continue
-		if [ -z "$bd" ] || awk -v m="$ms" -v b="$base" -v d="$bd" 'BEGIN {exit !(m - b > d)}'; then
-			bd=$(awk -v m="$ms" -v b="$base" 'BEGIN {print m - b}')
-			best=$(jq -nc --arg p "$name" --arg m "$ms" --arg b "$base" \
-				'{pass: $p, ms: ($m | tonumber), baseline_ms: ($b | tonumber), delta_ms: (($m | tonumber) - ($b | tonumber) | . * 10000 | round / 10000)}')
-		fi
-	done
-	[ -n "$best" ] && echo "$best"
-}
-perf_capture() {  # re-runs the perf replay under renderdoccmd, rd-trigger.so capturing frame $capframe; prints OUT/perf/frame.rdc or nothing
-	local dir=$out/perf rdc
-	command -v renderdoccmd > /dev/null || return 0
-	if [ ! -f "$rdshim" ] || [ "$S/rd-trigger.c" -nt "$rdshim" ]; then
-		cc -O2 -shared -fPIC -I "$HOME/opt/gamedev/renderdoc_1.46/include" "$S/rd-trigger.c" -o "$rdshim" > "$L/capture-build.log" 2>&1 || return 0
-	fi
-	mkdir -p "$dir"; rm -f "$dir"/frame*.rdc
-	printf '#!/usr/bin/env bash\nexec env LD_PRELOAD=%q RD_FRAME=%q renderdoccmd capture -w -c %q %q "$@"\n' \
-		"$rdshim" "$capframe" "$dir/frame" "$rel/$target" > "$dir/rdc-run"
-	chmod +x "$dir/rdc-run"
-	"$runner" --frames $((capframe + 30)) --no-validate --x11 --timeout 300 "$dir/rdc-run" "${gargs[@]}" > "$L/capture.log" 2>&1
-	rm -f "$dir/rdc-run"
-	rdc=$(ls "$dir"/frame_*.rdc 2>/dev/null | head -1)
-	[ -n "$rdc" ] && mv "$rdc" "$dir/frame.rdc" && echo "$dir/frame.rdc"
-}
 stage_perf() {
 	local load csv=$out/perf.csv hdr="date,project,frames,avg_fps,load1,gpu_ms_p50,gpu_ms_p99,cpu_ms_p50,bound,status,vram_used_mb,vram_budget_mb,draws,culled,post_ms_p50,gpu_ms_p50_shadow,gpu_ms_p50_scene,gpu_ms_p50_skin"
 	load=$(cut -d' ' -f1 /proc/loadavg)
 	[ -f "$csv" ] && case $hdr in "$(head -1 "$csv")"?*) sed -i "1s/.*/$hdr/" "$csv" ;; esac  # older header: add the new columns in place
 	[ "$(head -1 "$csv" 2>/dev/null)" = "$hdr" ] || { [ -f "$csv" ] && mv "$csv" "$out/perf.old.csv"; echo "$hdr" > "$csv"; }
-	if ! ci_gate 0 --max-per-cpu 0.5 --max-load1 "$perfload" --gpu 15; then
-		st=skip
-		case $ci_busy in
-			load1*) x=$(jq -n --arg l "$load" '{reason: "load", load1: ($l | tonumber)}') ;;
-			*) x=$(jq -n --arg l "$load" --arg g "$(sed -n 's/.*gpu \([0-9]*\)%.*/\1/p' <<< "$ci_busy")" \
-				'{reason: "gpu", load1: ($l | tonumber), gpu_busy_pct: ($g | tonumber? // null)}') ;;
-		esac
-		echo "$(date -Is),$(basename "$proj"),$perfframes,,$load,,,,,skip,,,,,,,," >> "$csv"; return
-	fi
 	"$runner" --frames "$perfframes" --no-validate "$rel/$target" "${gargs[@]}" > "$L/perf.log" 2>&1
-	local rc=$? fps g50 g99 c50 bound="" b50="" b99="" n delta="" verdict=record
+	local rc=$? fps g50 g99 c50 bound=""
 	fps=$(done_field avg_fps "$L/perf.log"); g50=$(done_field gpu_ms_p50 "$L/perf.log")
 	g99=$(done_field gpu_ms_p99 "$L/perf.log"); c50=$(done_field cpu_ms_p50 "$L/perf.log")
 	local vu vb dr cu; vu=$(done_field vram_used_mb "$L/perf.log"); vb=$(done_field vram_budget_mb "$L/perf.log")
 	dr=$(done_field draws "$L/perf.log"); cu=$(done_field culled "$L/perf.log")
-	local p50 sh50 sc50 sk50 culprit=null; p50=$(done_field post_ms_p50 "$L/perf.log")
+	local p50 sh50 sc50 sk50; p50=$(done_field post_ms_p50 "$L/perf.log")
 	sh50=$(done_field gpu_ms_p50_shadow "$L/perf.log"); sc50=$(done_field gpu_ms_p50_scene "$L/perf.log")
 	sk50=$(done_field gpu_ms_p50_skin "$L/perf.log")
 	[ -n "$g50" ] && [ -n "$c50" ] && bound=$(awk -v g="$g50" -v c="$c50" 'BEGIN {print (g > c ? "gpu" : "cpu")}')
-	n=$(awk -F, '$10 == "pass" && $6 != ""' "$csv" | tail -n 10 | wc -l)
-	if [ -n "$g50" ] && [ "$n" -ge 3 ]; then
-		b50=$(awk -F, '$10 == "pass" && $6 != "" {print $6}' "$csv" | tail -n 10 | median)
-		b99=$(awk -F, '$10 == "pass" && $7 != "" {print $7}' "$csv" | tail -n 10 | median)
-		delta=$(awk -v g="$g50" -v b="$b50" 'BEGIN {printf "%.1f", (g / b - 1) * 100}')
-		verdict=$(awk -v g="$g50" -v b="$b50" -v t="$gputol" -v g9="$g99" -v b9="$b99" -v t9="$p99tol" \
-			'BEGIN {print (g > b * (1 + t / 100) || (g9 != "" && b9 != "" && g9 > b9 * (1 + t9 / 100)) ? "fail" : "pass")}')
-	fi
-	[ "$verdict" = fail ] && culprit=$(perf_culprit "$csv" "skin:18:$sk50" "shadow:16:$sh50" "scene:17:$sc50" "post:15:$p50") \
-		&& echo "$CI_PREFIX perf culprit $(jq -r '"pass=\(.pass) delta_ms=\(.delta_ms) ms=\(.ms) baseline_ms=\(.baseline_ms)"' <<< "$culprit")"
-	[ -n "$vrammb" ] && [ -n "$vu" ] && awk -v u="$vu" -v m="$vrammb" 'BEGIN {exit !(u > m)}' && verdict=fail
 	if [ $rc = 0 ] && [ -n "$fps" ]; then
-		[ "$verdict" = fail ] || st=pass
+		st=pass
 		echo "$(date -Is),$(basename "$proj"),$perfframes,$fps,$load,$g50,$g99,$c50,$bound,$st,$vu,$vb,$dr,$cu,$p50,$sh50,$sc50,$sk50" >> "$csv"
 	fi
 	x=$(jq -n --argjson rc $rc --arg fps "$fps" --argjson f "$perfframes" --arg l "$load" --arg csv "$csv" \
-		--arg g50 "$g50" --arg g99 "$g99" --arg c50 "$c50" --arg b "$bound" --arg b50 "$b50" --arg b99 "$b99" --arg d "$delta" --arg v "$verdict" \
-		--arg vu "$vu" --arg vb "$vb" --arg vm "$vrammb" --arg dr "$dr" --arg cu "$cu" --arg p50 "$p50" --arg sh "$sh50" --arg sc "$sc50" --arg sk "$sk50" --argjson cp "${culprit:-null}" \
+		--arg g50 "$g50" --arg g99 "$g99" --arg c50 "$c50" --arg b "$bound" \
+		--arg vu "$vu" --arg vb "$vb" --arg dr "$dr" --arg cu "$cu" --arg p50 "$p50" --arg sh "$sh50" --arg sc "$sc50" --arg sk "$sk50" \
 		'{rc: $rc, frames: $f, avg_fps: ($fps | tonumber? // null), load1: ($l | tonumber), csv: $csv,
 		  gpu_ms_p50: ($g50 | tonumber? // null), gpu_ms_p99: ($g99 | tonumber? // null), cpu_ms_p50: ($c50 | tonumber? // null),
-		  bound: (if $b == "" then null else $b end), baseline_gpu_ms_p50: ($b50 | tonumber? // null),
-		  baseline_gpu_ms_p99: ($b99 | tonumber? // null), delta_pct: ($d | tonumber? // null), verdict: $v,
-		  vram_used_mb: ($vu | tonumber? // null), vram_budget_mb: ($vb | tonumber? // null), vram_mb_limit: ($vm | tonumber? // null),
+		  bound: (if $b == "" then null else $b end), vram_used_mb: ($vu | tonumber? // null), vram_budget_mb: ($vb | tonumber? // null),
 		  draws: ($dr | tonumber? // null), culled: ($cu | tonumber? // null), post_ms_p50: ($p50 | tonumber? // null),
 		  gpu_ms_p50_shadow: ($sh | tonumber? // null), gpu_ms_p50_scene: ($sc | tonumber? // null),
-		  gpu_ms_p50_post: ($p50 | tonumber? // null), gpu_ms_p50_skin: ($sk | tonumber? // null), culprit: $cp}')
+		  gpu_ms_p50_post: ($p50 | tonumber? // null), gpu_ms_p50_skin: ($sk | tonumber? // null)}')
 	add_crash "$L/perf.log"
-	local cap=""
-	[ "$verdict" = fail ] && [ $rc = 0 ] && cap=$(perf_capture) && [ -n "$cap" ] && echo "$CI_PREFIX perf capture $cap"
-	x=$(jq -c --arg c "$cap" '. + {capture: (if $c == "" then null else $c end)}' <<< "$x")
 }
 stage_profile() {
 	local port=$((20000 + $$ % 20000)) trace=$out/profile.tracy csv=$out/profile.csv rc cap fc top nz

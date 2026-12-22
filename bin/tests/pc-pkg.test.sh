@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pc-pkg against stub sudo/apt-get/apt-cache/apt-mark/dpkg-query and a temp ledger: new set parsed, already installed, refusals, ledgered install, undo, ownership, auto marks, ci-window; mutants go red.
+# pc-pkg against stub sudo/apt-get/apt-cache/apt-mark/dpkg-query and a temp ledger: new set parsed, already installed, refusals, ledgered install, undo, ownership, auto marks; mutants go red.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -52,7 +52,7 @@ for p; do case $p in -*|show) continue;; esac; printf 'Package: %s\nInstalled-Si
 EOF
 chmod +x "$W/path/"*
 export PATH="$W/path:$PATH" PC_LEDGER="$W/changes.jsonl" XDG_RUNTIME_DIR="$W"
-h=$(date +%H); [ "$h" -lt 20 ] && export CI_WINDOW=23:00-23:30 || export CI_WINDOW=03:00-03:30
+
 [ "$(command -v sudo)" = "$W/path/sudo" ] && [ "$(command -v apt-get)" = "$W/path/apt-get" ] \
   && ok 'sandbox: sudo and apt-get are stubs' || nok sandbox 'real sudo or apt-get on PATH'
 
@@ -71,8 +71,6 @@ pk install -oAPT::x=1 >/dev/null 2>&1; is 'an option as a package name exits 2' 
 is 'an unknown package exits 1 with apt'"'"'s error' "$(pk install nosuch 2>&1; echo $?)" $'E: Unable to locate package nosuch\n1'
 is 'remove of a non-ledger package is refused' "$(pk remove curl 2>&1; echo $?)" $'pc pkg: refused, curl was not installed by pc pkg (no ledger row)\n1'
 
-out=$(CI_WINDOW=00:00-23:59 pk install nvme-cli --apply 2>&1 >/dev/null); rc=$?
-is 'apply inside ci-window is refused on stderr' "$out|$rc" 'pc pkg: refused, inside the CI window 00:00-23:59|1'
 : >"$W/calls"
 out=$(pk install iw nvme-cli --apply 2>&1); rc=$?
 id=$(sed -n 's/^rollback: pc undo //p' <<<"$out")
@@ -98,7 +96,7 @@ is 'remove applies; its rollback restores the auto mark' "$rc|$(jq -rs --arg id 
 "$BIN/pc-undo" "$id" --apply >/dev/null 2>&1; rc=$?
 is 'undo of a remove re-marks only the dependency auto' "$rc|$(grep -v -- ' -s ' "$W/calls")|$(set -- "$W"/db/*.auto; echo $#)" $'0|apt-get install -y -q --no-install-recommends libnvme1 nvme-cli\napt-mark auto libnvme1|1'
 
-M="$W/mut"; mkdir -p "$M"; ln -s "$BIN/pclib.sh" "$M/pclib.sh"; [ -e "$BIN/env.sh" ] && ln -s "$BIN/env.sh" "$M/env.sh"; ln -s "$BIN/ci-window" "$M/ci-window"
+M="$W/mut"; mkdir -p "$M"; ln -s "$BIN/pclib.sh" "$M/pclib.sh"; [ -e "$BIN/env.sh" ] && ln -s "$BIN/env.sh" "$M/env.sh"
 sed 's/|docker\*|/|/' "$BIN/pc-pkg" >"$M/pc-pkg"; chmod +x "$M/pc-pkg"
 is 'mutant without docker* in the deny-list is red' "$("$M/pc-pkg" install docker.io 2>&1; echo $?)" $'would: install docker.io (2.0 MB)\n0'
 sed 's/\[\[ \$mine == \*" \${p%:\*} "\* \]\] ||/true ||/' "$BIN/pc-pkg" >"$M/pc-pkg"

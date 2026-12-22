@@ -13,7 +13,7 @@ usage: hero-render <shot.py> <out-dir> concepts <name,name,name> [--at F] [-- sh
   draft     whole loop at 480 px, 8 samples -> <out>/frames/draft/, draft.mp4, draft_sheet.jpg (check the acting)
   final     whole loop at 1080 px, 32 samples, raytrace, 16-bit PNG -> <out>/frames/final/, final.log with wall time
   Shot args after -- go to shot.py last, so they override (e.g. -- --aspect 16:9 --concept dusk --size 720).
-  Waits until load < $HERO_MAX_LOAD (default 8), renders under `heavy run` (nice if no heavy). Never inside the CI window if ci-window exists.
+  Renders under `heavy run` (nice if no heavy).
 EOF
 }
 
@@ -30,17 +30,8 @@ if [ "${1:-}" = "--at" ]; then at=$2; shift 2; fi
 extra=("$@")
 mkdir -p "$out"
 
-gate() {
-  local max=${HERO_MAX_LOAD:-8}
-  wait-for --label hero-load --until "awk '{exit !(\$1<$max)}' /proc/loadavg" >/dev/null
-  if command -v ci-window >/dev/null; then
-    wait-for --label hero-ci --until 'ci-window' >/dev/null
-  fi
-}
-
 blend() {  # blend <log> <shot args...>
   local log=$1; shift
-  gate
   local run=(nice)
   if command -v heavy >/dev/null; then run=(heavy run --ticket "${HERO_TICKET:-T1417}" --)
   else echo "hero-render: no heavy, nice only" >&2; fi

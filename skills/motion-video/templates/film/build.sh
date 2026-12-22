@@ -15,7 +15,6 @@ MUSIC=${MUSIC:-$HOME/.local/share/motion-video/music/ambient-loop.ogg}
 TARGET=${TARGET:-web} LUT=${LUT:-film} MIN_VMAF=${MIN_VMAF:-93}
 TITLE=${TITLE:-$(jq -r '.name | ascii_upcase' brand.json)} SUBTITLE=${SUBTITLE:-$([[ -n $GAME ]] && echo 'Gameplay trailer' || echo 'A film in three moves')}
 SHOT_PY=${SHOT_PY:-$HOME/.claude/skills/motion-video/templates/blender/shot.py}
-MAX_PER_CPU=${MAX_PER_CPU:-$([[ $DRAFT == 1 ]] && echo 2 || echo 1)} GATE_WAIT=${GATE_WAIT:-0}
 VK_RUN=${VK_RUN:-$HOME/.claude/skills/gamedev/scripts/cpp-vk-run.sh}
 MV_PLATE_JOBS=${MV_PLATE_JOBS:-1}   # Blender plates at once: they share the one GPU
 MV_DUCK_ON=${MV_DUCK_ON:-}   # mv-mix --duck-on; empty: sfx,game when any SFX/game stem is mixed, else vo
@@ -32,8 +31,6 @@ W=${SIZE%x*} H=${SIZE#*x}
 VW=$(( (H * 9 / 16) / 2 * 2 ))   # 9x16 crop width out of the 16x9 plate
 VW9=$((W * 9 / 16 / 2 * 2)) VH9=$W   # 9x16 delivery size: plate width becomes the height
 
-ci-window >/dev/null || { echo "build: CI window, render later" >&2; exit 3; }
-busy=$(quiet-gate --max-per-cpu "$MAX_PER_CPU" --wait "$GATE_WAIT") || { echo "build: ${busy#quiet-gate: busy, }, render later" >&2; exit 3; }
 if [[ $CHAIN == 1 ]]; then rm -rf out/t out/c; else rm -rf out; fi
 mkdir -p out/t out/c
 now() { date +%s.%N; }

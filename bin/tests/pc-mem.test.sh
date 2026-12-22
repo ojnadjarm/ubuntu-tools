@@ -109,7 +109,7 @@ is '-n caps the list' "$(PC_MEM_LOG="$L" PC_MEM_NOW=$N "$BIN/pc-mem" growth -n 1
 is 'no samples exits 1' "$(PC_MEM_LOG="$WORK/none" "$BIN/pc-mem" growth >/dev/null 2>&1; echo $?)" 1
 is 'nothing qualifies says so' "$(PC_MEM_LOG="$WORK/mem.tsv" "$BIN/pc-mem" growth | tail -1 | cut -c1-18)" '(no unit has two s'
 
-# 3. swap-refresh: guards from a fixture meminfo/loadavg/clock, swapoff + swapon through a stub sudo that only logs.
+# 3. swap-refresh: guards from a fixture meminfo, swapoff + swapon through a stub sudo that only logs.
 mkdir -p "$WORK/stub"; cat >"$WORK/stub/sudo" <<'SH'
 #!/bin/sh
 [ "$1" = -n ] && shift
@@ -118,10 +118,10 @@ case "$*" in *"$STUB_FAIL"*) [ -n "$STUB_FAIL" ] && exit 1;; esac
 exit 0
 SH
 chmod +x "$WORK/stub/sudo"
-mi() { printf 'MemTotal: 32000000 kB\nMemAvailable: %s kB\nSwapTotal: 8388608 kB\nSwapFree: %s kB\n' "$1" "$2" >"$WORK/proc/meminfo"; echo "$3 1.00 1.00 1/100 1" >"$WORK/proc/loadavg"; }
-sr() { : >"$WORK/sudo.log"; PATH="$WORK/stub:$PATH" SUDO_LOG="$WORK/sudo.log" CI_UNITS= CI_WINDOW_NOW="${NOW:-12:00}" PC_PROC="$WORK/proc" PC_LEDGER="$WORK/l.jsonl" "$BIN/pc-mem" swap-refresh "$@"; }
+mi() { printf 'MemTotal: 32000000 kB\nMemAvailable: %s kB\nSwapTotal: 8388608 kB\nSwapFree: %s kB\n' "$1" "$2" >"$WORK/proc/meminfo"; }
+sr() { : >"$WORK/sudo.log"; PATH="$WORK/stub:$PATH" SUDO_LOG="$WORK/sudo.log" PC_PROC="$WORK/proc" PC_LEDGER="$WORK/l.jsonl" "$BIN/pc-mem" swap-refresh "$@"; }
 sw() { { printf 'Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n'; for e in "$@"; do printf '%s\t\tfile\t\t8388604\t\t24404\t\t%s\n' ${e%:*} ${e##*:}; done; } >"$WORK/proc/swaps"; }
-mi 31000000 3664776 1.5   # 4613 MB used, 30273 MB available
+mi 31000000 3664776   # 4613 MB used, 30273 MB available
 sw /swap.img:-2
 O=$(sr); is 'dry run: would line names the set' "${O%% (*}" 'would: swap 4613 MB → 0 MB on /swap.img'
 is 'dry run: no sudo' "$(wc -l <"$WORK/sudo.log")" 0
@@ -139,17 +139,11 @@ sw
 O=$(sr --apply); rc=$?
 is 'no active swap device: nothing, no sudo' "$O $rc $(wc -l <"$WORK/sudo.log")" 'nothing: no active swap in /proc/swaps 0 0'
 sw /swap.img:-2
-mi 12000000 3664776 1.5
+mi 12000000 3664776
 O=$(sr --apply); rc=$?
 is 'low memory: refused rc 1' "$(cut -c1-34 <<<"$O") $rc" 'nothing: refused, MemAvailable 117 1'
 is 'low memory: no sudo' "$(wc -l <"$WORK/sudo.log")" 0
-mi 31000000 3664776 4.20
-O=$(sr --apply); is 'load1 >= 4: refused' "$O" 'nothing: refused, load1 4.20 >= 4'
-mi 31000000 3664776 1.5
-O=$(NOW=01:10 sr --apply); rc=$?
-is 'CI window: refused rc 1' "${O%%;*} $rc" 'nothing: refused, in the CI window 00:50-01:50 1'
-is 'CI window: no sudo' "$(wc -l <"$WORK/sudo.log")" 0
-mi 31000000 8388608 1.5
+mi 31000000 8388608
 O=$(sr --apply); is 'no swap used: nothing rc 0' "$O $?" 'nothing: swap used 0 MB 0'
 # 4. agents: a fake /proc tree of claude sessions, their descendants and ancestors.
 A="$WORK/aproc"; mkdir -p "$A"
@@ -176,7 +170,7 @@ ap 299 1 node 30000 0 50000 /w node workflow.js
 ap 300 299 claude 512000 0 50000 /w claude --print task
 ag() { PC_PROC="$A" PC_SYS="$WORK/sys" "$BIN/pc-mem" agents "$@"; }
 O=$(ag); arow() { awk -v p="$1" '$1 == p' <<<"$O"; }
-is 'agents: header then one row per claude' "$(sed 1d <<<"$O" | grep -vc '^fit')" 4
+is 'agents: header then one row per claude' "$(sed 1d <<<"$O" | grep -vc '^available')" 4
 is 'agents: rss swap children total MB' "$(arow 100 | awk '{print $3, $4, $5, $6}')" '400 50 120 570'
 is 'agents: age from starttime' "$(arow 100 | awk '{print $2}')" 16m
 is 'agents: age in hours' "$(arow 300 | awk '{print $2}')" 13.9h
@@ -184,13 +178,12 @@ is 'agents: interactive kind, cwd under ~' "$(arow 100 | awk '{print $7, $8}')" 
 is 'agents: agent-run ancestor' "$(arow 200 | awk '{print $7, $8}')" 'agent-run /a/toolsmith'
 is 'agents: nested claude is its own row, not a child' "$(arow 200 | awk '{print $5}') $(arow 201 | awk '{print $5}')" '10 50'
 is 'agents: -p/--print without agent-run is workflow' "$(arow 300 | awk '{print $7}')" workflow
-is 'agents: sorted by total' "$(sed 1d <<<"$O" | grep -v '^fit' | awk '{print $1}' | tr '\n' ' ')" '100 300 200 201 '
-is 'agents: fit line (30000 - 8192) / p90 570' "$(tail -1 <<<"$O")" 'fit 38 (avail 30000 MB − reserve 8192 MB) / p90 570 MB'
+is 'agents: sorted by total' "$(sed 1d <<<"$O" | grep -v '^available' | awk '{print $1}' | tr '\n' ' ')" '100 300 200 201 '
+is 'agents: last line is the RAM available' "$(tail -1 <<<"$O")" 'available 30000 MB'
 J=$(ag --json)
-is 'agents --json: parses, fit and kinds' "$(jq -r '"\(.fit) \(.p90_mb) " + ([.sessions[].kind] | join(","))' <<<"$J")" '38 570 interactive,workflow,agent-run,agent-run'
-is 'agents: reserve is a knob' "$(PC_MEM_RESERVE_MB=0 ag | tail -1 | awk '{print $2}')" 52
+is 'agents --json: parses, kinds' "$(jq -r '"\(.avail_mb) " + ([.sessions[].kind] | join(","))' <<<"$J")" '30000 interactive,workflow,agent-run,agent-run'
 rm -rf "$A/100" "$A/200" "$A/201" "$A/300"
-is 'agents: no session uses the default p90' "$(ag | tail -1)" 'fit 27 (avail 30000 MB − reserve 8192 MB) / p90 800 MB (no session: default)'
+is 'agents: no session still says what is available' "$(ag | tail -1)" 'available 30000 MB'
 
 # 5. cpu: CPU s/h per hour from a synthetic cpu.tsv (6 samples at :01:56 like the timer, each delta credited to the hour holding its midpoint).
 CL="$WORK/c.tsv"; M=1000000

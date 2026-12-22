@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cpp-ci perf parses vram_used_mb/vram_budget_mb into perf.csv and gates on --vram-mb; run fails on VMA live_allocations > 0 (stubs, then a real leak fixture on the GPU).
+# cpp-ci perf parses vram_used_mb/vram_budget_mb into perf.csv; run fails on VMA live_allocations > 0 (stubs, then a real leak fixture on the GPU).
 set -u
 G=$(cd "$(dirname "$0")/.." && pwd)
 CI=$G/scripts/cpp-ci
@@ -22,13 +22,12 @@ SH
 printf '#!/bin/sh\nexit 1\n' > "$T/bin/tracy-capture"
 printf '#!/bin/sh\n' > "$T/bin/tracy-csvexport"
 chmod +x "$T/bin/"*
-mkdir -p "$T/gpu-idle/a" "$T/gpu-idle/b"
-export PATH="$T/bin:$PATH" CPPCI_RUNNER="$T/bin/runner" QUIET_FDINFO=$T/gpu-idle
+export PATH="$T/bin:$PATH" CPPCI_RUNNER="$T/bin/runner"
 fails=0
 check() {  # name expected-perf-status expected-csv-row-substring, cpp-ci args...
 	local name=$1 want=$2 tail=$3 got; shift 3
 	rm -rf "$T/proj/ci"
-	"$CI" --perf-max-load 999 "$@" "$T/proj" > "$T/out.log" 2>&1
+	"$CI" "$@" "$T/proj" > "$T/out.log" 2>&1
 	got=$(jq -r '.stages.perf.status' "$T/proj/ci/summary.json" 2>/dev/null)
 	if [ "$got" = "$want" ] && tail -1 "$T/proj/ci/perf.csv" | grep -qF -- "$tail"; then echo "ok   $name"
 	else echo "FAIL $name: perf=$got want $want; row $(tail -1 "$T/proj/ci/perf.csv" 2>/dev/null) want *$tail"; fails=$((fails + 1)); fi
@@ -37,9 +36,7 @@ check "vram columns recorded" pass ',cpu,pass,22,26196,3,1,'
 head -1 "$T/proj/ci/perf.csv" | grep -q ',status,vram_used_mb,vram_budget_mb,draws,culled,' && echo "ok   perf.csv header" || { echo "FAIL header"; fails=$((fails + 1)); }
 jq -e '.stages.perf | .vram_used_mb == 22 and .vram_budget_mb == 26196 and .draws == 3 and .culled == 1' "$T/proj/ci/summary.json" > /dev/null \
 	&& echo "ok   summary vram fields" || { echo "FAIL summary vram fields"; fails=$((fails + 1)); }
-check "under --vram-mb passes" pass ',pass,22,26196,3,1,' --vram-mb 64
-check "over --vram-mb fails" fail ',fail,22,26196,3,1,' --vram-mb 16
-STUB_VRAM=n/a check "n/a used is empty, no gate" pass ',pass,,26196,3,1,' --vram-mb 16
+STUB_VRAM=n/a check "n/a used is empty" pass ',pass,,26196,3,1,'
 run() {  # name expected-run-status expected-live, extra env
 	local name=$1 want=$2 live=$3; shift 3
 	rm -rf "$T/proj/ci"

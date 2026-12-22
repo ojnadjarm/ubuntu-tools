@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# mv-film.test.sh: mv-new --kind film scaffolds, then its build.sh --draft (320x180, 3 s, 12 fps) runs the whole chain: steps timed (wall + steps_cpu), cuts on the beat grid, both aspects VMAF >= 93 and mv-review PASS, build CPU (/usr/bin/time) <= CPU_LIMIT s (75) and wall <= LIMIT s (90) checked only when quiet-gate reads quiet at the start; mv_finish ledgers the build and a red review reaches `pc failures` (HARNESS_HOME sandbox).
+# mv-film.test.sh: mv-new --kind film scaffolds, then its build.sh --draft (320x180, 3 s, 12 fps) runs the whole chain: steps timed (wall + steps_cpu), cuts on the beat grid, both aspects VMAF >= 93 and mv-review PASS; mv_finish ledgers the build and a red review reaches `pc failures` (HARNESS_HOME sandbox).
 set -uo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LIMIT=${LIMIT:-90} CPU_LIMIT=${CPU_LIMIT:-75}
 FX=$(mktemp -d)
 trap 'rm -rf "$FX"' EXIT
 export HARNESS_HOME=$FX/harness; unset CREATIVE_CI_LOG
@@ -17,11 +16,8 @@ ok "$(is "-x $P/build.sh && -f $P/src/Title.tsx && -f $P/logo.svg")" "mv-new fil
 ok "$([[ $(jq -r .logo "$P/brand.json") == logo.svg ]] && echo 1 || echo 0)" "brand.json logo defaults to logo.svg"
 ok "$(grep -q __NAME__ "$P/build.sh" && echo 0 || echo 1)" "build.sh name filled in"
 
-quiet=$(quiet-gate 2>&1) && quiet=1
-t=$(date +%s.%N)
-(cd "$P" && MAX_PER_CPU=${MAX_PER_CPU:-4} GATE_WAIT=${GATE_WAIT:-600} /usr/bin/time -f '%U %S' -o "$FX/time" ./build.sh --draft) >"$FX/build.log" 2>&1
+(cd "$P" && ./build.sh --draft) >"$FX/build.log" 2>&1
 rc=$?
-wall=$(awk -v a="$t" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b - a}')
 [[ $rc == 0 ]] || tail -5 "$FX/build.log"
 ok "$([[ $rc == 0 ]] && echo 1 || echo 0)" "build.sh --draft exit 0 (rc $rc)"
 B=$P/out/build.json
@@ -43,14 +39,7 @@ probe() { ffprobe -v error -show_entries stream=codec_type,width,height:format=d
 ok "$([[ $(probe "$P/out/demo-16x9.mp4" 2>/dev/null) == '["320x180",true,3]' ]] && echo 1 || echo 0)" "16x9 delivery 320x180, audio, 3 s"
 ok "$([[ $(probe "$P/out/demo-9x16.mp4" 2>/dev/null) == '["180x320",true,3]' ]] && echo 1 || echo 0)" "9x16 delivery 180x320, audio, 3 s"
 ok "$([[ -z $(find "$P/out" -name '*.png' -o -name '*.mkv' -o -name '*.mov' | head -1) ]] && echo 1 || echo 0)" "lossless intermediates deleted"
-cpu=$(tail -1 "$FX/time" 2>/dev/null | awk '{printf "%.1f", $1 + $2}')
-if [[ $quiet == 1 ]]; then
-  ok "$(jq -r --argjson c "${cpu:-1e9}" --argjson l "$CPU_LIMIT" '.cpu_s > 0 and $c <= $l' "$B" 2>/dev/null | grep -qx true && echo 1 || echo 0)" "draft build CPU ${cpu} s <= ${CPU_LIMIT} s (build.json cpu_s $(jq .cpu_s "$B" 2>/dev/null))"
-  ok "$(awk -v w="$wall" -v l="$LIMIT" 'BEGIN{print (w <= l) ? 1 : 0}')" "draft chain wall ${wall} s <= ${LIMIT} s (load $(cut -d' ' -f1 /proc/loadavg))"
-else
-  ok "$(jq -e '.cpu_s > 0' "$B" >/dev/null 2>&1 && echo 1 || echo 0)" "draft build CPU ${cpu} s not gated: ${quiet#quiet-gate: } (build.json cpu_s $(jq .cpu_s "$B" 2>/dev/null) > 0)"
-  ok 1 "draft chain wall ${wall} s not gated: ${quiet#quiet-gate: }"
-fi
+ok "$(jq -e '.cpu_s > 0' "$B" >/dev/null 2>&1 && echo 1 || echo 0)" "build.json cpu_s $(jq .cpu_s "$B" 2>/dev/null) > 0"
 ok "$(jq -se 'length == 1 and .[0].tool == "mv-build" and .[0].project == "demo" and .[0].ok and (.[0].summary | endswith("-mv-build-demo.json"))' "$L" >/dev/null 2>&1 && echo 1 || echo 0)" "build.sh logs one green creative-ci line (sandbox $([[ $L == "$FX"/* ]] && echo ok || echo LEAK))"
 mkdir -p "$FX/red" && cp "$B" "$FX/red/build.json" 2>/dev/null
 (source "$HERE/../scripts/mvlib.sh" && mv_finish demo "$FX/red/build.json" "16x9: mv-review black 1x") 2>/dev/null

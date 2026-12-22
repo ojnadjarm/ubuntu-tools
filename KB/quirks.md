@@ -316,7 +316,6 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 - **The git guard classifies by `--git-common-dir`** (TSP-053): a linked worktree inherits its main repo's class, so do not `git worktree move` to satisfy it; a repo under `/tmp`, `/var/tmp` or `/run/user/<uid>` (outside `$HOME`, `$TMPDIR` not trusted) whose every remote is a tmp path is a `fixture` and commits/pushes freely; the refusal names the root it classified. (verified 2026-12-07: guards.test.sh 1d, T2452)
 - **Firefox (Playwright) under Xvfb still opens on the real Wayland screen when WAYLAND_DISPLAY is set**: run it with `env -u WAYLAND_DISPLAY` or `MOZ_ENABLE_WAYLAND=0`. (verified 2026-10-27: T1402)
 - **GitHub SSH push "Permission denied (publickey)" with the right key**: GitHub rejects the valid ed25519 key intermittently (1 of 4 `ssh -T git@github.com` denied, same fingerprint). Not a key or sandbox problem: retry the push (up to 3 times) before reporting it as failed. (verified 2026-11-04: 1 of 4 `ssh -T` denied, same fingerprint, T1482)
-- **Sunday 02:00-03:00 is the bench's; CI waits**: `ci-window` counts `pcbench-weekly.service` as busy (`--quiet` waits up to `CI_BENCH_CAP` 5400 s); `fleet-ci-daily` still seeing it active exits 75 `deferred: pcbench-weekly active` and the next night runs the full suite (`state/fleet-ci-full`). (verified 2026-11-09: TSP-050)
 
 ## Moved from the memory cards (2026-12-22, T2853; dates are when each was seen)
 
@@ -360,5 +359,5 @@ Every `pc shot` / gnome-screenshot is visible to the owner on the TV (he counted
 ### Bench
 - `pcbench`: the report of record is `bench/BASELINE-PCBENCH.md`; read it before saying a toolbox change helped. Its guard needs 60 s clear of the
   15-minute timers; a refusal exits 75, which means skip (T2351). (unverified 2026-12-22: from the memory cards)
-- The Saturday code-review swarm (03:00 to about 06:30, some 5 cores) is invisible to `heavy idle` and `ci-window` (T2353). (unverified 2026-12-22: from the memory cards)
+- The Saturday code-review swarm (03:00 to about 06:30, some 5 cores) is invisible to `heavy idle` (T2353). (unverified 2026-12-22: from the memory cards)
 - A `/context-rot` trial burns 0.5 to 1 M input tokens. (unverified 2026-12-22: from the memory cards)

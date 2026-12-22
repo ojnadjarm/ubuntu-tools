@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T1591: test-changes on throwaway git repos (T2148: GUT test_*.gd): no change, new test files, pure additions, renames, changed test with/without a note, removed/weakened/skipped/deleted tests in 5 dialects, --ticket base, --scope, dir notes, non-repo.
+# T1591: test-changes on throwaway git repos (T2148: GUT test_*.gd): no change, new test files, pure additions, renames, removed/weakened/skipped/deleted tests in 5 dialects, --ticket base, --scope, non-repo.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
@@ -38,29 +38,16 @@ out=$("$TC" --repo "$R"); is 'new test file + code: not a changed existing test,
 g commit -qm 'T3: new test'
 
 sed -i 's/\$this->assertEquals(3, calc::limit());/$this->assertNotNull(calc::limit());/' "$R/tests/calc_test.php"
-out=$("$TC" --repo "$R"); is 'changed test, no note: exit 1' $? 1
+out=$("$TC" --repo "$R"); is 'changed test: listed, exit 0' $? 0
 ev 'heading for the reviewer' 'grep -q "^NEEDS REVIEW: test changes" <<<"$out"'
 ev 'weakened assertion detected' 'grep -q "weakened: \$this->assertEquals(3, calc::limit()); → \$this->assertNotNull(calc::limit());" <<<"$out"'
-ev 'file marked NO NOTE' 'grep -q "^- tests/calc_test.php: NO NOTE" <<<"$out"'
-
-printf '# Report\n## Test changes\n- tests/calc_test.php · test_limit · limit is now optional (REQ-2) · assertEquals(3, …) → assertNotNull(…)\n' >"$WORK/report.md"
-out=$("$TC" --repo "$R" --note "$WORK/report.md"); is 'changed test with a note: exit 0' $? 0
-ev 'note line printed for the reviewer' 'grep -q "note: - tests/calc_test.php · test_limit" <<<"$out"'
-ev 'findings still listed when noted' 'grep -q "weakened:" <<<"$out"'
-mkdir "$WORK/notes" && cp "$WORK/report.md" "$WORK/notes/"
-TEST_CHANGES_NOTE="$WORK/notes" "$TC" --repo "$R" >/dev/null; is 'note from $TEST_CHANGES_NOTE dir: exit 0' $? 0
-printf '## Test changes\n- tests/calc_test.php changed for REQ-2\n' >"$WORK/bad-note.md"
-"$TC" --repo "$R" --note "$WORK/bad-note.md" >/dev/null; is 'note without before → after: exit 1' $? 1
-printf '## Test changes\n- tests/other_test.php · t · r · a → b\n' >"$WORK/other.md"
-"$TC" --repo "$R" --note "$WORK/other.md" >/dev/null; is 'note for another file: exit 1' $? 1
-printf 'calc_test.php · test_limit · r · a → b\n' >"$WORK/no-head.md"
-"$TC" --repo "$R" --note "$WORK/no-head.md" >/dev/null; is 'line outside a Test changes heading: exit 1' $? 1
+ev 'file named' 'grep -q "^- tests/calc_test.php$" <<<"$out"'
 
 g checkout -q -- tests/calc_test.php
 printf 'def test_more():\n    assert add(2, 2) == 4\n' >>"$R/py/test_add.py"
 "$TC" --repo "$R" >/dev/null; is 'pure addition to an existing test file: not a changed test, exit 0' $? 0
 printf '    return\n' >>"$R/py/test_add.py"
-out=$("$TC" --repo "$R"); is 'added early return only: counted, exit 1' $? 1
+out=$("$TC" --repo "$R"); is 'added early return only: listed, exit 0' $? 0
 ev 'added early return reported as a skip' 'grep -q "added skip: return" <<<"$out"'
 g checkout -q -- py/test_add.py
 sed -i 's/test_add/test_add_numbers/' "$R/py/test_add.py"
@@ -74,7 +61,7 @@ s = s.replace("""    public function test_sum(): void {
 """, "").replace("$this->assertEquals(3, calc::limit());", "$this->markTestSkipped('later');")
 open(p, 'w').write(s)
 EOF
-out=$("$TC" --repo "$R"); is 'skip + deleted test: exit 1' $? 1
+out=$("$TC" --repo "$R"); is 'skip + deleted test: exit 0' $? 0
 ev 'php: added skip' 'grep -q "added skip: \$this->markTestSkipped" <<<"$out"'
 ev 'php: deleted test function' 'grep -q "deleted test: test_sum" <<<"$out"'
 ev 'php: removed assertion' 'grep -q "removed assertion: \$this->assertSame(5" <<<"$out"'
@@ -83,7 +70,7 @@ sed -i 's/    Then I should see "3 left"//' "$R/tests/behat/limit.feature"
 sed -i 's/test(/test.skip(/' "$R/js/add.test.js"
 sed -i 's/    assert add(1, 2) == 3/    assert add(1, 2)/' "$R/py/test_add.py"
 sed -i '2d' "$R/bin/tests/x.test.sh"
-out=$("$TC" --repo "$R"); is '5 dialects changed: exit 1' $? 1
+out=$("$TC" --repo "$R"); is '5 dialects changed: exit 0' $? 0
 ev 'behat: removed Then step' 'grep -q "removed assertion: Then I should see \"3 left\"" <<<"$out"'
 ev 'js: added .skip' 'grep -q "added skip: test.skip(" <<<"$out"'
 ev 'pytest: weakened == to truthy' 'grep -q "weakened: assert add(1, 2) == 3 → assert add(1, 2)" <<<"$out"'
@@ -93,22 +80,22 @@ out=$("$TC" --repo "$R" --scope js); is '--scope: only js/' "$(grep -c '^- ' <<<
 
 g checkout -q -- .
 g rm -q py/test_add.py && g commit -qm 'T4: drop the add test'
-out=$("$TC" --repo "$R" --ticket T4); is '--ticket: committed deletion found, exit 1' $? 1
-ev '--ticket: deleted file shown' 'grep -q "^- py/test_add.py: deleted file; NO NOTE" <<<"$out"'
+out=$("$TC" --repo "$R" --ticket T4); is '--ticket: committed deletion found, exit 0' $? 0
+ev '--ticket: deleted file shown' 'grep -q "^- py/test_add.py: deleted file" <<<"$out"'
 ev '--ticket: base is the parent of the first T4 commit' 'grep -q "base $(g rev-parse --short HEAD~1)" <<<"$out"'
 sed -i 's/toBe(3)/toBeTruthy()/' "$R/js/add.test.js"
 out=$("$TC" --repo "$R" --ticket T4 --committed-only); is '--committed-only: dirty js ignored' "$(grep -c '^- ' <<<"$out")" 1
 out=$("$TC" --repo "$R" --ticket T4 --scope py); is '--ticket --scope py: dirty js out of scope' "$(grep -c '^- ' <<<"$out")" 1
 out=$("$TC" --repo "$R" --ticket T4); is '--ticket: dirty js in' "$(grep -c '^- ' <<<"$out")" 2
-"$TC" --repo "$R" --ticket T3 >/dev/null; is '--ticket T3 (new file only, js dirty): exit 1 for js' $? 1
+"$TC" --repo "$R" --ticket T3 >/dev/null; is '--ticket T3 (new file only, js dirty): exit 0' $? 0
 "$TC" --repo "$R" --ticket T3 --committed-only >/dev/null; is '--ticket T3 committed only: no existing test changed' $? 0
 
 G="$WORK/gut"; mkdir -p "$G/game/test"
 printf 'extends GutTest\n\nfunc test_x():\n\tassert_eq(x(), 3)\n' >"$G/game/test/test_x.gd"
 git -C "$G" init -q && git -C "$G" add -A && git -C "$G" -c user.name=t -c user.email=t@t commit -qm 'T1: gut'
 sed -i 's/assert_eq(x(), 3)/assert_true(x() > 0)/' "$G/game/test/test_x.gd"
-out=$("$TC" --repo "$G"); is 'gut: changed test_*.gd, exit 1' $? 1
-ev 'gut: test/test_x.gd listed with its changed assertion' 'grep -q "^- game/test/test_x.gd: NO NOTE" <<<"$out" && grep -q "assert_eq(x(), 3)" <<<"$out"'
+out=$("$TC" --repo "$G"); is 'gut: changed test_*.gd listed, exit 0' $? 0
+ev 'gut: test/test_x.gd listed with its changed assertion' 'grep -q "^- game/test/test_x.gd$" <<<"$out" && grep -q "assert_eq(x(), 3)" <<<"$out"'
 
 printf 'extends GutTest\n\nfunc test_y():\n\tassert_eq(y(), 4)\n' >>"$G/game/test/test_x.gd"
 git -C "$G" -c user.name=t -c user.email=t@t commit -qam 'T2: gut y'

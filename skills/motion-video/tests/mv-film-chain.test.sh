@@ -38,7 +38,7 @@ fixture() {   # 3 plates of 8 frames, titles for spans [0,5] + [18,23], cuts, -1
   rm -f "$O/raw.wav" "$FX/ffmpeg.log" "$FX"/prog/*
 }
 run() {   # env for build.sh --chain
-  (cd "$P" && env PATH="$FX/bin:$PATH" SIZE=160x90 FPS=$FPS SECONDS_TOTAL=$S MAX_PER_CPU=999 GATE_WAIT=0 MIN_VMAF=0 "$@" nice -n 19 ./build.sh --chain) >"$FX/build.log" 2>&1
+  (cd "$P" && env PATH="$FX/bin:$PATH" SIZE=160x90 FPS=$FPS SECONDS_TOTAL=$S MIN_VMAF=0 "$@" nice -n 19 ./build.sh --chain) >"$FX/build.log" 2>&1
 }
 plate_runs() { grep -c 'out/shot[0-9]/frame_' "$FX/ffmpeg.log"; }
 slow_encodes() { tr '\037' '\n' <"$FX/ffmpeg.log" | grep -A1 -x -- -preset | grep -cx slow; }

@@ -23,7 +23,6 @@ static/next/         the front end served at / (/next redirects): index.html, ne
 src/                 node CLIs floor.js (Kokoro error floor), tts-gen.js (drill wavs); lattice.js (WebGL backdrop source)
 tools/shots.mjs      `node tools/shots.mjs <out> [screens|all] [base]`: every registry screen (or the list) at 400/768/1366/1920/2560, headless, muted, POSTs blocked → `<s>-<w>.png` + `metrics.json` (sw, small, tiny, errs); exit 1 on sideways scroll
 static/next/js/office/  the 3D office (guide `dashboard-office`): model, layout, fields, time, theme, kit (node-pure); build/ (batch, props, room, sign, hall, index: chunks, no three.js); gl/ (stage, chunks, creatures, fx, halos, index: the only three.js importers); overlay/ (list, card, talk, full)
-tools/office-measure.mjs  `node tools/office-measure.mjs [--gate] [base]`: office CPU at rest / 3 working, hidden frames, fps, KB, list and first-3D ms at 1366 with GPU flags; exit 0 gates met, 1 missed, 3 not quiet
 tools/perf.py        endpoint timings (5× keep-alive + 5× fresh, raw/gzip bytes); --cold times each /api/status block computed without the cache
 tests/               pytest + node test_pronunciation_page.js (registerHooks maps /static/ to the tree), test_next.js
 ```

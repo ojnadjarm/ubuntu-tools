@@ -65,9 +65,9 @@ for v in "${VERSIONS[@]}"; do
   ok "systemd --user reachable" 'X "timeout 30 sh -c \"until systemctl --user show-environment >/dev/null 2>&1; do sleep 1; done\""'
 
   docker exec "$C" mkdir -p "$CH/agents" "$CH/.config/pc-harness"
-  # Untracked units/, bin/DEPS.tsv, bin/quiet-gate and test helpers ship too (a clone lacks them until the owner adds them).
+  # Untracked units/, bin/DEPS.tsv and test helpers ship too (a clone lacks them until the owner adds them).
   # The box's own config fixture stays out: no-person-hardcoded would find its host and owner name.
-  (cd "$REAL" && { git ls-files -z; git ls-files -z --others --exclude-standard units/ bin/DEPS.tsv bin/quiet-gate bin/tests/host-only.txt bin/tests/lib/ bin/tests/fixtures/ dashboard/tests/fixtures/ ${SKILLS:+skills/}; } \
+  (cd "$REAL" && { git ls-files -z; git ls-files -z --others --exclude-standard units/ bin/DEPS.tsv bin/tests/host-only.txt bin/tests/lib/ bin/tests/fixtures/ dashboard/tests/fixtures/ ${SKILLS:+skills/}; } \
     | python3 -c 'import sys,os;sys.stdout.write("\0".join(p for p in sys.stdin.read().split("\0") if p and os.path.lexists(p) and not p.startswith("bin/tests/fixtures/install-fresh/")))' \
     | tar --null -T - -cf -) | docker cp - "$C:$CH/agents"
   docker cp "$FX/config.env" "$C:$CH/.config/pc-harness/config.env"

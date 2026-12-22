@@ -31,7 +31,7 @@ blocked() {   # on the runner's SIGTERM: the started-but-unfinished timed step, 
   exit 124
 }
 t=$(date +%s.%N)
-(cd "$P" && MAX_PER_CPU=${MAX_PER_CPU:-4} exec setsid ./build.sh --draft) >"$FX/build.log" 2>&1 &
+(cd "$P" && exec setsid ./build.sh --draft) >"$FX/build.log" 2>&1 &
 bpid=$!
 trap blocked TERM INT
 wait $bpid

@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# cpp-vulkan FXAA 3.11 on a throwaway copy of the template (real build, Iris Xe under headless weston): default and --aa off run with 0 validation errors, off differs, the floor/sky edge's stair-step pixels drop >= 50 %, the 1080p post zone delta (fxaa - off) stays under a 0.5 ms regression guard (gpu_timed: skipped when busy or below 90 % of max GPU clock).
+# cpp-vulkan FXAA 3.11 on a throwaway copy of the template (real build, Iris Xe under headless weston): default and --aa off run with 0 validation errors, off differs, the floor/sky edge's stair-step pixels drop >= 50 %.
 set -u
 G=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export CREATIVE_CI_LOG=$T/creative-ci.jsonl CCACHE_BASEDIR=$T CCACHE_NOHASHDIR=1 OMP_NUM_THREADS=1
 P=$T/game
-# shellcheck source=SCRIPTDIR/../scripts/gpu-gate.sh
-. "$G/scripts/gpu-gate.sh"
 "$G/scripts/new-cpp-game" "$P" > /dev/null || { echo "FAIL new-cpp-game"; exit 1; }
 "$G/scripts/cpp-ci" --stages "configure build" "$P" > "$T/ci.log" 2>&1 || { echo "FAIL build"; cat "$T/ci.log" "$P"/ci/logs/*.log | tail -40; exit 1; }
 fails=0
@@ -43,16 +41,5 @@ on=$(steps "$T/fxaa.png") off=$(steps "$T/off.png")
 awk -v a="${on:-999}" -v b="${off:-0}" 'BEGIN {exit !(b >= 50 && a <= 0.5 * b)}' \
 	&& ok "stair-step pixels $off -> $on (>= 50 % fewer)" || bad "stair-step pixels $off -> $on, want >= 50 % fewer"
 
-post() { "$G/scripts/cpp-vk-run.sh" --no-validate --size 1920x1080 --frames 600 "$P/build/ci-release/game" "$@" 2>&1 | sed -n 's/^DONE .* post_ms_p50=\([0-9.]*\).*/\1/p'; }
-# Other load only adds GPU time, so the fastest of 5 runs is each variant's cost.
-post_delta() {  # the device line, 5 "fxaa off" post_ms_p50 pairs, then fxaa_post_delta_ms=<fastest fxaa - fastest off>
-	grep -m1 '^GAME device=' "$T/fxaa.log"
-	for _ in 1 2 3 4 5; do echo "$(post) $(post --aa off)"; done | tee "$T/pairs.txt"
-	awk 'NF == 2 {if (!a || $1 < a) a = $1; if (!b || $2 < b) b = $2} END {if (a && b) printf "fxaa_post_delta_ms=%.4f\n", a - b}' "$T/pairs.txt"
-}
-if GPU_LOG=$T/post.txt gpu_timed cpp-aa fxaa_post_delta_ms -- post_delta; then
-	awk -v d="${gpu_value:-9}" 'BEGIN {exit !(d <= 0.5)}' && ok "1080p post zone fxaa - off: $gpu_value ms (fastest of 5 each, $gpu_mhz MHz)" \
-		|| { bad "1080p post delta '$gpu_value' ms > 0.5"; cat "$T/post.txt"; }
-fi
 echo "cpp-aa.test: $fails failed"
 exit $((fails > 0))

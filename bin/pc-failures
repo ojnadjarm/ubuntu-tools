@@ -18,7 +18,7 @@ One read-only screen of what failed in the window (default 24h; 30m, 6h, 7d):
   crash   /var/crash/*.crash written in the window
   audit   ~/agents/log/actions.jsonl (+ rotations) failed tool calls / calls with an outcome; bench, sandbox hidden
   need    open "need you" pushes (pc need)
-  check   red ticket CHECKs: $AGENT_WORK/evidence/*/check.json last run in the window (re-run by agent-verify --recheck)
+  check   red ticket CHECKs: $AGENT_WORK/evidence/*/check.json last run in the window
 Units of protected projects (PC_NOT_OURS, else `protected ere unit`) are tagged `protected`."""
 if '-h' in sys.argv[1:] or '--help' in sys.argv[1:]:
     print(USAGE)

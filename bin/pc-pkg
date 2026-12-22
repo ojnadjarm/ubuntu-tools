@@ -10,12 +10,12 @@ pc_usage 'usage: pc pkg install <pkg…> [--auto <pkg>[,<pkg>…]] [--apply]
 
 install runs `apt-get -s install --no-install-recommends` first and prints
   would: install <new set> (<MB> MB)    or    nothing: already installed
---apply (outside ci-window) installs it under sudo -n (timeout 600 s, nice 19), ledgers the exact
+--apply installs it under sudo -n (timeout 600 s, nice 19), ledgers the exact
 new set and prints `rollback: pc undo <id>` (= pc pkg remove <new set> --apply). --auto marks
 those packages auto after the install (the undo of a remove restores the auto marks it saw).
 remove only removes packages pc pkg still owns (the last pc pkg ledger row for them installed
 them), and refuses when apt would also remove anything else. Refused by name (exit 3): openssh*, ufw, sudo, tailscale, docker*, containerd*,
-linux-*, systemd*, network-manager*, gdm3, apparmor*. Exit 1: apt error, refused set, ci-window.' "$@"
+linux-*, systemd*, network-manager*, gdm3, apparmor*. Exit 1: apt error, refused set.' "$@"
 
 PC_SUB='pc pkg'; PC_EXTRA_FLAGS=(--auto:)
 pc_opt "$@"
@@ -61,11 +61,6 @@ owned() {
         | to_entries[] | select(.value) | .key' 2>/dev/null
 }
 
-ci_gate() {
-  [ "$APPLY" = 1 ] || return 0
-  "$BIN/ci-window" >/dev/null 2>&1 || { echo "pc pkg: refused, inside the CI window ${CI_WINDOW:-00:50-01:50}" >&2; exit 1; }
-}
-
 [ "$sub" = state ] && { state "${PKGS[@]}"; exit 0; }
 case $sub in install|remove) ;; *) printf '%s\n' "$PC_USAGE" >&2; exit 2;; esac
 [ ${#PKGS[@]} -gt 0 ] || { echo "pc pkg $sub: need at least one package" >&2; exit 2; }
@@ -90,7 +85,6 @@ if [ "$sub" = install ]; then
   # Only the requested names go on the command line, so dependencies stay marked auto.
   req=(); for p in "${PKGS[@]}"; do [[ " $new " == *" ${p%:*} "* ]] && req+=("$p"); done
   [ "$APPLY" = 1 ] || { echo "would: install $new ($(size_mb "${inst[@]}") MB)"; exit 0; }
-  ci_gate
   printf -v rb '%q remove %s --apply' "$BIN/pc-pkg" "$new"
   printf -v PC_READ_CMD '%q state %s' "$BIN/pc-pkg" "$new"
   pc_apply "pkg $new" absent installed "$rb" \
@@ -107,7 +101,6 @@ for p in "${PKGS[@]}" "${remv[@]}"; do
 done
 new=${remv[*]}
 [ "$APPLY" = 1 ] || { echo "would: remove $new ($(size_mb "${remv[@]}") MB)"; exit 0; }
-ci_gate
 printf -v rb '%q install %s --apply' "$BIN/pc-pkg" "$new"
 autos=$(apt-mark showauto "${remv[@]}" 2>/dev/null | tr '\n' ',')
 [ -z "$autos" ] || rb+=" --auto ${autos%,}"

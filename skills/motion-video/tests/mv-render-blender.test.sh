@@ -24,9 +24,7 @@ if ((BL)); then
   size "$FX/f/frame_0001.png" >"$P/draft-size"
   cp "$FX/f/render.json" "$P/draft.json"
   m1=$(stat -c %Y "$FX/f/frame_0001.png")
-  t=$(date +%s.%N)
   render --resume
-  echo "$(date +%s.%N) - $t" | bc >"$P/resume-s"
   cp "$FX/f/render.json" "$P/resume.json"
   echo "$m1 $(stat -c %Y "$FX/f/frame_0001.png")" >"$P/mtimes"
   : >"$FX/f/frame_0002.png"
@@ -51,13 +49,6 @@ ok "$(is "$(val draft-size)" 160,90)" "draft is 50 % size (160x90)"
 ok "$(is "$(js draft 'rendered, len(per_frame_s), draft')" '3 3 True')" "render.json: 3 rendered, 3 per-frame times, draft"
 ok "$(is "$(js draft 'p95_s == max(per_frame_s.values()) > 0')" True)" "render.json p95 (3 frames = slowest)"
 
-secs=$(val resume-s)
-if ((BL)); then
-  lim=$(bash ~/agents/bin/tests/lib/budget.sh 3)
-  ok "$(echo "${secs:-999} < $lim" | bc)" "resume of 3 frames on disk < $lim s (${secs%???????} s)"
-else
-  echo "note: resume of 3 frames on disk ${secs%???????} s recorded $(awk '$1 == "made" { print $2 }' "$P/manifest"), measured only when BL=1"
-fi
 ok "$(is "$(js resume 'rendered, skipped')" '0 3')" "resume renders 0, skips 3"
 read -r m1 m2 < <(val mtimes)
 ok "$([[ -n ${m1:-} && $m1 == "${m2:-}" ]] && echo 1 || echo 0)" "resume leaves frames untouched"

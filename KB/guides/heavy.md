@@ -2,7 +2,7 @@
 Words: render, build, encode, slow machine, cpu, nice, later tonight
 
 Every render, encode, build or full suite started by hand goes through `heavy run`; timed runs through `heavy at`
-(never a hand-typed `systemd-run --on-calendar`). Not a time gate: in the CI window use `ci-window && heavy run -- …`.
+(never a hand-typed `systemd-run --on-calendar`).
 Verbs and flags: `heavy --help`.
 
 - `nice` alone does not yield to sibling cgroups: agents and the owner's apps sit in sibling cgroups, so a niced render

@@ -146,18 +146,14 @@ chmod +x "$FX/bbin/mv-render"
 if [[ $(PATH=$FX/bbin:$PATH command -v mv-render) == "$FX/bbin/mv-render" ]]; then
   ok 1 "build.sh sandbox selftest: mv-render is the stub"
   bld() { (cd "$FX/proj" && rm -rf out && PATH=$FX/bbin:$PATH MUSIC=$FX/sine.wav ASPECTS=$1 ./build.sh >"$FX/build.log" 2>&1); echo $?; }
-  if ! busy=$(quiet-gate --max-per-cpu 1); then
-    echo "SKIP build.sh x3: ${busy#quiet-gate: busy, } (build.sh refuses, rc 3)"
-  else
-    ok "$(is "$(bld "good:320:240 bad:320:240")" 1)" "build.sh black aspect -> rc 1"
-    ok "$(grep -q 'build: FAIL bad: black 1x' "$FX/build.log" && jq -e '.good.review == "PASS" and .bad.review == "FAIL"
-      and .bad.reasons == ["black 1x"] and (.good | has("render_s") and has("mix_s") and has("encode_s"))' \
-      "$FX/proj/out/build.json" >/dev/null && echo 1 || echo 0)" "build.sh runs every aspect, names the FAIL, writes build.json"
-    ok "$(is "$(bld "good:320:240")" 0)" "build.sh clean aspect -> rc 0"
-    ok "$(jq -se 'length == 2 and .[0].tool == "mv-build" and .[0].project == "proj" and .[0].ok == false and .[0].failed == ["bad:black 1x"]
-      and .[1].ok == true and .[1].failed == [] and (.[1].summary | endswith("-mv-build-proj.json"))' "$CREATIVE_CI_LOG" >/dev/null \
-      && ! awk 'length > 300' "$CREATIVE_CI_LOG" | grep -q . && echo 1 || echo 0)" "build.sh logs one creative-ci line per run (red, green)"
-  fi
+  ok "$(is "$(bld "good:320:240 bad:320:240")" 1)" "build.sh black aspect -> rc 1"
+  ok "$(grep -q 'build: FAIL bad: black 1x' "$FX/build.log" && jq -e '.good.review == "PASS" and .bad.review == "FAIL"
+    and .bad.reasons == ["black 1x"] and (.good | has("render_s") and has("mix_s") and has("encode_s"))' \
+    "$FX/proj/out/build.json" >/dev/null && echo 1 || echo 0)" "build.sh runs every aspect, names the FAIL, writes build.json"
+  ok "$(is "$(bld "good:320:240")" 0)" "build.sh clean aspect -> rc 0"
+  ok "$(jq -se 'length == 2 and .[0].tool == "mv-build" and .[0].project == "proj" and .[0].ok == false and .[0].failed == ["bad:black 1x"]
+    and .[1].ok == true and .[1].failed == [] and (.[1].summary | endswith("-mv-build-proj.json"))' "$CREATIVE_CI_LOG" >/dev/null \
+    && ! awk 'length > 300' "$CREATIVE_CI_LOG" | grep -q . && echo 1 || echo 0)" "build.sh logs one creative-ci line per run (red, green)"
 else
   ok 0 "build.sh sandbox selftest: mv-render is the stub (skipped build)"
 fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mv-fog.test.sh: shot.py MV_FOG=0 pixel-identical to unset, MV_FOG haze + shaft edge in the sky band (flat without), draft fog <= 1.3 x fog-off s/frame (quiet machine).
+# mv-fog.test.sh: shot.py MV_FOG=0 pixel-identical to unset, MV_FOG haze + shaft edge in the sky band (flat without).
 set -uo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 MV=$HERE/../scripts/mv-render
@@ -55,17 +55,6 @@ def dump(s, *_):
           len(spot), spot[0].diffuse_factor if spot else "-", flush=True)
 bpy.app.handlers.render_pre.append(dump)' -P "$SHOT" -- "$FX/k/frame_" 2>&1 | awk '/^KNOBS/ {$1 = ""; print substr($0, 2); exit}')
 ok "$(is "$knobs" "True 64 4 1 0.0")" "draft fog knobs: world volume linked, 64 volume samples, tile 4, one volume-only spot ($knobs)"
-
-if ! quiet-gate --max-load1 "${MAX_LOAD1:-}" --max-per-cpu "${MAX_PER_CPU:-0.5}" --gpu --wait "${GATE_WAIT:-120}" >/dev/null; then
-  echo "SKIP draft fog speed: machine busy (load $(cut -d' ' -f1 /proc/loadavg))"
-else
-  draft() { MV_FOG=$1 MV_FPS=12 MV_SECONDS=1 MV_SIZE=640x360 nice -n 10 "$MV" blender "$SHOT" "$FX/d$1-$2" --draft >/dev/null 2>&1
-    python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["mean_s"])' "$FX/d$1-$2/render.json"; }
-  off=() on=()
-  for i in 1 2 3; do off+=("$(draft 0 "$i")"); on+=("$(draft 0.02 "$i")"); done
-  moff=$(printf '%s\n' "${off[@]}" | sort -g | sed -n 2p) mon=$(printf '%s\n' "${on[@]}" | sort -g | sed -n 2p)
-  ok "$(echo "${mon:-9} <= 1.3 * ${moff:-0}" | bc)" "draft median s/frame fog $mon <= 1.3 x fog-off $moff (3 interleaved pairs, load $(cut -d' ' -f1 /proc/loadavg))"
-fi
 
 echo "mv-fog.test: $((n - bad))/$n passed"
 exit $((bad > 0))

@@ -215,7 +215,7 @@ s1=$(date -d "$day 02:22:00 next day" +%s); day1=$(date -d "@$s1" +%F)
 start "$s1"
 is 'start: a nightly start after the recheck with no log voids the heal (ci and unit)' \
   "$(fleet 'recheck 11:27:28: 1/1 green (a.test.sh)\n' --json | jq -r '"\(.ci | length) \(.ci_healed | length) \(.units | length) \(.units_healed | length)"')" '1 0 1 0'
-printf 'fleet-ci-daily %s\nci-window: waiting\n' "$(date -d "@$s1" -Is)" >"$WORK/fci/$day1.txt"
+printf 'fleet-ci-daily %s\nrunning\n' "$(date -d "@$s1" -Is)" >"$WORK/fci/$day1.txt"
 is 'start: a later start whose log has no verdict line voids the heal' \
   "$(fleet 'recheck 11:27:28: 1/1 green (a.test.sh)\n' --json | jq -r '"\(.ci | length) \(.ci_healed | length)"')" '1 0'
 printf 'fleet-ci-daily %s\nPASS 212/212 files in 9 s\n' "$(date -d "@$s1" -Is)" >"$WORK/fci/$day1.txt"

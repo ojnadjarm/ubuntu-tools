@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016,SC2030,SC2031,SC2034  # ok() evals its single-quoted checks
-# game-ci stages (.stages.<name> status/seconds, perf skip, GUT fail, T539 p99 gate) and asset-pipeline --budget (T543) on stub binaries.
+# game-ci stages (.stages.<name> status/seconds, GUT fail) and asset-pipeline --budget (T543) on stub binaries.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 STUBS=$here/tests/fixtures/stub-bin
 T=$(mktemp -d "${TMPDIR:-/tmp}/game-ci-test.XXXX"); trap 'pkill -f "$T/run" 2>/dev/null; rm -rf "$T"' EXIT
 export CREATIVE_CI_LOG=$T/creative-ci.jsonl
-mkdir -p "$T/run" "$T/tmp" "$T/gpu-idle/a" "$T/gpu-idle/b"
-export PERFGATE_GT="" PATH="$STUBS:$PATH" XDG_RUNTIME_DIR=$T/run TMPDIR=$T/tmp STUB_CALLS=$T/calls.log GLTFPACK=$STUBS/gltfpack QUIET_FDINFO=$T/gpu-idle
+mkdir -p "$T/run" "$T/tmp"
+export PATH="$STUBS:$PATH" XDG_RUNTIME_DIR=$T/run TMPDIR=$T/tmp STUB_CALLS=$T/calls.log GLTFPACK=$STUBS/gltfpack
 pass=0 fail=0
 ok() { if eval "$2"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $1"; fi; }
 
@@ -20,18 +20,16 @@ printf 'config_version=5\n[application]\nconfig/name="stub"\n' >"$P/project.godo
 printf '[preset.0]\nname="Linux"\nexport_path="build/game.x86_64"\n[preset.1]\nname="Windows"\nexport_path="build/game.exe"\n' >"$P/export_presets.cfg"
 echo 'void main() {}' >"$P/shaders/ok.frag"
 
-ci() { "$here/scripts/game-ci" --max-load 999 --capture-seconds 1 --perf-runs 1 "$@" "$P" >"$T/out" 2>&1; echo $? >"$T/rc"; }
+ci() { "$here/scripts/game-ci" --capture-seconds 1 "$@" "$P" >"$T/out" 2>&1; echo $? >"$T/rc"; }
 rc() { cat "$T/rc"; }
 st() { jq -r "[.stages[] | .status] | join(\" \")" "$1/summary.json"; }
 
-ci --perf-max-load 999 --out "$T/ci1"
+ci --out "$T/ci1"
 S=$T/ci1/summary.json
 ok "all pass: rc 0, ok true" '[ "$(rc)" = 0 ] && jq -e ".ok == true" "$S" >/dev/null'
-ok "stages in order, all pass" '[ "$(jq -r ".stages | keys_unsorted | join(\" \")" "$S")" = "import test shader perf export capture wine" ] && [ "$(st "$T/ci1")" = "pass pass pass pass pass pass pass" ]'
+ok "stages in order, all pass" '[ "$(jq -r ".stages | keys_unsorted | join(\" \")" "$S")" = "import test shader export capture wine" ] && [ "$(st "$T/ci1")" = "pass pass pass pass pass pass" ]'
 ok "every stage has status string + integer seconds" 'jq -e "[.stages[] | (.status | type == \"string\") and (.seconds | type == \"number\")] | all" "$S" >/dev/null'
 ok "top-level keys pinned" 'jq -e "has(\"project\") and has(\"date\") and has(\"godot\") and has(\"load\") and has(\"seconds\") and has(\"ok\")" "$S" >/dev/null'
-ok "stages.perf: baseline set, median_fps 120" 'jq -e ".stages.perf.rc == 0 and .stages.perf.median_fps == 120 and (.stages.perf.line | startswith(\"PERFGATE baseline set\"))" "$S" >/dev/null'
-ok "T539: perf.csv ends p50,p95,p99,low1 with the stub values" 'head -1 "$T/ci1/perf.csv" | grep -q ",p50_ms,p95_ms,p99_ms,low1_fps,gpu_mhz_p50,throttle_pct,verdict,kernel$" && tail -1 "$T/ci1/perf.csv" | grep -q ",8.00,9.00,10.00,100.0,,,PASS,$(uname -r)$"'
 ok "test: 3 tests, 0 failures" 'jq -e ".stages.test.tests == 3 and .stages.test.failures == 0" "$S" >/dev/null'
 ok "export: Linux + Windows builds with bytes" 'jq -e "[.stages.export.builds.Linux.bytes, .stages.export.builds.Windows.bytes] | all(. > 0)" "$S" >/dev/null'
 ok "capture: mp4 10 s, game line, shader gdshader_errors 0" 'jq -e ".stages.capture.duration_s == 10 and (.stages.capture.game | startswith(\"SMOKE done\")) and .stages.shader.gdshader_errors == 0 and .stages.shader.glsl_files == 1" "$S" >/dev/null'
@@ -40,7 +38,7 @@ ok "selftest: stubs were the ones called" 'for b in godot weston wine ffmpeg gls
 ok "T2123: capture runs Godot on X11 through weston's Xwayland (the Wayland driver can hang at exit)" \
 	'grep -q "^weston .*--xwayland" "$STUB_CALLS" && grep -q "^godot .*--display-driver x11 .*--write-movie" "$STUB_CALLS"'
 
-CREATIVE_CI_LOG=$T/hang.jsonl STUB_EXIT_HANG=1 ci --perf-max-load 0 --no-wine --out "$T/ci-hang"
+CREATIVE_CI_LOG=$T/hang.jsonl STUB_EXIT_HANG=1 ci --no-wine --out "$T/ci-hang"
 ok "T2123: a capture that does not exit within 10 s of SMOKE done fails, rc 1" \
 	'[ "$(rc)" = 1 ] && jq -e ".stages.capture.status == \"fail\" and .stages.capture.hung_at_exit == true and .stages.capture.seconds <= 14" "$T/ci-hang/summary.json" >/dev/null'
 
@@ -52,21 +50,12 @@ t0=$(date +%s); STUB_GAME_HANG=1 "$here/scripts/godot-smoke.sh" --no-export --se
 ok "T2126: a smoke run not exited 10 s after SMOKE done fails, rc 1, within 14 s" \
 	'[ "$(rc)" = 1 ] && [ $((t1 - t0)) -le 14 ] && grep -q "^SMOKE done" "$T/out" && grep -q "^SMOKE hung at exit" "$T/out"'
 
-STUB_P99=40.00 ci --perf-max-load 999 --out "$T/ci1"
-ok "T539: p99 x4 vs baseline -> stages.perf fail, rc 1" '[ "$(rc)" = 1 ] && jq -e ".stages.perf.status == \"fail\" and .stages.perf.rc == 1 and (.stages.perf.line | test(\"p99_ms=40.00 > ceil=\"))" "$S" >/dev/null'
-
-: >"$STUB_CALLS"
-ci --perf-max-load 0 --out "$T/ci2"
-S=$T/ci2/summary.json
-ok "--perf-max-load 0: stages.perf skip rc 3 in <= 1 s, rc 0" '[ "$(rc)" = 0 ] && jq -e ".stages.perf.status == \"skip\" and .stages.perf.rc == 3 and .stages.perf.seconds <= 1" "$S" >/dev/null'
-ok "perf skip starts no game: one weston (capture), no smoke export" '[ "$(grep -c "^weston " "$STUB_CALLS")" = 1 ] && ! grep -q "export-release Linux build/" "$STUB_CALLS"'
-
-STUB_GUT_FAIL=1 ci --perf-max-load 0 --no-wine --out "$T/ci3"
+STUB_GUT_FAIL=1 ci --no-wine --out "$T/ci3"
 S=$T/ci3/summary.json
 ok "failing GUT: rc 1, stages.test fail with 1 failure" '[ "$(rc)" = 1 ] && jq -e ".ok == false and .stages.test.status == \"fail\" and .stages.test.failures == 1" "$S" >/dev/null'
-ok "failing GUT: later stages still reported" '[ "$(st "$T/ci3")" = "pass fail pass skip pass pass skip" ]'
+ok "failing GUT: later stages still reported" '[ "$(st "$T/ci3")" = "pass fail pass pass pass skip" ]'
 L=$CREATIVE_CI_LOG
-ok "T635: ci_finish logs one ledger line per run (4), each <= 400 B" '[ "$(wc -l <"$L")" = 4 ] && ! awk "length > 400" "$L" | grep -q .'
+ok "T635: ci_finish logs one ledger line per run (2), each <= 400 B" '[ "$(wc -l <"$L")" = 2 ] && ! awk "length > 400" "$L" | grep -q .'
 ok "T635: red GUT run -> {tool game-ci, project proj, ok false, failed [test], summary}" \
 	'jq -e "select(.failed == [\"test\"]) | .tool == \"game-ci\" and .project == \"proj\" and .ok == false and (.ts | length > 18)" "$L" >/dev/null'
 C=$(jq -r 'select(.failed == ["test"]) | .summary' "$L"); rm -f "$T/ci3/summary.json"
@@ -101,15 +90,6 @@ LT=$T/long; while [ ${#LT} -lt 200 ]; do LT=$LT/deep-tmpdir-segment; done; mkdir
 R=$(tail -1 "$LT/creative-ci.jsonl")
 ok "T742: long ledger path keeps a readable summary; row <= 400 B by trimming failed names" \
 	'jq -e "has(\"summary\")" <<<"$R" >/dev/null && jq -e .stages "$(jq -r .summary <<<"$R")" >/dev/null && [ ${#R} -le 400 ] && [ "$(jq ".failed | length" <<<"$R")" -lt 5 ]'
-ok "T635: p99 red -> failed [perf]; green -> failed []" '[ "$(jq -c ".failed" "$L" | head -3 | paste -sd" ")" = "[] [\"perf\"] []" ]'
-
-for snap in a:0 b:400000000; do  # another client renders 40 % of 1 s
-	d=$T/gpu-busy/${snap%:*}/4242; mkdir -p "$d/fdinfo"
-	printf 'Name:\tblender\nPPid:\t1\nUid:\t%s\n' "$(id -u)" >"$d/status"
-	printf 'drm-client-id:\t9\ndrm-engine-render:\t%s ns\n' "${snap#*:}" >"$d/fdinfo/3"
-done
-QUIET_FDINFO=$T/gpu-busy ci --perf-max-load 999 --perf-wait 1 --no-wine --out "$T/ci4"
-ok "--perf-wait on a busy GPU: one ci_gate waiting line" '[ "$(grep -c "^GAMECI waiting: busy, gpu 40% > 15%$" "$T/out")" = 1 ]'
 ok "game-ci and cpp-ci source ci-lib.sh, no own record()" '(for f in game-ci cpp-ci; do grep -q "^\. \"\$S/ci-lib.sh\"" "$here/scripts/$f" && ! grep -q "^record()" "$here/scripts/$f" || exit 1; done)'
 
 if command -v "${KTX:-ktx}" >/dev/null; then

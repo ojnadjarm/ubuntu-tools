@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Shared stage runner for game-ci and cpp-ci (sourced): summary.json schema, record, needs, quiet-machine gate.
+# Shared stage runner for game-ci and cpp-ci (sourced): summary.json schema, record, needs.
 # Each ci_finish appends one line to the creative CI ledger that `pc failures` reads.
 # A caller defines stage_<name> (sets $st pass|fail|skip and $x stage JSON), optionally needs(), then: ci_init, ci_run, ci_finish.
 
@@ -15,14 +15,6 @@ record() {  # stage status seconds json
 	echo "$CI_PREFIX $1 $2 ${3}s $(jq -c . <<< "$4")"
 }
 needs() { :; }  # stage: the stages it depends on (skipped unless they passed); callers override
-ci_gate() {  # WAIT_S quiet-gate-args...: rc 0 quiet, 3 busy with $ci_busy = the reason; WAIT_S > 0 prints one waiting line, then waits up to WAIT_S s
-	local w=$1; shift
-	ci_busy=$(quiet-gate "$@") && return 0
-	ci_busy=${ci_busy#quiet-gate: busy, }
-	[ "$w" -gt 0 ] || return 3
-	echo "$CI_PREFIX waiting: busy, $ci_busy"
-	quiet-gate "$@" --wait "$w" > /dev/null
-}
 ci_run() {  # STAGE...: runs each stage_<name> (or skips it on a failed need) and records it; sets $ci_fail
 	local s d dep t0
 	ci_fail=0 ci_start=$(date +%s)
@@ -75,11 +67,3 @@ ci_keep() {  # DIR TOOL PROJECT SUMMARY [DAYS]: copies SUMMARY (> 16 KB: stages 
 	if [ "$(stat -c %s "$4")" -le 16384 ]; then cp "$4" "$c"; else jq '{stages}' "$4" > "$c"; fi
 	echo "$c"
 }
-ci_timing_skip() {  # TEST METRIC WHY: appends ts, test, metric, why (busy..., gpu-clock..., ran), load1, GPU clock MHz as one TSV row to skips.tsv under flock
-	local f=${GAMEDEV_PERF_DIR:-${HARNESS_HOME:-$HOME/agents}/state/gamedev-perf}/skips.tsv gt w=${3//[$'\t\n']/ }
-	gt=$(ls -d /sys/class/drm/card*/gt_act_freq_mhz 2>/dev/null | head -1)
-	mkdir -p "${f%/*}"
-	printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$1" "$2" "$w" "$(cut -d' ' -f1 /proc/loadavg)" "$([ -n "$gt" ] && cat "$gt" || echo -)" | flock "$f" tee -a "$f" > /dev/null
-}
-ci_timing_ran() { ci_timing_skip "$1" "$2" ran; }  # TEST METRIC: the gate measured (pass or fail)
-median() { sort -n | awk '{a[NR] = $1} END {if (NR) print (NR % 2 ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2)}'; }  # stdin numbers: their median

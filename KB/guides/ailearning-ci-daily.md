@@ -1,7 +1,7 @@
 # The learning site's nightly suite and what makes it red
 Words: ailearning ci, nightly, red run
 
-Agents run `npm run test:changed`, never the full suite; start no heavy run 00:50-01:50 (`ci-window && <cmd>`).
+Agents run `npm run test:changed`, never the full suite.
 
 - Load ~14 from a night job doubled sheet-change first paint (504 vs ~130 ms) and failed two perf jobs: the runner
   waits for load < 4 and re-runs contention reds when quiet. Thresholds are never loosened.

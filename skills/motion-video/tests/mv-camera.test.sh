@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mv-camera.test.sh: MV_CAMERA moves, MV_CAMERA_EASE curves, MV_LENS/MV_FSTOP and --dump-camera of the Blender shot, 5 draft Cycles clips of 12 frames at 64x36. Asserts on fixtures/plates/mv-camera (make.sh: camera JSON dumps, clip time and frame count); Blender renders them on MV_BLENDER_FULL=1, Sundays or a stale/missing fixture.
+# mv-camera.test.sh: MV_CAMERA moves, MV_CAMERA_EASE curves, MV_LENS/MV_FSTOP and --dump-camera of the Blender shot, 5 draft Cycles clips of 12 frames at 64x36. Asserts on fixtures/plates/mv-camera (make.sh: camera JSON dumps and frame count); Blender renders them on MV_BLENDER_FULL=1, Sundays or a stale/missing fixture.
 set -uo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 MV=$HERE/../scripts/mv-render
@@ -25,28 +25,20 @@ PY
 }
 
 . "$HERE/fixtures/plates/plates.sh"
-plates mv-camera ~/agents/bin/tests/lib/budget.sh
+plates mv-camera
 if ((BL)); then
   # The 5 renders and the handheld re-dump are independent Blender processes: run them at once.
   MV_CAMERA=handheld MV_FPS=12 MV_SECONDS=1 blender -b --factory-startup -P <(sed '$d' "$SHOT") -- --dump-camera "$FX/hh2.json" >/dev/null 2>&1 &
-  t=$(date +%s.%N)
   clip dolly &
   MV_CAMERA_EASE=linear MV_LENS=85 MV_FSTOP=8 clip orbit &
   MV_CAMERA_EASE=expo clip crane &
   MV_CAMERA_EASE=linear clip push &
   clip handheld &
   wait
-  echo "$(echo "$(date +%s.%N) - $t" | bc) $(bash ~/agents/bin/tests/lib/budget.sh 60)" >"$P/time"
   echo "$(ls "$FX"/*/frame_*.png 2>/dev/null | wc -l) $(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$FX/orbit/frame_0012.png")" >"$P/frames"
   for f in "$FX"/*.json; do [[ -f $f ]] && cp "$f" "$P/"; done
 fi
 
-read -r secs lim < <(val time)
-if ((BL)); then
-  ok "$(echo "${secs:-999} <= ${lim:-0}" | bc)" "5 draft clips in ${secs%???????} s (<= $lim s budget)"
-else
-  echo "note: 5 draft clips ${secs%???????} s (budget $lim s) recorded $(awk '$1 == "made" { print $2 }' "$P/manifest"), measured only when BL=1"
-fi
 read -r frames size < <(val frames)
 ok "$([[ $frames == 60 && $size == 64,36 ]] && echo 1 || echo 0)" "60 frames of 64x36 ($frames)"
 

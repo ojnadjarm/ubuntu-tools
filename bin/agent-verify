@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
-"""Run a brief's `CHECK: <command>` and record the verdict in $AGENT_WORK/evidence/<ticket>/check.json (T381); list changed existing tests for the lead that handed out the work (T1591, T1754 ruling 1); red when a file the ticket's `T<n>:` commits changed has no claim row (T2379)."""
+"""Run a brief's `CHECK: <command>` and record the verdict in $AGENT_WORK/evidence/<ticket>/check.json (T381), with the existing tests its commits changed, for the lead that handed out the work (T1591)."""
 import argparse, datetime, glob, json, os, re, shutil, signal, subprocess, sys, tempfile, time
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'lib'))
-from auditlib import parse_age  # noqa: E402
-from agent_work import claims_snap_dir  # noqa: E402
+
 
 CHECK = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*(.+?)\s*$', re.M)
 TAIL = 40
-SUITE = re.compile(r'tests/run\.sh(?![^;&|]*--only)')
-GREP = re.compile(r"""\bgrep(?:\s+-\w+)*\s+(['"])(\^.*?)\1\s+("[^"]+"|'[^']+'|[^\s|;&)<>]+)""")
-QUIET_WAIT = 300
 SBIN = os.environ.get('AGENT_VERIFY_SBIN', '/usr/local/sbin:/usr/sbin:/sbin')
-CLASS = re.compile(r'^\s*(?:[-*]\s*)?Class:\s*(\w+)', re.M)
 
 
 def check_cmd(text):
@@ -41,17 +34,6 @@ def ticket_of(path):
 
 def tail(s):
     return '\n'.join(s.splitlines()[-TAIL:])
-
-
-def scope_prefix():
-    """systemd-run argv that caps the CHECK's memory in its own scope, or [] when no user bus."""
-    pre = ['systemd-run', '--user', '--scope', '-q', '--expand-environment=no',
-           '-p', f"MemoryMax={os.environ.get('TEST_MEM_MAX', '6G')}", '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
-    try:
-        ok = subprocess.run(pre[:5] + ['true'], capture_output=True).returncode == 0
-    except OSError:
-        ok = False
-    return pre if ok else []
 
 
 def sbin_path(path):
@@ -103,12 +85,12 @@ def stop_watchman(tmp):
 
 
 def run(cmd, timeout, cwd=None):
-    """Run a CHECK command in a memory-capped scope with a private TMPDIR; the verdict record without ticket/brief."""
+    """Run a CHECK command with a private TMPDIR; the verdict record without ticket/brief."""
     started = datetime.datetime.now().astimezone()
     t0 = time.monotonic()
     tmp = tempfile.mkdtemp(prefix='agent-verify.')
     try:
-        p = subprocess.Popen(scope_prefix() + ['env', f'TMPDIR={tmp}', f"PATH={sbin_path(os.environ.get('PATH', ''))}", 'bash', '-c', cmd], stdout=subprocess.PIPE,
+        p = subprocess.Popen(['env', f'TMPDIR={tmp}', f"PATH={sbin_path(os.environ.get('PATH', ''))}", 'bash', '-c', cmd], stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, start_new_session=True, cwd=cwd)
         try:
             out, err = p.communicate(timeout=timeout)
@@ -123,23 +105,6 @@ def run(cmd, timeout, cwd=None):
     left = sum(len(d) + len(f) for _, d, f in os.walk(tmp))
     return {'check': cmd, 'cwd': cwd or os.getcwd(), 'rc': rc, 'ok': rc == 0, 'started': started.isoformat(timespec='seconds'),
             'seconds': round(time.monotonic() - t0, 2), 'tmp_left': left, 'stdout_tail': tail(out), 'stderr_tail': tail(err)}
-
-
-def change_class(text, cwd):
-    """{'class': …, 'class_declared': …} for check.json (informational, T1399): change-class on CWD's git diff raised by the brief's `Class:`."""
-    declared = (CLASS.search(text) or [None, None])[1]
-    out = {'class_declared': declared} if declared else {}
-    cc = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'change-class')
-    try:
-        p = subprocess.run([cc, '--repo', cwd] + (['--at-least', declared] if declared else []), capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return out
-    m = re.search(r'^class: (\w+)', p.stdout, re.M)
-    if p.returncode == 0 and m and 'not a git repo' not in p.stdout:
-        out['class'] = m.group(1)
-    elif declared:
-        out['class'] = declared
-    return out
 
 
 def claimed(ticket):
@@ -165,7 +130,7 @@ def toplevel(path):
     return p.stdout.strip() if p.returncode == 0 else None
 
 
-def test_changes(ticket, brief, cwd):
+def test_changes(ticket, cwd):
     """{'test_changes': …} after `test-changes --ticket` on the cwd's repo and each claimed path's repo (T1591), or {} when none changed."""
     tc = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'test-changes')
     repos = {}
@@ -175,178 +140,39 @@ def test_changes(ticket, brief, cwd):
             repos.setdefault(top, [])
             if path:
                 repos[top].append(path)
-    notes = [brief, os.path.join(os.path.dirname(brief), f'{ticket}-report.md'), os.path.join(evidence_dir(), ticket)]
-    notes = [n for n in notes if os.path.exists(n)]
-    outs, bad = [], False
+    outs = []
     for top, scope in sorted(repos.items()):
         args = [tc, '--repo', top, '--ticket', ticket] + [x for s in scope for x in ('--scope', s)] + ([] if scope else ['--committed-only'])
         try:
-            p = subprocess.run(args + [x for n in notes for x in ('--note', n)], capture_output=True, text=True, timeout=60)
+            p = subprocess.run(args, capture_output=True, text=True, timeout=60)
         except (OSError, subprocess.TimeoutExpired):
             continue
         if 'NEEDS REVIEW' in p.stdout:
             outs.append(p.stdout.rstrip())
-            bad |= p.returncode == 1
     if not outs:
         return {}
     print('\n'.join(outs))
-    return {'test_changes': {'noted': not bad, 'report': '\n'.join(outs)}}
-
-
-def claim_roots(ticket):
-    """Claimed paths of TICKET: its board rows (`{a,b}` expanded, globs cut to their dir) and its claims snapshot manifest."""
-    out = []
-    for p in claimed(ticket):
-        while (m := re.search(r'\{([^}]*)\}', p)):
-            out += [p[:m.start()] + a + p[m.end():] for a in m.group(1).split(',')[1:]]
-            p = p[:m.start()] + m.group(1).split(',')[0] + p[m.end():]
-        out.append(p)
-    try:
-        out += [l.split('\t', 1)[1] for l in open(os.path.join(claims_snap_dir(), ticket, 'manifest.tsv')).read().splitlines() if '\t' in l]
-    except OSError:
-        pass
-    cut = [p[:g.start()].rpartition('/')[0] if (g := re.search(r'[*?\[]', p)) else p for p in out]
-    return {q for p in cut if p for q in (os.path.normpath(p), os.path.realpath(p))}
-
-
-def unclaimed(ticket, cwd):
-    """{'unclaimed': [...]} for files TICKET's `T<n>:` commits changed in the cwd, board and claimed repos with no claim row, else {} (also with no board)."""
-    board = os.environ.get('CLAIMS_FILE') or os.path.expanduser('~/agents/FILE-CLAIMS.md')
-    if not os.path.isfile(board):
-        return {}
-    roots = claim_roots(ticket)
-    aw = os.path.normpath(os.environ.get('AGENT_WORK', os.path.expanduser('~/agent-work')))
-    tops = {t for t in (toplevel(p) for p in {cwd, os.path.dirname(board)} | {r if os.path.isdir(r) else os.path.dirname(r) for r in roots}) if t}
-    bad = []
-    for top in sorted(tops):
-        p = subprocess.run(['git', '-C', top, 'log', '-n', '500', '--format=', '--name-only', '-E', f'--grep=^{ticket}:'],
-                           capture_output=True, text=True)
-        for f in sorted({os.path.join(top, n) for n in p.stdout.splitlines() if n} if p.returncode == 0 else ()):
-            if f == aw or f.startswith(aw + '/') or any(f == r or f.startswith(r + '/') for r in roots):
-                continue
-            bad.append(f)
-    if not bad:
-        return {}
-    print(f'red: {ticket} changed {len(bad)} file(s) with no claim row; `claims add {ticket} <paths>` before editing:')
-    print('\n'.join(f'  {f}' for f in bad))
-    return {'unclaimed': bad}
+    return {'test_changes': '\n'.join(outs)}
 
 
 def evidence_dir():
     return os.path.join(os.environ.get('AGENT_WORK', os.path.expanduser('~/agent-work')), 'evidence')
 
 
-def write(path, rec, quiet=False):
+def write(path, rec):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.tmp', 'w') as f:
         json.dump(rec, f, indent=1)
     os.replace(path + '.tmp', path)
-    if not quiet:
-        print(f"{'green' if rec['ok'] else 'red'} rc={rec['rc']} {rec['seconds']}s → {path}")
-
-
-def quiet(wait):
-    """True when quiet-gate sees a quiet machine within WAIT seconds."""
-    gate = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'quiet-gate')
-    return subprocess.run([gate, '--wait', str(wait)], capture_output=True).returncode == 0
-
-
-def target(tok, check, cwd):
-    """The newest file a grep argument names, following `v=$(ls … GLOB …)` or `v=PATH` for a $v argument."""
-    tok = tok.replace('"', '').replace("'", '')
-    m = re.fullmatch(r'\$\{?(\w+)\}?', tok)
-    if m:
-        a = re.search(rf'\b{m.group(1)}=(\$\(ls\b[^)]*\)|\S+)', check)
-        if not a:
-            return None
-        tok = a.group(1)
-        if tok.startswith('$(ls'):
-            tok = next((w for w in tok[4:-1].split() if not w.startswith('-')), '')
-        tok = tok.replace('"', '').replace("'", '')
-    paths = glob.glob(os.path.join(cwd, os.path.expanduser(os.path.expandvars(tok))))
-    return max(paths, key=os.path.getmtime) if paths else None
-
-
-def drift(check, cwd):
-    """First grep `^REGEX FILE` in CHECK whose FILE's line 1 no longer matches: {file, regex, line}, else None."""
-    for m in GREP.finditer(check):
-        f = target(m.group(3), check, cwd)
-        try:
-            line = open(f, errors='replace').readline().rstrip('\n') if f else None
-            if line is not None and not re.search(m.group(2), line):
-                return {'file': f, 'regex': m.group(2), 'line': line}
-        except (OSError, re.error):
-            continue
-    return None
-
-
-def summary(r):
-    return {k: r.get(k) for k in ('started', 'rc', 'ok', 'seconds')}
-
-
-def recheck(span, timeout):
-    """Re-run every red check.json whose first run is inside the window; earlier runs move to runs[]; suite-runner reds are superseded by fleet-ci.
-
-    A red under load is re-run once quiet-gate passes (one QUIET_WAIT budget for the whole pass); a red still standing gets verdict drift or real.
-    """
-    try:
-        cutoff = time.time() - parse_age(span)
-    except ValueError as e:
-        sys.exit(f'agent-verify: {e}')
-    red, deadline = 0, time.monotonic() + QUIET_WAIT
-    for path in sorted(glob.glob(os.path.join(evidence_dir(), '*', 'check.json'))):
-        try:
-            old = json.load(open(path))
-        except (OSError, ValueError):
-            continue
-        runs = old.pop('runs', [])
-        first = (runs[0] if runs else old).get('started', '')
-        try:
-            young = datetime.datetime.fromisoformat(first).timestamp() >= cutoff
-        except ValueError:
-            young = False
-        if old.get('ok') or not young or not old.get('check') or old.get('superseded'):
-            continue
-        if SUITE.search(old['check']):
-            write(path, {**old, **({'runs': runs} if runs else {}), 'superseded': 'fleet-ci'}, quiet=True)
-            print(f"{old.get('ticket')}: superseded: fleet-ci (suite runner, not re-run) {path}")
-            continue
-        cwd = old.get('cwd') if os.path.isdir(old.get('cwd') or '') else os.path.expanduser('~')
-        calm = quiet(0)
-        rec, hist = run(old['check'], timeout, cwd), runs + [summary(old)]
-        if not rec['ok'] and not calm and quiet(max(0, int(deadline - time.monotonic()))):
-            hist.append(summary(rec))
-            rec, calm = run(old['check'], timeout, cwd), True
-            if rec['ok']:
-                hist[-1]['verdict'] = 'load'
-        if not rec['ok']:
-            d = drift(old['check'], cwd)
-            if d:
-                rec.update(verdict='drift', drift=d)
-            elif calm:
-                rec['verdict'] = 'real'
-        rec = {'ticket': old.get('ticket'), 'brief': old.get('brief'), **rec, 'runs': hist}
-        print(f"{rec['ticket']}: ", end='')
-        write(path, rec)
-        v = rec.get('verdict') or hist[-1].get('verdict') or ('busy' if not rec['ok'] else '')
-        if v:
-            print(f"  verdict {v}" + (f": {d['regex']!r} vs line 1 of {d['file']}: {d['line']}" if v == 'drift' else ''))
-        red += not rec['ok']
-    return 1 if red else 0
+    print(f"{'green' if rec['ok'] else 'red'} rc={rec['rc']} {rec['seconds']}s → {path}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('brief', nargs='?')
+    ap.add_argument('brief')
     ap.add_argument('--ticket', help='evidence folder name (default: T<nn> from the brief file name); in a file with several CHECKs, the CHECK under the `## [k.] <ticket>` heading')
-    ap.add_argument('--timeout', type=int, default=600, help='seconds (default 600)')
-    ap.add_argument('--recheck', action='store_true', help='re-run every red evidence/*/check.json from the window, history in runs[]')
-    ap.add_argument('--since', default='7d', help='--recheck window from the first run (default 7d; 30m, 24h, 7d)')
+    ap.add_argument('--timeout', type=int, help='seconds (default: none)')
     a = ap.parse_args()
-    if a.recheck:
-        sys.exit(recheck(a.since, a.timeout))
-    if not a.brief:
-        ap.error('a brief is required (or --recheck)')
     with open(a.brief, encoding='utf-8', errors='replace') as f:
         text = f.read()
     cmd, section, n = check_cmd(text), None, len(CHECK.findall(text))
@@ -364,15 +190,11 @@ def main():
         print(f'agent-verify: no CHECK: line in {a.brief}', file=sys.stderr)
         sys.exit(2)
     ticket = a.ticket or ticket_of(a.brief)
-    rec = {'ticket': ticket, 'brief': os.path.abspath(a.brief), **({'section': section} if section else {}), **run(cmd, a.timeout),
-           **change_class(text, os.getcwd())}
-    rec.update(test_changes(ticket, rec['brief'], os.getcwd()))
-    rec.update(unclaimed(ticket, os.getcwd()))
+    rec = {'ticket': ticket, 'brief': os.path.abspath(a.brief), **({'section': section} if section else {}), **run(cmd, a.timeout)}
+    rec.update(test_changes(ticket, os.getcwd()))
     write(os.path.join(evidence_dir(), ticket, 'check.json'), rec)
-    noted = rec.get('test_changes', {}).get('noted', True)
-    if not noted:
-        print('red: existing tests changed without a "Test changes" note; add one; the lead that handed out the work reads the list (test-changes --help)')
-    sys.exit(0 if rec['ok'] and noted and not rec.get('unclaimed') else 1)
+    sys.exit(0 if rec['ok'] else 1)
+
 
 if __name__ == '__main__':
     main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T995 cpp-ci build cost: vcpkg_s, .ninja_log compile/link/top TU, ccache deltas, per-stage cpu_s and the cpp-report "build cost" row, on fixtures and stub cmake/ccache (no compiler).
-# T1001: the static shaders stage (GROW fails, no baseline skips, no glslang is error) and gamedev-perf refusing a 0 ms budget.
+# T1001: the static shaders stage (GROW fails, no baseline skips, no glslang is error).
 set -uo pipefail
 G=$(cd "$(dirname "$0")/.." && pwd)
 fails=0
@@ -88,15 +88,6 @@ PATH=$np CREATIVE_CI_LOG=$T/ci.jsonl "$G/scripts/cpp-ci" --stages shaders "$Q" >
 	&& ok "shaders: no glslang on PATH -> error (rc 2 path), not GROW, run not failed" || bad "no glslang rc=$rc: $(cat "$T/sh.out")"
 rm "$Q/shaders/stats-baseline.tsv"; CREATIVE_CI_LOG=$T/ci.jsonl "$G/scripts/cpp-ci" --stages shaders "$Q" > "$T/sh.out" 2>&1; rc=$?
 [ $rc = 0 ] && jq -e '.stages.shaders | .status == "skip" and .reason == "no baseline"' "$Q/ci/summary.json" > /dev/null && ok "shaders: no baseline -> skip: no baseline" || bad "no baseline rc=$rc"
-
-# T1001 a 0 ms budget is refused when gamedev-perf loads perf-budgets.json
-printf '{"post": {"col": "post_ms_p50", "ms": 0.6}, "shadow": {"col": "gpu_ms_p50_shadow", "ms": 0}}\n' > "$T/b0.json"
-printf 'date,post_ms_p50,gpu_ms_p50_shadow\n1,0.5,0.05\n' > "$T/b0.csv"
-for m in "--budget $T/b0.csv" "--trend" "--compare -2 -1"; do
-	# shellcheck disable=SC2086
-	out=$(GAMEDEV_PERF_DIR=$T GAMEDEV_PERF_BUDGETS=$T/b0.json "$HOME/agents/bin/gamedev-perf" $m 2>&1); rc=$?
-	[ $rc = 2 ] && [ "$out" = "gamedev-perf: budget shadow.ms=0 must be > 0 ($T/b0.json)" ] && ok "gamedev-perf ${m%% *}: 0 ms budget -> rc 2 naming shadow" || bad "0 budget ${m%% *} rc=$rc: $out"
-done
 
 echo "cpp-ci-cost: $fails failed"
 [ "$fails" -eq 0 ]

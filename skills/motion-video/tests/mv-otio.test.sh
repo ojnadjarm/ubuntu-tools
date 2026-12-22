@@ -15,7 +15,7 @@ MV_OTIO_VENV=$FX/none "$HERE/../scripts/mv-otio" "$FX" 2>/dev/null; ok "$([[ $? 
 if [[ -z ${OUT:-} && ${MV_OTIO_FULL:-0} == 1 ]]; then
   export CREATIVE_CI_LOG=$FX/creative-ci.jsonl
   "$HERE/../scripts/mv-new" "$FX/demo" --kind film >/dev/null
-  (cd "$FX/demo" && MV_EDIT=1 MAX_PER_CPU=${MAX_PER_CPU:-4} GATE_WAIT=${GATE_WAIT:-600} ./build.sh --draft) >"$FX/build.log" 2>&1 || tail -5 "$FX/build.log"
+  (cd "$FX/demo" && MV_EDIT=1 ./build.sh --draft) >"$FX/build.log" 2>&1 || tail -5 "$FX/build.log"
   OUT=$FX/demo/out
 elif [[ -z ${OUT:-} ]]; then
   OUT=$FX/out

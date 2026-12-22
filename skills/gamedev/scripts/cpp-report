@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cpp-report: one self-contained responsive HTML review page per cpp-ci run - stages, GPU passes vs budget and the previous run, frame stats, VRAM, sanitizer/tidy counts, golden frame + FLIP, capture contact sheet."""
+"""cpp-report: one self-contained responsive HTML review page per cpp-ci run - stages, GPU passes vs the previous run, frame stats, VRAM, sanitizer/tidy counts, golden frame + FLIP, capture contact sheet."""
 import argparse
 import base64
 import csv
@@ -8,15 +8,11 @@ import glob
 import html
 import json
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-TEMPLATE_BUDGETS = os.path.join(HERE, '..', 'templates', 'cpp-vulkan', 'perf-budgets.json')
 esc = html.escape
 MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp'}
+PASSES = [('frame', 'gpu_ms_p50'), ('shadow', 'gpu_ms_p50_shadow'), ('scene', 'gpu_ms_p50_scene'), ('skin', 'gpu_ms_p50_skin'), ('post', 'post_ms_p50')]
 
 
 def na(why):
@@ -92,39 +88,6 @@ def prev_row(csv_path, window):
     return (head, body[-1]) if body else (None, 'no earlier pass row in perf.csv')
 
 
-def compare(ci, proj, perf, window):
-    """gamedev-perf --compare --json of the previous pass row vs this run: (result, prev date or None, budgets) or (None, why, budgets)."""
-    budgets = os.path.join(proj, 'perf-budgets.json')
-    budgets = budgets if os.path.isfile(budgets) else os.path.realpath(TEMPLATE_BUDGETS)
-    gp = os.environ.get('CPP_REPORT_GAMEDEV_PERF')
-    if not gp:
-        gp = os.path.join(HERE, '..', '..', '..', 'bin', 'gamedev-perf')
-        gp = gp if os.access(gp, os.X_OK) else shutil.which('gamedev-perf')
-    if not gp:
-        return None, 'gamedev-perf not found', budgets
-    if perf.get('status') not in ('pass', 'fail') or perf.get('gpu_ms_p50') is None:
-        return None, f'perf stage {perf.get("status", "did not run")}', budgets
-    head, row = prev_row(os.path.join(ci, 'perf.csv'), window)
-    with tempfile.TemporaryDirectory() as t:
-        if head:
-            with open(os.path.join(t, 'perf-cpp.csv'), 'w', newline='') as f:
-                csv.writer(f).writerows([head, row])
-        a = '-1' if head else ci
-        env = dict(os.environ, GAMEDEV_PERF_DIR=t, GAMEDEV_PERF_BUDGETS=budgets)
-        try:
-            p = subprocess.run([gp, '--compare', a, ci, '--json'], capture_output=True, text=True, env=env, timeout=30)
-        except (OSError, subprocess.TimeoutExpired):
-            return None, 'gamedev-perf --compare gave no JSON', budgets
-        try:
-            res = json.loads(p.stdout)
-        except ValueError:
-            if p.returncode == 0:
-                return None, 'gamedev-perf --compare gave no JSON', budgets
-            last = (p.stderr.strip().splitlines() or ['no stderr'])[-1]
-            return None, f'compare failed rc {p.returncode}: {last}', budgets
-    return res, row[0] if head else None, budgets
-
-
 def table(head, rows, cls=''):
     th = ''.join(f'<th>{h}</th>' for h in head)
     body = ''.join('<tr>' + ''.join(f'<td>{c}</td>' for c in r) + '</tr>' for r in rows)
@@ -144,7 +107,7 @@ def stage_detail(name, s):
         'sanitize': [f'{v("reports")} reports' if v('reports') else None, f'{v("frames")} frames' if v('frames') else None],
         'run': [f'{v("validation_errors")} validation errors, {v("validation_warnings")} warnings' if v('validation_errors') else None,
                 f'{v("avg_fps", 1)} fps' if v('avg_fps', 1) else None],
-        'perf': [esc(str(s['verdict'])) if s.get('verdict') else None, f'{v("avg_fps", 1)} fps' if v('avg_fps', 1) else None,
+        'perf': [f'{v("avg_fps", 1)} fps' if v('avg_fps', 1) else None,
                  f'{esc(str(s["bound"]))}-bound' if s.get('bound') else None],
         'profile': [f'{v("zones")} zones' if v('zones') else None],
         'tidy': [f'{v("findings")} findings' if v('findings') else None],
@@ -206,35 +169,28 @@ def sec_shaders(sh):
     return f'<section><h2>Shaders (SPIR-V ops vs baseline)</h2>{table(["shader", *keys], rows)}</section>'
 
 
-def sec_passes(cmp_res, prev, budgets, perf):
-    if cmp_res is None:
-        return f'<section><h2>GPU passes</h2><p>{na(prev)}</p></section>'
+def sec_passes(ci, perf, window):
+    """Per-pass GPU ms of this run beside the previous pass row of perf.csv."""
+    if perf.get('gpu_ms_p50') is None:
+        return f'<section><h2>GPU passes</h2><p>{na("perf stage " + str(perf.get("status", "did not run")))}</p></section>'
+    head, row = prev_row(os.path.join(ci, 'perf.csv'), window)
+    before = dict(zip(head, row)) if head else {}
     rows = []
-    first = prev is None
-    for r in cmp_res.get('rows', []):
-        ms = r['pass'] != 'draws'
-        p, u = (4, '') if ms else (0, '')
-        b, lim = r.get('b_ms'), r.get('budget_ms')
-        vs = na('no budget') if lim is None else (
-            f'<b class={"bad" if b is not None and b > lim else "good"}>{b / lim * 100:.0f} %</b> of {num(lim, 2)}' if b is not None else na('no value'))
-        if first:
-            pv, d = na('no earlier pass run'), ''
-        else:
-            pv = num(r.get('a_ms'), p) or na('not in that run')
-            d = '' if r.get('delta_ms') is None else f'{r["delta_ms"]:+.{p}f}' + ('' if r.get('delta_pct') is None else f' ({r["delta_pct"]:+.1f} %)')
-        mark = esc(r.get('mark') or '') if not first else esc(','.join(m for m in (r.get('mark') or '').split(',') if m == 'over'))
-        rows.append([esc(r['pass']), num(b, p, u) or na('no value'), vs if ms else '', pv, d, mark])
-    warn = ''.join(f'<p class=warn>{esc(w)}</p>' for w in cmp_res.get('warn', []))
-    src = f'previous: {esc(str(prev)) if not first else "none"} · budgets: {esc(os.path.basename(os.path.dirname(budgets)))}/perf-budgets.json'
-    return (f'<section><h2>GPU passes (ms, p50)</h2>{warn}'
-            f'{table(["pass", "now", "vs budget", "prev", "Δ", "mark"], rows, "passes")}<p class=src>{src}</p></section>')
+    for name, col in PASSES:
+        now, prev = perf.get(col), before.get(col)
+        d = ''
+        if now is not None and prev:
+            d = f'{now - float(prev):+.4f}' + (f' ({(now / float(prev) - 1) * 100:+.1f} %)' if float(prev) else '')
+        rows.append([name, num(now, 4) or na('no value'), num(prev, 4) or na('not in that run' if head else 'no earlier pass run'), d])
+    return (f'<section><h2>GPU passes (ms, p50)</h2>{table(["pass", "now", "prev", "Δ"], rows, "passes")}'
+            f'<p class=src>previous: {esc(before.get("date", "none"))}</p></section>')
 
 
 def sec_frame(perf):
     if not perf or perf.get('gpu_ms_p50') is None:
         why = f'perf stage {perf.get("status")}' if perf else 'no perf stage'
         return f'<section><h2>Frame</h2><p>{na(why)}</p></section>'
-    used, bud, lim = perf.get('vram_used_mb'), perf.get('vram_budget_mb'), perf.get('vram_mb_limit')
+    used, bud = perf.get('vram_used_mb'), perf.get('vram_budget_mb')
     vram = na('no VK_EXT_memory_budget') if used is None else (
         f'{num(used, 0, "MB")} of {num(bud, 0, "MB")} device budget' + (f' ({used / bud * 100:.1f} %)' if bud else ''))
     rows = [
@@ -243,7 +199,6 @@ def sec_frame(perf):
         ('avg fps', f'{num(perf.get("avg_fps"), 1) or "fps n/a"} over {num(perf.get("frames"), 0) or "n/a"} frames, {esc(str(perf.get("bound", "?")))}-bound'),
         ('draws / culled', na('no draw counters') if perf.get('draws') is None else f'{num(perf["draws"], 0)} / {num(perf.get("culled"), 0) or "n/a"}'),
         ('VRAM', vram),
-        ('VRAM limit', num(lim, 0, 'MB') or na('--vram-mb off')),
         ('load1 at run', num(perf.get('load1'), 2) or na('not recorded')),
     ]
     return f'<section><h2>Frame</h2>{table(["metric", "value"], [[esc(k), v] for k, v in rows], "kv")}</section>'
@@ -331,10 +286,9 @@ def render(ci, sj, sheet):
     proj = sj.get('project') or os.path.dirname(ci)
     st = sj.get('stages') or {}
     perf = st.get('perf') if isinstance(st.get('perf'), dict) else {}
-    cmp_res, prev, budgets = compare(ci, proj, perf, run_window(sj))
     name = os.path.basename(proj.rstrip('/'))
     body = (f'<h1>cpp-ci · {esc(name)}</h1><p class=lede>{esc(str(sj.get("date", "no date")))} · {esc(ci)} · '
-            f'<code>cpp-report</code></p>{stats(sj)}<div class=grid>{sec_stages(sj)}{sec_shaders(st.get("shaders"))}{sec_passes(cmp_res, prev, budgets, perf)}'
+            f'<code>cpp-report</code></p>{stats(sj)}<div class=grid>{sec_stages(sj)}{sec_shaders(st.get("shaders"))}{sec_passes(ci, perf, run_window(sj))}'
             f'{sec_frame(perf)}{sec_checks(st)}{sec_golden(ci, st.get("golden"))}{sec_sheet(sheet)}</div>')
     return (f'<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'
             f'<title>cpp-ci {esc(name)}</title><style>{CSS}</style></head><body><main>{body}</main></body></html>\n')

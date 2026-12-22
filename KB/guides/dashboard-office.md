@@ -1,6 +1,6 @@
 # Dashboard office: add a team, a member, a name; the 3D Org page (`staff.json`, `/api/office`)
 
-Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat or machine floor in org.local.json (never tracked org.json), new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); CPU gate tools/office-measure.mjs, GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu · verified 2026-11-18
+Index: the 3D office on Agents › Office (#org): add a team, member, name or rank as one line in staff.json, a seat or machine floor in org.local.json (never tracked org.json), new hires land in Unassigned by themselves; GET /api/office shape; avatar-only (owner rejected tags, floor names, side boards); GPU=1 tools/shots.mjs (T1601) · triggers: office, staff, team, staff.json, member, rank, display name, unassigned, new hire, org page, roster, court, api/office, 3d office, room sign, office camera, office cpu · verified 2026-11-18
 
 Ticket: T1601, T1658, T1666, T1687, T1755-T1759, T1767 · Last verified: 2026-11-18 (T1767 tests, shots `~/drop/T1767/`)
 
@@ -36,7 +36,6 @@ for t in model build fields gl screen signs gap touch keys avatar_only patch wor
 node --test tests/test_office_floor*.js
 bash ~/agents/bin/tests/dashboard-office-chat.test.sh; bash ~/agents/bin/tests/dashboard-office-drag.test.sh   # sandboxed
 GPU=1 node tools/shots.mjs ~/drop/T<n>/after org        # 3D shots at 5 widths (without GPU=1: the still picture)
-node tools/office-measure.mjs --gate                     # CPU rest < 2 %, 3 working ≤ 5.7 %, hidden 0 frames; exit 3 = machine not quiet
 ```
 
 ## Pitfalls (measured)

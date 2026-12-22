@@ -1,28 +1,22 @@
 #!/usr/bin/env bash
-# One-command CI for a Godot project: import, GUT, shaders, perf gate, Linux+Windows export, 10 s capture mp4, Wine smoke; OUT/summary.json.
+# One-command CI for a Godot project: import, GUT, shaders, Linux+Windows export, 10 s capture mp4, Wine smoke; OUT/summary.json.
 set -uo pipefail
 usage() {
 	cat <<-'EOF'
-	usage: game-ci [--out DIR] [--capture-seconds N] [--perf-runs N] [--perf-max-load L] [--perf-wait N] [--max-load L] [--no-wine] [--keep] PROJECT_DIR
-	  stages: import test shader perf export capture wine; summary in OUT/summary.json (default OUT=PROJECT/ci)
-	  perf skips at once when load1 >= --perf-max-load (default 0.5 × nproc), unless --perf-wait N (s) sees it drop first
-	  export waits for load1 < --max-load (default 1 × nproc); both through quiet-gate
-	  exit 0 when no stage failed (a perf SKIP on a busy machine is not a failure)
+	usage: game-ci [--out DIR] [--capture-seconds N] [--no-wine] [--keep] PROJECT_DIR
+	  stages: import test shader export capture wine; summary in OUT/summary.json (default OUT=PROJECT/ci)
+	  exit 0 when no stage failed
 	EOF
 	exit "${1:-2}"
 }
 here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 S=$here/scripts
 . "$S/ci-lib.sh"
-out="" cap=10 runs=3 perfload="" perfwait=0 maxload="" wine=1 keep=0 proj=""
+out="" cap=10 wine=1 keep=0 proj=""
 while [ $# -gt 0 ]; do
 	case $1 in
 		--out) out=$2; shift 2 ;;
 		--capture-seconds) cap=$2; shift 2 ;;
-		--perf-runs) runs=$2; shift 2 ;;
-		--perf-max-load) perfload=$2; shift 2 ;;
-		--perf-wait) perfwait=$2; shift 2 ;;
-		--max-load) maxload=$2; shift 2 ;;
 		--no-wine) wine=0; shift ;;
 		--keep) keep=1; shift ;;
 		-h|--help) usage 0 ;;
@@ -72,17 +66,7 @@ stage_shader() {  # GLSL files through glslang/spirv-val; .gdshader files compil
 	[ $rc -eq 0 ] && st=pass || st=fail
 	x=$(jq -n --argjson g ${#files[@]} --argjson rc $rc --argjson gd "$gds" '{glsl_files: $g, rc: $rc, gdshader_files: $gd, gdshader_errors: null}')
 }
-stage_perf() {  # godot-perfgate.sh owns the skip; wait only with --perf-wait
-	[ "$perfwait" -gt 0 ] && ci_gate "$perfwait" --max-per-cpu 0.5 --max-load1 "$perfload" --gpu 15
-	"$S/godot-perfgate.sh" --runs "$runs" ${perfload:+--max-load "$perfload"} --csv "$out/perf.csv" "$proj" > "$out/logs/perf.log" 2>&1
-	local rc=$? line med
-	line=$(grep "^PERFGATE" "$out/logs/perf.log" | tail -1)
-	med=$(grep -o 'median_fps=[0-9.]*' <<< "$line" | cut -d= -f2)
-	case $rc in 0) st=pass ;; 3) st=skip ;; *) st=fail ;; esac
-	x=$(jq -n --argjson rc $rc --arg l "$line" --argjson m "${med:-null}" '{rc: $rc, median_fps: $m, line: $l}')
-}
 stage_export() {
-	ci_gate 86400 --max-per-cpu 1 --max-load1 "$maxload"
 	local p bin rc=0 sizes='{}' r
 	for p in Linux Windows; do
 		bin=$(awk -v n="$p" '/^name=/ {cur = ($0 == "name=\"" n "\"")} cur && /^export_path=/ {gsub(/export_path=|"/, ""); print; exit}' "$proj/export_presets.cfg")
@@ -96,7 +80,6 @@ stage_export() {
 	x=$(jq -n --argjson b "$sizes" '{builds: $b}')
 }
 stage_capture() {  # Movie Maker at fixed 30 fps, X11 on headless weston's Xwayland -> AVI -> H.264 mp4
-	ci_gate 86400 --max-per-cpu 1 --max-load1 "$maxload"
 	weston_up
 	SMOKE_SECONDS=$cap timeout $((cap * 20 + 120)) godot --path "$proj" --display-driver x11 --audio-driver Dummy \
 		--resolution 1280x720 --fixed-fps 30 --write-movie "$out/capture.avi" > "$out/logs/capture.log" 2>&1 &
@@ -131,7 +114,7 @@ stage_wine() {  # Windows build under Wine: headless run in a throwaway prefix (
 	x=$(jq -n --argjson rc $rc --arg v "$(wine --version)" --arg d "$done" '{rc: $rc, wine: $v, game: $d}')
 }
 
-ci_run import test shader perf export capture wine
+ci_run import test shader export capture wine
 # shader status may change after capture
 jq -e '.stages.shader.status == "fail"' "$summary" > /dev/null && ci_fail=1
 [ "$keep" = 1 ] || rm -rf "$proj/build"

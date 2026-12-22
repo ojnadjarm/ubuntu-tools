@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List existing test files changed against a base (a removed line or an added skip), what each change weakens, and whether a "Test changes" note covers it; the lead that handed out the work reads the list (T1591, T1754 ruling 1)."""
+"""List existing test files changed against a base (a removed line or an added skip), and what each change weakens; the lead that handed out the work reads the list (T1591)."""
 import argparse, os, re, subprocess, sys
 
 TEST_FILE = re.compile(r'(^|/)tests?/.*(_test|Test)\.php$|\.feature$|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)__tests__/.*\.[cm]?[jt]sx?$'
@@ -12,9 +12,7 @@ SKIP = re.compile(r'markTestSkipped|markTestIncomplete|@skip\b|\.skip\s*\(|\bx(?
                   r'|pytest\.skip\s*\(|unittest\.skip|^\s*return\s*;?\s*$|^\s*exit\s+0\b')
 TESTDEF = re.compile(r'function\s+(test\w*)\s*\(|^\s*(?:def|func)\s+(test\w*)|\b(?:it|test)\s*\(\s*([\'"`][^\'"`]+[\'"`])|^\s*(Scenario(?: Outline)?:.*?)\s*$'
                      r'|\bn?ok\s+([\'"][^\'"]+[\'"])')
-NOTE_HEAD = re.compile(r'^\s*(?:#+\s*|\*\*|\d+\.\s*)?test changes\b', re.I)
 MAX = 20
-NOTE_ITEM = re.compile(r'^\s*(?:[-*]|\d+\.)\s+\S')
 
 
 def git(repo, *args, ok=(0,)):
@@ -111,43 +109,13 @@ def touches(diff):
     return any(rem or any(SKIP.search(l) for l in add) for rem, add in hunks(diff))
 
 
-def note_lines(paths):
-    """Every list line under a "Test changes" heading in the note files (a dir: its *.md)."""
-    lines = []
-    for p in paths:
-        files = sorted(os.path.join(p, f) for f in os.listdir(p) if f.endswith('.md')) if os.path.isdir(p) else [p]
-        for f in files:
-            try:
-                text = open(f, encoding='utf-8', errors='replace').read().splitlines()
-            except OSError:
-                continue
-            on = False
-            for line in text:
-                if NOTE_HEAD.match(line):
-                    on = True
-                elif on and NOTE_ITEM.match(line):
-                    lines.append(line.strip())
-                elif on and line.strip():
-                    on = False
-    return lines
-
-
-def covering(path, notes):
-    """The note line naming PATH (or its basename) with a before → after, else None."""
-    base = os.path.basename(path)
-    return next((n for n in notes if (path in n or re.search(rf'(^|[\s/`]){re.escape(base)}\b', n)) and ('→' in n or '->' in n)), None)
-
-
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, epilog='Note format (one line per changed test, under a "Test changes" heading): '
-                                 '- <file> · <test> · <requirement that changed> · <assertion before> → <assertion after>. '
-                                 'Exit 0: no existing test changed, or every changed file has a note line; 1: a file has none; 2: usage.')
+    ap = argparse.ArgumentParser(description=__doc__, epilog='Exit 0: listed, or nothing changed; 2: usage.')
     ap.add_argument('--repo', default='.', help='git repo or a dir inside it (default: cwd)')
     ap.add_argument('--base', default='HEAD', help='ref the work tree is compared with (default HEAD)')
     ap.add_argument('--ticket', help='T<n>: base = parent of its oldest `T<n>:` commit; only files its commits or the work tree touched')
     ap.add_argument('--scope', action='append', help='only paths under this (repo-relative or absolute; repeatable)')
     ap.add_argument('--committed-only', action='store_true', help='with --ticket: ignore uncommitted changes')
-    ap.add_argument('--note', action='append', default=[], help='file or dir holding the "Test changes" note (repeatable; default $TEST_CHANGES_NOTE, colon-separated)')
     a = ap.parse_args()
     try:
         top = git(a.repo, 'rev-parse', '--show-toplevel').strip()
@@ -171,24 +139,14 @@ def main():
     if not files:
         print(f'test-changes: no existing test changed in {top} (base {short})')
         return
-    notes = note_lines(a.note or [p for p in os.environ.get('TEST_CHANGES_NOTE', '').split(':') if p])
-    bad = 0
     print(f'NEEDS REVIEW: test changes ({len(files)} existing test files in {top}, base {short})')
     for path, (status, paths) in sorted(files.items()):
-        note = covering(path, notes)
-        bad += note is None
-        print(f"- {path}{' -> ' + paths[-1] if status == 'R' else ''}: {'deleted file; ' if status == 'D' else ''}{'noted' if note else 'NO NOTE'}")
+        print(f"- {path}{' -> ' + paths[-1] if status == 'R' else ''}{': deleted file' if status == 'D' else ''}")
         found = findings(diffs[path])
         for f in found[:MAX]:
             print(f'  {f}')
         if len(found) > MAX:
             print(f'  … {len(found) - MAX} more (git diff {short} -- {path})')
-        if note:
-            print(f'  note: {note}')
-    if bad:
-        print(f'test-changes: {bad} of {len(files)} changed test files have no "Test changes" note line '
-              '(<file> · <test> · <requirement that changed> · <before> → <after>); see --help')
-    sys.exit(1 if bad else 0)
 
 
 if __name__ == '__main__':

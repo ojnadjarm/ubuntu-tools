@@ -35,7 +35,7 @@ Briefs and tickets:
 - `plan-lint plans [plans ...]` — a plan: no placeholder words, a Verify cell on every ticket row, a common-rules file named.
 - `film-scaffold <style> <name>` — the 7 film steps of the code-art skills (copy, narrate, timeline, render in heavy, score, encode, deliver); `--plan` prints them.
 - `sentinel-digest-gather [--dry-run] [--report FILE]` — the 24 h numbers of the daily digest (incidents, runs, tokens, disk, battery); `--dry-run` prints, sends nothing.
-- `agent-verify [--ticket TICKET] [--timeout TIMEOUT] [--recheck] [--since SINCE] [brief]` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
+- `agent-verify [--ticket TICKET] [--timeout TIMEOUT] brief` — runs the brief's `CHECK:` and records the verdict in `$AGENT_WORK/evidence/<ticket>/check.json`.
 - `claims {add,done,release,diff,list,check,expire} ...` — the file-claims board `~/agents/FILE-CLAIMS.md`; read `claims list` before editing.
 - `change-class [--base REF] [--repo DIR] [--at-least CLASS]` — maps a git diff to its highest-risk change class and the checks it needs.
 - `followups [--open] [--json] [--checks] [--run] [--line N] [--apply] [file]` — the state of each planner seed line in FOLLOWUPS.md.

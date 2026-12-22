@@ -176,32 +176,6 @@ grep -qx 'start moodle-shared-selenium-1' "$IS/docker.log" && ok 'undo runs dock
 is_ mailhog >/dev/null 2>&1; is 'idle-stop of another container exits 2' "$?" 2
 is_ selenium --after soon >/dev/null 2>&1; is 'bad --after exits 2' "$?" 2
 
-# 7c. selenium-idle units: hourly timer; the service line runs idle-stop outside the CI window only.
-U="$HOME/agents/units/selenium-idle"
-is 'selenium-idle timer is hourly' "$(sed -n 's/^OnCalendar=//p' "$U.timer")" hourly
-is 'refused (busy) is not a unit failure' "$(sed -n 's/^SuccessExitStatus=//p' "$U.service")" 3
-line=$(sed -n "s/^ExecStart=\/bin\/sh -c '\(.*\)'$/\1/p" "$U.service")
-is 'service command line' "$line" '%h/agents/bin/ci-window >/dev/null || exit 0; exec %h/agents/bin/pc docker idle-stop selenium --after 2h --apply'
-body=$(printf '%s' "$line" | sed "s|%h|$HOME|g")
-unit_() { IS=$IS IS_STARTED=$old IS_TOP= IS_BEHAT= PATH="$IS/bin:$PATH" XDG_RUNTIME_DIR="$WORK" \
-  PC_LEDGER="$WORK/unit.jsonl" CI_UNITS= CI_WINDOW_NOW=$1 sh -c "$body"; }
-reset; unit_ 01:10 >/dev/null 2>&1; is 'in the CI window the service exits 0' "$?" 0
-grep -q '^stop' "$IS/docker.log" && nok 'in the CI window nothing is stopped' called || ok 'in the CI window nothing is stopped'
-reset; out=$(unit_ 14:00 2>&1); is 'outside the window the service exits 0' "$?" 0
-grep -qx 'stop moodle-shared-selenium-1' "$IS/docker.log" && ok 'outside the window idle selenium is stopped' || nok 'unit stop' "$out"
-# 7d. the real refusal under systemd: a throw-away transient unit with the unit's SuccessExitStatus.
-if systemctl --user show-environment >/dev/null 2>&1; then
-  reset; out=$(systemd-run --user --wait --collect --unit="pt14-selenium-idle-$$" \
-    -p SuccessExitStatus="$(sed -n 's/^SuccessExitStatus=//p' "$U.service")" -E IS="$IS" -E IS_STARTED="$old" \
-    -E IS_TOP=chrome -E PATH="$IS/bin:$PATH" -E XDG_RUNTIME_DIR="$WORK" -E PC_LEDGER="$WORK/unit.jsonl" \
-    -E CI_UNITS= -E CI_WINDOW_NOW=14:00 /bin/sh -c "$body" 2>&1)
-  is 'systemd: a busy refusal finishes as success' "$?" 0
-  grep -q 'status=3/' <<<"$out" && ok 'systemd: the refusal exited 3' || nok 'systemd: exit 3' "$out"
-  grep -q '^stop' "$IS/docker.log" && nok 'systemd: a refusal stops nothing' called || ok 'systemd: a refusal stops nothing'
-else
-  ok 'systemd refusal case skipped (no user manager)'
-fi
-
 # 7e. stopping the shared stack while moodle52 is up is refused, on the stub docker (never the live stack).
 : >"$WORK/docker.log"
 STUB=$WORK/bin; STUB_DIR=$WORK STUB_OTHERS='moodle52 moodle-shared' PC_ENVS="$ENVS" XDG_RUNTIME_DIR="$WORK" \

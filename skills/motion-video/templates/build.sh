@@ -18,7 +18,6 @@ if [[ -f vo.unit.json && ! -f vo/cues.json ]]; then
   "$KOKORO_PY" "$HOME/.claude/skills/kokoro-narration/render_narration.py" vo.unit.json vo 2>&1 | tail -1
   rm -rf vo.raw
 fi
-busy=$(quiet-gate --max-per-cpu 1) || { echo "build: ${busy#quiet-gate: busy, }, render later" >&2; exit 3; }
 
 for a in $ASPECTS; do
   IFS=: read -r tag w h <<<"$a"

@@ -33,17 +33,15 @@ cpu     HOUR UNIT S/H from cpu.tsv: CPU s per hour between consecutive samples o
         delta); top 15 per hour, or every hour of --unit U (user units print and match as user/<unit>). "BURST" marks an hour
         >= 10x the unit median S/H in the window (median floor 1 s/h). No rows: "nothing: <reason>".
 swap-refresh  pulls swapped-out pages back into RAM: swapoff each device active in /proc/swaps (nice 19 /
-        ionice idle), then swapon exactly those (priority kept with -p; each retried once on failure) when MemAvailable >= used x 2 + 4096 MB, load1 < 4 and ci-window is
-        clear; else "nothing: <reason>" (rc 1 when refused). No unit is touched; --apply is ledgered.
+        ionice idle), then swapon exactly those (priority kept with -p; each retried once on failure) when MemAvailable >= used x 2 + 4096 MB;
+        else "nothing: <reason>" (rc 1 when refused). No unit is touched; --apply is ledgered.
 agents  one row per claude process: age, VmRSS, VmSwap, children (every descendant up to the next
         claude, e.g. MCP servers), total, kind (agent-run: an agent-run/agent-exec ancestor; workflow:
-        -p/--print; else interactive) and cwd; then
-        fit N (avail <MB> − reserve $PC_MEM_RESERVE_MB MB) / p90 <MB>
-        p90 = nearest-rank p90 of the totals ($PC_MEM_AGENT_MB, default 800, with no session). Read-only.' "$@"
+        -p/--print; else interactive) and cwd; then the RAM still available. Read-only.' "$@"
 
 PC_EXTRA_FLAGS=(--days: -n: --since: --unit:)
 pc_opt "$@"
-: "${PC_MEM_LOG:=$HOME/agents/log/mem.tsv}" "${PC_MEM_CPU_LOG:=${PC_MEM_LOG%/*}/cpu.tsv}" "${PC_MEM_MIN_SPAN:=3600}" "${PC_MEM_RESERVE_MB:=8192}" "${PC_MEM_AGENT_MB:=800}" "${PC_MEM_NAMES:=$HOME/agents/state/docker-names.tsv}"
+: "${PC_MEM_LOG:=$HOME/agents/log/mem.tsv}" "${PC_MEM_CPU_LOG:=${PC_MEM_LOG%/*}/cpu.tsv}" "${PC_MEM_MIN_SPAN:=3600}" "${PC_MEM_NAMES:=$HOME/agents/state/docker-names.tsv}"
 CG="$PC_SYS/fs/cgroup"
 # NAMES_AWK — awk nm(unit): a docker-<64 hex>.scope as its container name from $PC_MEM_NAMES (loaded into dn[] by load()).
 NAMES_AWK='
@@ -214,24 +212,21 @@ swap_cycle() {
 }
 
 swap_refresh() {
-  local used avail load need ci set
+  local used avail need set
   read -r used avail < <(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} /^MemAvailable:/{a=$2} END{printf "%d %d\n", (t-f)/1024, a/1024}' "$PC_PROC/meminfo")
-  read -r load _ <"$PC_PROC/loadavg"
   need=$(( used * 2 + 4096 ))
   [ "$used" -gt 0 ] || { echo "nothing: swap used 0 MB"; return 0; }
   set=$(swap_set); [ -n "$set" ] || { echo "nothing: no active swap in /proc/swaps"; return 0; }
   [ "$avail" -ge "$need" ] || { echo "nothing: refused, MemAvailable $avail MB < $need MB (swap used $used MB x 2 + 4096)"; return 1; }
-  awk -v l="$load" 'BEGIN{exit !(l < 4)}' || { echo "nothing: refused, load1 $load >= 4"; return 1; }
-  ci=$("$BIN/ci-window" 2>&1) || { echo "nothing: refused, ${ci#ci-window: }"; return 1; }
   if [ "$APPLY" != 1 ]; then
-    echo "would: swap $used MB → 0 MB on $(cut -d' ' -f1 <<<"$set" | paste -sd' ') (needs MemAvailable >= used x 2 + 4096 MB: $avail >= $need, load1 < 4: $load, outside ci-window)"
+    echo "would: swap $used MB → 0 MB on $(cut -d' ' -f1 <<<"$set" | paste -sd' ') (needs MemAvailable >= used x 2 + 4096 MB: $avail >= $need)"
     return 0
   fi
   PC_READ_CMD="awk '/^SwapTotal:/{t=\$2} /^SwapFree:/{f=\$2} END{printf \"%d MB\", (t-f)/1024}' $PC_PROC/meminfo" \
     pc_apply swap "$used MB" "0 MB" ": none, the same swap set is back on at the end" swap_cycle $set
 }
 
-# agents — per-claude-process RSS, swap and descendants' RSS, then how many more sessions fit in MemAvailable.
+# agents — per-claude-process RSS, swap and descendants' RSS, then MemAvailable.
 agents() {
   local tck up avail rows cwd
   tck=$(getconf CLK_TCK 2>/dev/null || echo 100)
@@ -277,10 +272,10 @@ agents() {
     cwd=$(readlink "$PC_PROC/${line%%$'\t'*}/cwd" 2>/dev/null) || cwd=?
     out+="$line"$'\t'"${cwd/#$HOME/\~}"$'\n'
   done <<<"$rows"
-  printf '%s' "$out" | awk -F'\t' -v avail="$avail" -v res="$PC_MEM_RESERVE_MB" -v def="$PC_MEM_AGENT_MB" -v json="$JSON" '
+  printf '%s' "$out" | awk -F'\t' -v avail="$avail" -v json="$JSON" '
     function age(s) { return s < 3600 ? int(s / 60) "m" : s < 86400 ? sprintf("%.1fh", s / 3600) : sprintf("%.1fd", s / 86400) }
     function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
-    { n++; row[n] = $0; tot[n] = $7 }
+    { n++; row[n] = $0 }
     END {
       if (!json) printf "%-8s %6s %7s %7s %8s %8s  %-11s %s\n", "pid", "age", "rss_MB", "swap_MB", "child_MB", "total_MB", "kind", "cwd"
       for (i = 1; i <= n; i++) {
@@ -288,11 +283,8 @@ agents() {
         if (json) j = j (i > 1 ? "," : "") sprintf("{\"pid\":%d,\"age_s\":%d,\"rss_mb\":%d,\"swap_mb\":%d,\"child_mb\":%d,\"total_mb\":%d,\"kind\":%s,\"cwd\":%s}", c[1], c[2], c[3], c[4], c[5], c[7], js(c[6]), js(c[8]))
         else printf "%-8s %6s %7d %7d %8d %8d  %-11s %s\n", c[1], age(c[2]), c[3], c[4], c[5], c[7], c[6], c[8]
       }
-      if (n) { k = int(0.9 * n); if (k < 0.9 * n) k++; p90 = tot[n + 1 - k] } else p90 = def
-      if (p90 < 1) p90 = 1
-      fit = int((avail - res) / p90); if (fit < 0) fit = 0
-      if (json) printf "{\"sessions\":[%s],\"avail_mb\":%d,\"reserve_mb\":%d,\"p90_mb\":%d,\"fit\":%d}\n", j, avail, res, p90, fit
-      else printf "fit %d (avail %d MB − reserve %d MB) / p90 %d MB%s\n", fit, avail, res, p90, n ? "" : " (no session: default)"
+      if (json) printf "{\"sessions\":[%s],\"avail_mb\":%d}\n", j, avail
+      else printf "available %d MB\n", avail
     }'
 }
 
