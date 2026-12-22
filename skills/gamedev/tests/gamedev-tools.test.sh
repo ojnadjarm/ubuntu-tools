@@ -67,7 +67,7 @@ mkdir -p "$GUT_DIR"; echo stub >"$GUT_DIR/gut_cmdln.gd"
 ok "godot-test: sample fixture passes, JUnit at --junit" '[ $rc = 0 ] && grep -q "<testsuites" "$T/j1.xml" && grep -q "TEST junit=$T/j1.xml rc=0" "$T/gt1" && grep -q "All tests passed" "$T/gt1"'
 ok "godot-test: sample fixture copy cleaned up" '[ -z "$(ls "$T/tmp")" ]'
 P=$T/proj; cp -r "$here/fixture-test" "$P"
-STUB_GUT_FAIL=1 "$S/godot-test.sh" "$P" >"$T/gt2" 2>&1; rc=$?
+STUB_GUT_FAIL=1 "$S/godot-test.sh" --all "$P" >"$T/gt2" 2>&1; rc=$?
 ok "godot-test: failing GUT rc 1, JUnit in project, FAILED line" '[ $rc = 1 ] && grep -q "failures=\"1\"" "$P/junit.xml" && grep -q "TEST junit=$P/junit.xml rc=1" "$T/gt2" && grep -q "FAILED" "$T/gt2"'
 ok "godot-test: GUT vendored from GUT_DIR, import then headless GUT run" '[ -f "$P/addons/gut/gut_cmdln.gd" ] && grep -q "godot --headless --path $P --import" "$T/calls.log" && grep -q "gut_cmdln.gd -gdir=res://test" "$T/calls.log"'
 

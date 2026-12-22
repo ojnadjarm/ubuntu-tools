@@ -50,7 +50,7 @@ stage_import() {
 	x=$(jq -n --argjson rc $rc --argjson e "$errs" '{rc: $rc, errors: $e}')
 }
 stage_test() {
-	"$S/godot-test.sh" --junit "$out/junit.xml" "$proj" > "$out/logs/test.log" 2>&1
+	"$S/godot-test.sh" --all --junit "$out/junit.xml" "$proj" > "$out/logs/test.log" 2>&1
 	local rc=$?
 	cp "$proj/gut.log" "$out/logs/gut.log" 2>/dev/null
 	local t f

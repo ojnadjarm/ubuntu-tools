@@ -24,7 +24,7 @@ renderdoccmd thumb -o x.png file.rdc                 # inspect a capture; qrende
 $S/asset-pipeline.sh --blend a.blend --lods "1 0.25" OUT   # or --glb x.glb; --budget b.json {"lod0": {"tris": N, "texture_px": N, "bytes": N}}
 $S/asset-pipeline.sh --validate a.glb b.ktx2              # glTF-Validator + ktx validate
 $S/godot-perfgate.sh --csv perf.csv [P]                   # fps gate; 1st call sets the baseline; one CSV per project + machine
-$S/godot-test.sh [--junit out.xml] [P]                    # GUT headless
+$S/godot-test.sh [--all] [--junit out.xml] [P]            # GUT headless, the tests of the files changed in git; --all for the night
 $S/shader-check.sh *.vert *.frag                          # GLSL only
 $S/cc0-fetch.sh polyhaven|ambientcg|kenney ID OUT         # + OUT/LICENSES.csv
 ```
