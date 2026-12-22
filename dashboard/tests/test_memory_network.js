@@ -1,6 +1,4 @@
-// Library › Memory › Network (T1624-R7) on a synthetic fixture store (every fact invented; a selftest proves it is not the real store):
-// the routes (no PRIVATE text in any JSON, the LAN refused, the try box off since 2026-12-22), then the tab in a headless browser at 400,
-// 768, 1366, 1920, 2560 (no sideways scroll, symmetric margins, every star drawn), then `resp-check` at the same widths.
+// Library › Memory › Network on an invented store: the routes give no PRIVATE text, and the tab draws every star at five widths.
 // Run: node tests/test_memory_network.js   (SHOTS=<dir> writes net-<w>.png)
 "use strict";
 const assert = require("assert"), fs = require("fs"), os = require("os"), path = require("path"), cp = require("child_process");
