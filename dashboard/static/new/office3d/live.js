@@ -6,7 +6,6 @@ import { Being, load, bodyOf } from "./cast/cast.js";
 const { min, max, exp, abs, ceil, floor, sin, cos, PI, hypot } = Math, slim = matchMedia("(max-width:899px)"), KEY = [-.755, .41, .51], RIM = [.67, .26, -.69];
 const slow = (a, to, k) => (abs(to - a) < .004 ? to : a + (to - a) * k), mix = (a, b, k) => a + (b - a) * k, times = (v, n) => v.map((x) => x * n);
 const turn = (R, k, v) => [0, 1, 2].map((i) => (R[i * 4] * v[0] + R[i * 4 + 1] * v[1] + R[i * 4 + 2] * v[2]) / k);       // a direction in the world, as a room sees it
-const GROW = { mossfang: 1.30, fennel: 1.18, wisp: 1.2, wren: 1.45, vesper: 1.08 };              // how large a body stands in a room, so that it fills it
 const LAMP = [-.62, .46, .64], unit = (v) => times(v, 1 / hypot(...v));                                         // the lamp of a lit room, to the left in front of its creature
 const LIT = { work: [1, 0, 0], rest: [0, 0, 0], away: [0, 0, 1], need: [0, 1, 0] };
 
@@ -48,7 +47,7 @@ export class Live {
       r.person = p; if (p) want.add(r);
     }
     const names = [...new Set([...want].map((r) => bodyOf(r.person)))]; await load(this.st, names, lod);
-    for (const r of want) { if (!this.rooms.includes(r) || !r.person) continue; if (!r.being) { r.being = new Being(this.st, r.person, { lod, roof: !!r.roof }); if (!r.roof) r.being.size = GROW[r.being.look.body] || r.being.size; r.being.wide = r.wide - (r.edge && r.edge === (r.seat[0] <= 0 ? 1 : -1) ? 1.5 : 0); r.being.seat = this.home(r); } r.being.set({ state: r.person.state, call: !!r.person.call, workers: r.person.workers }); r.moving = true; }
+    for (const r of want) { if (!this.rooms.includes(r) || !r.person) continue; if (!r.being) { r.being = new Being(this.st, r.person, { lod, roof: !!r.roof }); r.being.wide = r.wide - (r.edge && r.edge === (r.seat[0] <= 0 ? 1 : -1) ? 1.5 : 0); r.being.seat = this.home(r); } r.being.set({ state: r.person.state, call: !!r.person.call, workers: r.person.workers }); r.moving = true; }
     this.wake();
   }
   /** The part [x0, y0, x1, y1] of the picture that is on the screen, at s page pixels a unit. */
@@ -104,12 +103,12 @@ export class Live {
       st.piece(house, p, view, { ...this.inside(r), push: p.push && times(p.push, 1 - ask), lid: p.top ? [(1 - away) * house.open, p.top] : null });
     }
     for (const r of here) if (r.being && r.lit[2] < .99) {
-      const [w, ask] = r.lit, g = times, L = { key: g([1.75, 1.98, 2.25], 1.1 + 2.7 * w + 2.6 * ask), rim: g([2.6, 3, 3.5], .95 + 1.9 * w + .8 * ask), top: g([1.25, 1.42, 1.6], 1.1 * w + .03), fill: g([.2, .26, .33], 1.1 + .5 * w), ask: [0, .62 * ask, .74 * ask], own: max(w, ask), askAt: [0, .5, r.roof ? .3 : -.3], lamp: g([mix(1.75, .1, ask), mix(1.95, 1.5, ask), mix(2.2, 1.75, ask)], max(w, ask)) };
-      if (r.roof) Object.assign(L, { key: g([1.75, 1.98, 2.25], 3.4), rim: g([2.6, 3, 3.5], 3.6), top: g([1.25, 1.42, 1.6], .3 + .5 * w), fill: g([.2, .26, .33], .8) });
+      const [w, ask] = r.lit, g = times, L = { key: g([1.75, 1.98, 2.25], 1.1 + 2.7 * w + 2.6 * ask), rim: g([2.6, 3, 3.5], 2.5 + .35 * w - .75 * ask), top: g([1.25, 1.42, 1.6], 1.1 * w + .03), fill: g([.2, .26, .33], 1.1 + .5 * w), ask: [0, .62 * ask, .74 * ask], own: max(w, ask), askAt: [0, .5, r.roof ? .3 : -.3], lamp: g([mix(1.75, .1, ask), mix(1.95, 1.5, ask), mix(2.2, 1.75, ask)], 1), edge: g([.42, .52, .66], (house.name === "whole" ? .85 : .42) * (1 - max(w, ask))) };
+      if (r.roof) Object.assign(L, { key: g([1.75, 1.98, 2.25], 3.4), rim: g([2.6, 3, 3.5], 3.6), top: g([1.25, 1.42, 1.6], .3 + .5 * w), fill: g([.2, .26, .33], .8), edge: [0, 0, 0] });
       st.stand({ VP: r.VP, eye: r.eye, sun: r.roof ? r.sun : unit(r.sun.map((v, i) => mix(v, LAMP[i], max(w, ask)))), rim: r.back, box: r.roof ? [0, 0, 0] : [r.wide, HIGH, 3], light: L }); r.being.draw(IDENT, this.seat(r)); r.being.glow(IDENT, [mix(.55, 0, ask), mix(.70, .75, ask), .9], r.shine);
     }
   }
-  home(r) { return [...r.seat, r.roof ? 0 : r.seat[0] < -.2 ? .30 : .12]; }
+  home(r) { const e = r.edge && r.edge === (r.seat[0] <= 0 ? -1 : 1) ? -.28 * r.edge : 0; return [r.seat[0] <= 0 ? min(0, r.seat[0] + e) : max(.01, r.seat[0] + e), r.seat[1], r.roof ? 0 : r.seat[0] < -.2 ? .30 : .12]; }
   seat(r) { const h = this.home(r), a = r.lit[1], k = a * a * (3 - 2 * a); return [mix(h[0], r.out[0] - (r.hands && !r.roof ? (h[0] <= 0 ? .5 : -.5) : 0), k), mix(h[1], r.out[1], k), mix(h[2], 0, k)]; }
   /** What the building must know of a room to light it. */
   inside(r) { return r.now ||= { inv: r.inv, room: [r.wide, r.roof ? 0 : HIGH, r.roof ? 0 : .33 / r.k, r.k], state: [r.lit[0], r.lit[1], 0, r.row != null && this.house.name === "whole" ? .10 : .26], sun: r.sun, balls: r.being && r.lit[2] < .9 ? r.being.balls(IDENT, this.seat(r)) : [] }; }

@@ -14,7 +14,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float; precision highp int;
 in vec3 vP, vN, vL; in vec4 vS; in vec2 vA; flat in vec4 vX; flat in float vMat; out vec4 o;
-uniform vec3 uEye, uTint, uKey, uRim, uTop, uFill, uAsk, uAskP, uLampC; uniform vec4 uBall[8]; uniform int uBalls; uniform vec4 uRoom; uniform float uFade, uGw;
+uniform vec3 uEye, uTint, uKey, uRim, uTop, uFill, uAsk, uAskP, uLampC, uEdge; uniform vec4 uBall[8]; uniform int uBalls; uniform vec4 uRoom; uniform float uFade, uGw;
 uniform sampler2D uG; uniform float uOwn; uniform vec4 uDoor; uniform vec3 LK, LR; const vec2 uAt = vec2(0);
 float door(vec3 p, vec3 L){ if (uDoor.y <= 0. || p.z > .02 || L.z <= 0.) return 1.; float t = max(-p.z, 0.) / L.z, s = .02 + t * .13; vec2 P = vec2(uDoor.x * 2. + uDoor.z, uDoor.y + uDoor.w), c = floor((p.xy + vec2(P.x * .5, uDoor.w * .5)) / P) * P; vec2 h = (p + L * t).xy - c; return mix(1., smoothstep(-uDoor.x - s, -uDoor.x + s, h.x) * smoothstep(-uDoor.x - s, -uDoor.x + s, -h.x) * smoothstep(-uDoor.y - s, -uDoor.y + s, -h.y), smoothstep(.02, -.04, p.z)); }
 float wall(float d){ return 1. - .62 * exp(-max(d, 0.) * 2.6) - .30 * exp(-max(d, 0.) * 11.); }
@@ -48,6 +48,7 @@ void main(){
   vec3 q = uAskP - vR; float d2 = dot(q, q); df += uAsk * max(dot(n, q) / sqrt(d2) * .7 + .3, 0.) / (.10 + d2) * mix(ao, 1., .3);
   if (room && uRoom.y > 0. && vR.z < 0. && abs(vR.x) < uRoom.x + .05 && vR.y > -.05 && vR.y < uRoom.y + .05) df += uAsk * (.10 + 1.15 * exp(-max(vR.y, 0.) * .85)) * mix(1., .5, abs(n.y)) * ao;
   vec3 c = alb * df * mix(ao, 1., .25) + sp * ts * mix(ao, 1., .2) + em;
+  if (!room) c += uEdge * pow(1. - clamp(dot(normalize(n.xz + 1e-4), normalize(v.xz)), 0., 1.), 2.6) * length(n.xz) * (.35 + .65 * ao);
   if (vX.z > .001) { float f = 1. - max(dot(n, v), 0.), e = smoothstep(.55, 0., abs(vL.x - vX.w) * uGw); vec3 gl = mix(vec3(.0, .15, .19), vec3(.03, .92, 1.08), .25 + .75 * e) * (.50 + .5 * f * f + .25 * max(n.y, 0.)) + sp * 1.4; c = mix(c, gl, vX.z); }
   c = agx(c * 1.0); float cy = clamp((c.b - c.r) / .28 - .35, 0., 1.), l = dot(c, vec3(.2126, .7152, .0722)); c = mix(c, clamp(l + (c - l) * 1.75, 0., 1.), cy);
   c += (texture(uG, gl_FragCoord.xy / 256.).b - .5) * .012; c *= uFade; o = vec4(c, dot(c, vec3(.2126, .7152, .0722)));
@@ -223,7 +224,7 @@ export class Stage {
   /** The room the next bodies stand in: its view, its light, its opening. */
   stand({ VP, eye, sun, rim, box, light: l }) {
     const gl = this.gl, { p, u } = this.main; this.now = p; this.vp = VP; this.box = box; gl.useProgram(p); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.grain); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u.uT, 0); gl.uniform1i(u.uG, 1); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.LK, sun); gl.uniform3fv(u.LR, rim); gl.uniform4f(u.uDoor, box[0] / 2, box[1], .13, .46); gl.uniform1i(u.uBalls, 0); gl.uniform1f(u.uOwn, l.own || 0);
-    for (const [k, n] of [["key", "uKey"], ["rim", "uRim"], ["top", "uTop"], ["fill", "uFill"], ["ask", "uAsk"], ["askAt", "uAskP"], ["lamp", "uLampC"]]) gl.uniform3fv(u[n], l[k] || [0, 0, 0]); gl.uniform1f(u.uFade, l.fade ?? 1);
+    for (const [k, n] of [["key", "uKey"], ["rim", "uRim"], ["top", "uTop"], ["fill", "uFill"], ["ask", "uAsk"], ["askAt", "uAskP"], ["lamp", "uLampC"], ["edge", "uEdge"]]) gl.uniform3fv(u[n], l[k] || [0, 0, 0]); gl.uniform1f(u.uFade, l.fade ?? 1);
   }
   draw(m, model, { row = -1, tint = m.tint, wide = 1, from = 0, count = m.idx } = {}) { const gl = this.gl, { p, u } = this.main; if (this.now !== p) { this.now = p; gl.useProgram(p); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); } gl.uniformMatrix4fv(u.uM, false, model); gl.uniform1f(u.uSkin, row < 0 ? 0 : 1); gl.uniform1f(u.uFar, m.far || 4); gl.uniform1i(u.uRow, Math.max(row, 0)); gl.uniform3fv(u.uTint, tint); gl.uniform4f(u.uRoom, this.box[0] / 2, this.box[1], this.box[2], 0); gl.uniform1f(u.uGw, wide); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, count, m.type, from * (m.wide ? 4 : 2)); }
   halo(at, size, col, a) { const gl = this.gl, { p, u } = this.glow; if (this.now !== p) { this.now = p; gl.useProgram(p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.none); gl.uniformMatrix4fv(u.uVP, false, this.vp); } gl.uniform4f(u.uP, ...at, size); gl.uniform2f(u.uS, this.keep.h / this.keep.w, 1); gl.uniform4f(u.uC, ...col, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
