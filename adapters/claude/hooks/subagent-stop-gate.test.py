@@ -6,7 +6,7 @@ import json, os, shutil, subprocess, sys, tempfile
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'subagent-stop-gate.py')
 root = tempfile.mkdtemp(prefix='stop-gate-test-')
 AW = f'{root}/aw'
-ENV = dict(os.environ, HOME=root, AGENT_WORK=AW)
+ENV = dict(os.environ, HOME=root, AGENT_WORK=AW, CLAIMS_FILE=f'{root}/agents/FILE-CLAIMS.md')
 SESS = f'{root}/.claude/projects/-p/sess'
 bad = 0
 
@@ -91,6 +91,17 @@ rc, err = stop('a5')
 check('no agent_transcript_path: found by agent_id under subagents/**, ~ and backticks parsed → 2', rc == 2 and 'T9004' in err)
 evidence('T9004', True)
 check('same, green → 0', stop('a5')[0] == 0)
+
+BOARD = f'{root}/agents/FILE-CLAIMS.md'
+rows = '- T9001 · bin/a · 2026-01-01\n- T9005 · bin/b · 2026-01-01\n'
+write(BOARD, rows)
+stop('a1', active=True)
+check('green, but the agent edited nothing (a reviewer): claims stay', open(BOARD).read() == rows)
+with open(f'{SESS}/subagents/agent-a1.jsonl', 'a') as f:
+    f.write(json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'name': 'Edit', 'input': {}}]}}) + '\n')
+check('red: blocked, claims stay', stop('a1')[0] == 2 and open(BOARD).read() == rows)
+evidence('T9001', True)
+check("green: the ticket's claims are released, others stay", stop('a1')[0] == 0 and open(BOARD).read() == rows.splitlines(True)[1])
 
 check('bad stdin → 0 (fail open)', subprocess.run([HOOK], input='nope', text=True, env=ENV,
                                                  capture_output=True).returncode == 0)

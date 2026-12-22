@@ -14,10 +14,9 @@ the other adapters are measured against it.
 | `settings.fragment.json` | the hooks this harness owns, with `@HARNESS_HOME@` substituted at install time |
 | `hooks/session-start.sh` | 2-line wrapper: `harness context --json` |
 | `hooks/audit-log.py` | maps Claude's PostToolUse event onto `hooks/audit-log.py`'s generic record |
-| `hooks/memory-recall` | T1624 recall carrier: UserPromptSubmit prompt (or, on SubagentStart, the brief of the pending Agent call in the parent transcript) → `memory_recall.recall` → hint block; ids-only row per call in `$AGENT_WORK/memory-recall/hooks/`; any failure 0 B, exit 0 |
-| `hooks/spawn-context` | T1754 SubagentStart: `harness context --worker` plus the cards of the brief's `Memory:` line (core left out; over 10,000 chars one `memory load` line) as additionalContext |
-| `hooks/agent-spawn-gate` | T1754 PreToolUse on Agent: `bin/spawn-gate` exit 3 denies the spawn unless the description says `[light]`; any other outcome allows |
-| `hooks/send-message-guard` | T1754 PreToolUse on SendMessage: denies a message to an agent whose transcript is under `subagents/workflows/` (steer it by its brief file) |
+| `hooks/spawn-context` | SubagentStart: `harness context --worker` plus the cards of the brief's `Memory:` line; the brief comes from `lib/spawn.py`, by agent id |
+| `hooks/agent-spawn-gate` | PreToolUse on Agent: refuses a spawn whose brief `brief-lint` fails |
+| `hooks/subagent-stop-gate.py` | SubagentStop: asks once for the brief's CHECK, then releases the ticket's claims |
 
 ## Flags `run` uses
 
@@ -26,8 +25,6 @@ the other adapters are measured against it.
 `--strict-mcp-config`, `--tools $AGENT_TOOLS` (default `Bash,Read,Edit,Write`; set per agent in `agent.env`),
 `--settings {"claudeMdExcludes":["$HOME/CLAUDE.md"]}`, env `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (TSP-013).
 Cost comes from `.total_cost_usd`, tokens from `.usage`, the result text from `.result`.
-After `memory load`, `run` appends `memory recall --file "$PROMPT_FILE"` (the brief's hints) to the system text and
-exports `MEMORY_RECALL_DONE=1`, so the prompt hook stays silent in the run (T1624).
 
 ## What `install` writes
 
@@ -40,9 +37,9 @@ session and subagent):
 | `SessionStart` | `adapters/claude/hooks/session-start.sh` | `~/.claude/hooks/moodle-session-start.sh` **and** `machine-status.sh` — `harness context --json` emits exactly their merged output (proved by `bin/tests/harness-context.test.sh`) |
 | `PostToolUse` | `adapters/claude/hooks/audit-log.py` | `~/.claude/hooks/audit-log.sh` (a symlink to the same file since GH09; `install` deletes it) |
 | `SubagentStart` / `SubagentStop` | `bin/orbit-hook start` / `stop` | — (the Eye's orbiters; Claude-only, see `~/the-dark-eye`) |
-| `PostCompact` | `hooks/image-reread.py` | — (resets the compacted context's image-read counts, T513) |
-| `UserPromptSubmit`, `SubagentStart` | `adapters/claude/hooks/memory-recall` (timeout 2) | — (T1624 recall hints; kill switch `MEMORY_RECALL=off`) |
-| `SubagentStart`; `PreToolUse` Agent, SendMessage | `hooks/spawn-context` (5); `hooks/agent-spawn-gate`, `hooks/send-message-guard` (2) | — (T1754; `bin/tests/spawn-hooks.test.sh`) |
+| `PreToolUse` Bash | `hooks/bash-rules.py`: one table (`bash-rules.tsv`) plus the work-repo git rule | — |
+| `PreToolUse` Edit, Write | `hooks/claims-guard.py`: refuses a file another live ticket holds | — |
+| `PreToolUse` Agent; `SubagentStart`; `SubagentStop` | `hooks/agent-spawn-gate`; `hooks/spawn-context`; `hooks/subagent-stop-gate.py` | — |
 
 The rest of `permissions` (`defaultMode`, `allow`, the owner's own `deny` rules), `model`, `effortLevel`,
 `outputStyle`, the `Stop` hook owned by the Moodle harness and every other key are preserved

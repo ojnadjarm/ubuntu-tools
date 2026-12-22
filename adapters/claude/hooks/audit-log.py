@@ -27,13 +27,6 @@ HOOKS = here() + '/../../../hooks'
 core = load('audit_core', HOOKS + '/audit-log.py')
 
 
-def load_nudge():
-    """The wait_nudge module beside the audit core, or None."""
-    try:
-        return load('wait_nudge', HOOKS + '/wait_nudge.py')
-    except Exception:
-        return None
-
 try:
     d = core.loads(sys.stdin.read())
     env = posix.environ
@@ -43,15 +36,6 @@ try:
                 d.get('cwd', ''), d.get('session_id', ''), agent,
                 ok=not failed, error=d.get('error') if failed else '',
                 agent_id=d.get('agent_id', ''), agent_type=d.get('agent_type', ''))
-    # Async hook output lands in the main thread, so a subagent's nudge would reach the wrong agent.
-    main = not d.get('agent_id')
-    cmd = str((d.get('tool_input') or {}).get('command', ''))
-    # wait_nudge.hint() is None without `sleep` or with `wait-for`; its re import is skipped then.
-    nudge = load_nudge() if main and d.get('tool_name') == 'Bash' and 'sleep' in cmd and 'wait-for' not in cmd else None
-    h = nudge.hint(cmd) if nudge else None
-    if h:
-        print(core.dumps({'hookSpecificOutput': {'hookEventName': d.get('hook_event_name', 'PostToolUse'),
-                                                 'additionalContext': h}}))
     if d.get('tool_name') == 'TaskStop':
         import subprocess
         p = subprocess.Popen([here() + '/../../../bin/orbit-hook', 'taskstop'], stdin=subprocess.PIPE,

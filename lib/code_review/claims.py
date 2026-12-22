@@ -1,38 +1,23 @@
-"""FILE-CLAIMS.md rows for findings: claim, unclaim, and who else holds a path."""
+"""A finding's claim on FILE-CLAIMS.md, written by the one `claims` program; and who else holds a path."""
 import os
-import re
+import subprocess
 
-from .common import AGENTS, CLAIMS, DATE, absp, die, locked, rel
+import claims as board
+
+from .common import AW_REL, CLAIMS, FIXTURE, HOME, absp, die, rel
+
+PROGRAM = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'bin', 'claims')
+os.environ['CLAIMS_FILE'] = CLAIMS
+if FIXTURE:
+    os.environ['CLAIMS_SNAP'] = os.path.join(HOME, AW_REL, 'claims-snap')
 
 
-def claims_rows():
-    try:
-        return [l.rstrip('\n') for l in open(CLAIMS) if l.startswith('- ')]
-    except OSError:
-        return []
-
-
-def claim_path(p):
-    """A board path as absolute: ~/x and /x as given, anything else relative to ~/agents."""
-    p = p.split(' (')[0].strip().rstrip('*').rstrip('/')
-    if not p:
-        return ''
-    if p.startswith('~') or p.startswith('/'):
-        return absp(p)
-    return os.path.abspath(os.path.join(AGENTS, p))
+def run(*args):
+    return subprocess.run([PROGRAM, *args], capture_output=True, text=True)
 
 
 def claimed_by_others(me):
-    out = []
-    for row in claims_rows():
-        cells = [c.strip() for c in row[2:].split('·')]
-        if len(cells) < 2 or cells[0] == me:
-            continue
-        for p in re.split(r',\s*', cells[1]):
-            p = claim_path(p)
-            if p:
-                out.append((cells[0], p))
-    return out
+    return [(r['ticket'], board.absolute(p)) for r in board.rows_of_board() if r['ticket'] != me for p in board.paths_of(r['paths'])]
 
 
 def covers(claim, t):
@@ -44,40 +29,22 @@ def covers(claim, t):
 def cmd_claim(a):
     who = f'code-review-{a.id}'
     targets = [absp(p) for p in a.paths]
-
-    def check_and_add():
-        for owner, p in claimed_by_others(who):
-            for t in targets:
-                if covers(p, t):
-                    return f'{rel(t)} is claimed by {owner}'
-        with open(CLAIMS, 'a') as fh:
-            fh.write(f'- {who} · {", ".join("~/" + rel(t) for t in targets)} · {DATE}\n')
-        return ''
-    why = locked(CLAIMS, check_and_add)
-    if why:
-        die(why, 3)
+    for owner, p in claimed_by_others(who):
+        for t in targets:
+            if covers(p, t):
+                die(f'{rel(t)} is claimed by {owner}', 3)
+    r = run('add', who, *targets)
+    if r.returncode:
+        die(r.stderr.strip(), r.returncode)
     print(f'claimed {len(targets)} path(s) as {who}')
 
 
 def drop_rows(match):
-    """Remove matching rows; re-read before the write so a row added meanwhile (e.g. by the Edit tool) survives."""
-    def drop():
-        for _ in range(5):
-            try:
-                text = open(CLAIMS).read()
-            except OSError:
-                return 0
-            lines = text.splitlines(keepends=True)
-            keep = [l for l in lines if not match(l)]
-            tmp = CLAIMS + '.cr-tmp'
-            with open(tmp, 'w') as fh:
-                fh.writelines(keep)
-            if open(CLAIMS).read() == text:
-                os.replace(tmp, CLAIMS)
-                return len(lines) - len(keep)
-        os.unlink(tmp)
-        return 0
-    return locked(CLAIMS, drop)
+    """Release every ticket with a row that matches; the number of rows released."""
+    hit = [r['ticket'] for r in board.rows_of_board() if match(r['line'])]
+    for ticket in set(hit):
+        run('done', ticket)
+    return len(hit)
 
 
 def cmd_unclaim(a):

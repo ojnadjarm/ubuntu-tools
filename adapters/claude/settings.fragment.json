@@ -37,30 +37,6 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/hooks/sleep-loop-block.py", "timeout": 5 }
-        ]
-      },
-      {
-        "matcher": "Read",
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/hooks/image-reread.py", "timeout": 5 }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/agent-spawn-gate", "timeout": 2 }
-        ]
-      },
-      {
-        "matcher": "SendMessage",
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/send-message-guard", "timeout": 2 }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
           { "type": "command", "command": "@HARNESS_HOME@/hooks/bash-rules.py", "timeout": 5 }
         ]
       },
@@ -71,16 +47,9 @@
         ]
       },
       {
-        "matcher": "SubagentHandback",
+        "matcher": "Agent",
         "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/hooks/handback-lines.py", "timeout": 5 }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/hooks/image-reread.py", "timeout": 5 }
+          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/agent-spawn-gate", "timeout": 2 }
         ]
       }
     ],
@@ -89,12 +58,6 @@
         "matcher": "*",
         "hooks": [
           { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/audit-log.py", "async": true }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/task-ram", "timeout": 2 }
         ]
       }
     ],
@@ -106,36 +69,19 @@
       },
       {
         "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/memory-recall", "timeout": 2 }
-        ]
-      },
-      {
-        "hooks": [
           { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/spawn-context", "timeout": 5 }
-        ]
-      },
-      {
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/task-ram", "timeout": 5 }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/memory-recall", "timeout": 2 }
         ]
       }
     ],
     "SubagentStop": [
       {
         "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/bin/orbit-hook stop", "timeout": 5 }
+          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/subagent-stop-gate.py", "timeout": 5 }
         ]
       },
       {
         "hooks": [
-          { "type": "command", "command": "@HARNESS_HOME@/adapters/claude/hooks/task-ram", "timeout": 2 }
+          { "type": "command", "command": "@HARNESS_HOME@/bin/orbit-hook stop", "timeout": 5 }
         ]
       }
     ]

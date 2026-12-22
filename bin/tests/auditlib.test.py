@@ -128,7 +128,7 @@ for tool, old in (('agents-log', 'def log_files'), ('toolsmith-inputs', 'def rea
     check(f'{tool} uses auditlib, no own rotation reader',
           'rotated_rows' in src and old not in src, tool)
 
-for tool in ('toolsmith-inputs', 'agent-verify', 'pc-failures', '../hooks/wait_nudge.py'):
+for tool in ('toolsmith-inputs', 'agent-verify', 'pc-failures'):
     src = open(os.path.join(BIN, tool)).read()
     check(f'{tool} uses auditlib, no own age map or jsonl reader',
           "'m': 60" not in src and 'gzip.open' not in src and 'from auditlib import' in src, tool)

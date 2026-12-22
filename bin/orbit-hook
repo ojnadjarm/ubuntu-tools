@@ -19,10 +19,10 @@ import urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import agent_ends  # noqa: E402
 import decisions  # noqa: E402
+import spawn  # noqa: E402
 
 TIMEOUT = 1.5
 LABEL_MAX = 24
-SPAWN_WAIT_S = 0.5
 RELABEL_WAIT_S = 30
 GUIDE_HITS = 3
 GUIDE_TIMEOUT = 2
@@ -30,8 +30,6 @@ STALE_S = int(os.environ.get("ORBIT_STALE_S") or 1800)
 LOST_S = 43200
 CLAIMS = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dark-eye", "orbit-claims.json")
 SCANS = os.path.join(os.path.dirname(CLAIMS), "orbit-scans.json")
-SPAWNS = os.path.join(os.path.dirname(CLAIMS), "orbit-spawns.json")
-SPAWN_TAIL = 2 << 20
 
 
 def post(state, oid, label=""):
@@ -126,55 +124,6 @@ def label_for(hook, agent_id, wait):
         time.sleep(0.05)
 
 
-def spawn_desc(hook, wait):
-    """The description of this agent's Agent call: the oldest pending one in the parent transcript's tail not yet taken (same subagent_type first), polled `wait` s since the row lands just after the hook fires; None if none."""
-    end = time.monotonic() + wait
-    while True:
-        desc = take_spawn(hook)
-        if desc or time.monotonic() > end:
-            return desc
-        time.sleep(0.05)
-
-
-def take_spawn(hook):
-    """One read of spawn_desc(); only the take of a row holds the claims lock."""
-    try:
-        with open(hook["transcript_path"], "rb") as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - SPAWN_TAIL))
-            rows = f.read().decode("utf-8", "replace").splitlines()
-    except Exception:
-        return None
-    calls, done = [], set()
-    for row in rows:
-        if '"Agent"' not in row and '"tool_result"' not in row:
-            continue
-        try:
-            for c in json.loads(row)["message"]["content"]:
-                if c.get("type") == "tool_use" and c.get("name") == "Agent":
-                    calls.append(c)
-                elif c.get("type") == "tool_result":
-                    done.add(c.get("tool_use_id"))
-        except Exception:
-            continue
-    calls = [c for c in calls if c.get("id") not in done]
-    if not calls:
-        return None
-    with open(CLAIMS + ".lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            taken = json.load(open(SPAWNS)) if os.path.exists(SPAWNS) else []
-        except Exception:
-            return None
-        free = [c for c in calls if c.get("id") not in taken]
-        kind = str(hook.get("agent_type") or "")
-        pick = next((c for c in free if (c.get("input") or {}).get("subagent_type", "general-purpose") == kind), free[0] if free else None)
-        if not pick:
-            return None
-        save((taken + [pick["id"]])[-200:], SPAWNS)
-    return str((pick.get("input") or {}).get("description") or "") or None
-
-
 def guide_text(desc):
     """Top GUIDE_HITS `guide` matches for the task description; "" when none."""
     try:
@@ -241,9 +190,9 @@ def main():
     if agent_id and verb == "relabel":
         return relabel(hook, agent_id, oid)
     if agent_id and verb == "start":
-        wait = 0 if os.path.isdir(os.path.join(subs_dir(hook), "workflows")) else SPAWN_WAIT_S
+        wait = 0 if os.path.isdir(os.path.join(subs_dir(hook), "workflows")) else spawn.WAIT_S
         os.makedirs(os.path.dirname(CLAIMS), mode=0o700, exist_ok=True)
-        desc = spawn_desc(hook, wait)
+        desc = str(spawn.call(hook, wait).get("description") or "")
         ctx = start_context(desc)
         if ctx:
             print(ctx, flush=True)

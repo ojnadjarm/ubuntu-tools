@@ -37,10 +37,10 @@ bash ~/agents/bin/tests/protected.test.sh
 ```
 Carry the guard to another Claude install (do not install from here):
 1. Copy `bin/pclib.sh`, `bin/env.sh`, `bin/protected`, `bin/work-repo-guard`, `git-guard/` (hooks are symlinks to `guard.sh`) and
-   `hooks/sleep-loop-block.py` + `hooks/sleep-loop-block-impl.py` + `hooks/wait_nudge.py`, keeping the `bin/`, `git-guard/`, `hooks/` siblings.
+   `hooks/bash-rules.py` + `hooks/bash-rules.tsv` + `hooks/work_repo_git.py`, keeping the `bin/`, `git-guard/`, `hooks/` siblings.
 2. Write the `PROTECTED_*` keys into that machine's `~/.config/pc-harness/config.env` (or point `HARNESS_CONFIG` at a file).
 3. Run `work-repo-guard install --apply` there (gitconfig includeIf → core.hooksPath).
-4. Register `hooks/sleep-loop-block.py` as a `PreToolUse` hook with matcher `Bash` in that install's `~/.claude/settings.json`.
+4. Register `hooks/bash-rules.py` as a `PreToolUse` hook with matcher `Bash` in that install's `~/.claude/settings.json`.
 
 ## Pitfalls (measured)
 - A process that inherited `HARNESS_ENV_LOADED=1` from before T1513 skips env.sh and saw nothing protected (pclib gave `^$`); pclib now reads the `PROTECTED_*` lines from config.env whenever `PROTECTED_PROJECTS` is unset.
@@ -52,6 +52,6 @@ Carry the guard to another Claude install (do not install from here):
 - Docker rows match `container` globs exactly (`4.5` is not `4.55`); text EREs are lowercase, match lowercased values.
 
 ## Links
-- Code: `~/agents/bin/pclib.sh` (protected projects section), `~/agents/bin/protected`, `~/agents/bin/protectedlib.py`, `~/agents/git-guard/guard.sh`, `~/agents/hooks/sleep-loop-block-impl.py`
+- Code: `~/agents/bin/pclib.sh` (protected projects section), `~/agents/bin/protected`, `~/agents/bin/protectedlib.py`, `~/agents/git-guard/guard.sh`, `~/agents/hooks/work_repo_git.py`
 - Tests: `bash ~/agents/bin/tests/protected.test.sh`, `work-repo-guard.test.sh`, `pc-docker.test.sh`, `pc-failures.test.sh`, `os-survey.test.sh`
 - Guides: `guide work-repo-guard`; decisions `~/agent-work/decisions/<project>.md`

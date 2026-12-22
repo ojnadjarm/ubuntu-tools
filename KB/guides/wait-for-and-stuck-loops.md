@@ -11,7 +11,6 @@ Not for the desktop: windows, focus or on-screen text are `pc wait-for`.
 - A `Type=oneshot` unit is `activating`, not `active`, while it runs: `! systemctl is-active` holds at once. Wait on
   `--pid "$(systemctl --user show -p MainPID --value X.service)"`.
 - A wrapper's exit code hides wait-for's (`wait-for …; tail -1 f` exits as `tail`): read its last line or `echo rc=$?` right after.
-- A deliberate loop fixture (reaper tests) goes in a script file run with `bash f.sh`: the PreToolUse hook denies it inline.
 
-Pointer: `bin/wait-for`, `bin/sentinel-waits`; hand-written sleep loops are denied by `hooks/sleep-loop-block.py`, an
-unbracketed `pgrep -f`/`pkill -f` in `--until` is refused (`bin/tests/wait-for.test.sh`).
+Pointer: `bin/wait-for`, `bin/sentinel-waits`; an unbracketed `pgrep -f`/`pkill -f` in `--until` is refused
+(`bin/tests/wait-for.test.sh`).

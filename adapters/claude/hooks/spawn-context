@@ -1,51 +1,25 @@
 #!/usr/bin/env -S python3 -S
 """SubagentStart hook (T1754): hands a sub-agent `harness context --worker` plus the cards its brief's `Memory:` line names.
 
-The brief is the spawn's Agent prompt (memory-recall's finder, over the session transcript, then recent sub-agent
-transcripts for a nested spawn) or the first .md file that prompt names.
-Cards come from `MEMORY_WORKER=1 memory load <domains>` without the core card; over CAP characters, one line naming the
+The brief is the spawn's Agent prompt (lib/spawn.py) or the first .md file that prompt names.
+Cards come from `memory load <domains>` without the core card; over CAP characters, one line naming the
 command replaces them. No brief or no `Memory:` line: the worker context only. Any failure: no output, exit 0.
 """
 import contextlib
-import glob
-import importlib.machinery
-import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
-import time
 
-HERE = os.path.dirname(os.path.realpath(__file__))
-BIN = os.environ.get("SPAWN_CONTEXT_BIN") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "bin")
-CAP, RUN_TIMEOUT, NESTED_S, LEDGER = 10000, 3, 60, "spawn-context.json"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+import spawn  # noqa: E402
+
+BIN = os.environ.get("SPAWN_CONTEXT_BIN") or os.path.join(ROOT, "bin")
+CAP, RUN_TIMEOUT = 10000, 3
 MEMORY_LINE = re.compile(r"^\s*(?:[-*]\s*)?Memory:(.*)$", re.M)
 MD_PATH = re.compile(r"(?:~|/)[\w./@+-]*\.md\b")
-
-
-def recall_hook():
-    """adapters/claude/hooks/memory-recall as a module (its spawn_brief finds this spawn's Agent prompt)."""
-    loader = importlib.machinery.SourceFileLoader("memory_recall_hook", os.path.join(HERE, "memory-recall"))
-    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
-    loader.exec_module(mod)
-    return mod
-
-
-def find_prompt(rh, hook):
-    """This spawn's Agent prompt: the session transcript first, then sub-agent transcripts written in the last NESTED_S."""
-    brief = rh.spawn_brief(hook, LEDGER)
-    tp = str(hook.get("transcript_path") or "")
-    if brief or not tp.endswith(".jsonl"):
-        return brief
-    runtime = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "memory-recall")
-    now = time.time()
-    for path in glob.glob(os.path.join(glob.escape(tp[:-len(".jsonl")]), "subagents", "agent-*.jsonl")):
-        if now - os.path.getmtime(path) < NESTED_S:
-            brief = rh.take_brief(dict(hook, transcript_path=path), runtime, LEDGER)
-            if brief:
-                return brief
-    return None
 
 
 def domains(text):
@@ -80,9 +54,7 @@ def main():
     hook = json.load(sys.stdin)
     if not hook.get("agent_id"):
         return
-    prompt = ""
-    with contextlib.suppress(Exception):
-        prompt = find_prompt(recall_hook(), hook) or ""
+    prompt = str(spawn.call(hook).get("prompt") or "")
     names = brief_domains(prompt) if prompt else []
     cwd = hook.get("cwd") if os.path.isdir(hook.get("cwd") or "") else None
     run = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=cwd)

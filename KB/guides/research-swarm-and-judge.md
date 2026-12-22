@@ -16,5 +16,5 @@ ticket (one fresh agent) or build phases the owner has not approved.
 - Lane state from `journal.jsonl`: result row = done, failed row = failed, neither = running (stalled only once the journal
   stops growing); result rows carry no label, so take labels from the started rows.
 
-Pointer: `skills/research-swarm/` (`SKILL.md`, `template.js`); SendMessage to workflow agents is refused by
-`adapters/claude/hooks/send-message-guard`.
+Pointer: `skills/research-swarm/` (`SKILL.md`, `template.js`); SendMessage does not reach workflow agents: steer them
+by their brief file.

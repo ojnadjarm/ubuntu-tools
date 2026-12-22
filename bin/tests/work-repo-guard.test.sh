@@ -2,7 +2,7 @@
 # work-repo-guard (T1251): git hooks layer + PreToolUse layer on throwaway fixture repos in a mktemp HOME; selftest: the real gitconfig and work repos stay untouched.
 # Run: bash work-repo-guard.test.sh
 set -uo pipefail
-SELF=$(readlink -f "$0"); BIN=$(cd "$(dirname "$SELF")/.." && pwd); HOOK="$BIN/../hooks/sleep-loop-block.py"
+SELF=$(readlink -f "$0"); BIN=$(cd "$(dirname "$SELF")/.." && pwd); HOOK="$BIN/../hooks/bash-rules.py"
 REAL_HOME=$HOME; REAL_GCFG="$REAL_HOME/.gitconfig"
 REAL_ROOTS=$("$BIN/protected" entries repo 2>/dev/null | sort -u | paste -sd' ')
 T=$(mktemp -d /tmp/wrg-XXXXXX); trap 'rm -rf "$T"' EXIT

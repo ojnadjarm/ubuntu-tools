@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # protected refusal (T2017): a fixture protected repo refuses an agent's commit and push at the git and PreToolUse layers; the real config, gitconfig and repos are never used.
 set -uo pipefail
-BIN="$HOME/agents/bin"; HOOK="$BIN/../hooks/sleep-loop-block.py"
+BIN="$HOME/agents/bin"; HOOK="$BIN/../hooks/bash-rules.py"
 REAL_HOME=$HOME; REAL_GCFG="$REAL_HOME/.gitconfig"; sum0=$(sha256sum "$REAL_GCFG" 2>/dev/null)
 T=$(mktemp -d /tmp/prt-XXXXXX); trap 'rm -rf "$T"' EXIT
 . "$BIN/tests/lib/assert.sh"

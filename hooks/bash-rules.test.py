@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
-"""bash-rules.py: 6 denied commands each name their tool, 6 look-alikes pass, warn rows name theirs, kill switch and fail-open hold."""
+"""bash-rules.py: denied commands name their tool, look-alikes pass, sub-agent rows spare the main session, kill switch and fail-open hold.
+The work-repo rule has its own fixtures in bin/tests/work-repo-guard.test.sh."""
 import json, os, subprocess, sys
 
 HOOK = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'bash-rules.py')
@@ -8,30 +9,49 @@ DENY = [
     ('cd /tmp && docker compose -f x.yml restart', 'pc docker'),
     ('sudo systemctl stop nginx.service', 'pc units'),
     ('killall chrome', 'pgrep -a'),
-    ('systemd-run --user --on-calendar="02:45" -- blender -b x.blend', 'heavy at'),
+    ('timeout 5 systemctl --user stop nginx.service', 'pc units'),
+    ('timeout -k 5 60s docker restart app', 'pc docker'),
+    ('sudo -u root systemctl restart cups', 'pc units'),
+    ('if systemctl --user stop x.service; then echo; fi', 'pc units'),
+    ("pkill -f 'vite --port 5173'", 'pgrep -af'),
+    ('sleep 1; pkill -TERM -f vite', 'pgrep -af'),
+    ('pkill --full "npm run dev"', 'pgrep -af'),
     ('sudo -n apt-get install -y ripgrep', 'pc pkg'),
 ]
 ALLOW = [
     'systemctl --user status agents-dashboard.service; systemctl --user daemon-reload; systemctl --user start --wait agent@x',
     'docker ps --format "{{.Names}}" && docker compose logs --tail 20 app && docker exec app php -v',
+    "pkill -f '[v]ite --port 5173'; pkill -f \"node [a]pp.js\"; pkill -P $$ -f sleep; pkill -x vite; pkill -xf 'sleep 5'",
+    'until grep -q done x.log; do sleep 5; done; pgrep -f vite; T=$(mktemp -d); cd $T; rm -rf $T',
+    'timeout 60 bash bin/tests/x.test.sh 2>&1 | tail -5; killall --version',
+    'systemctl stop --help; systemctl --user stop po-work-x.service',
     'pgrep -af vite; pc units restart agents-dashboard --user --apply',
     'pc docker restart moodle-45 --apply && pc pkg install ripgrep --apply',
     'git commit -m "note: never run killall or pkill -f; use pc units stop" -- hooks/x.py',
     "heavy at '02:45' --ticket T1 --apply -- blender -b x.blend; apt-get install -s ripgrep; pc wait-for --help",
 ]
-WARN = [('timeout 60 bash bin/tests/x.test.sh 2>&1 | tail -5', 'PIPESTATUS'), ("pkill -f '[v]ite --port 5173'", 'pgrep -af')]
+WORKER = [  # refused to a sub-agent, open to the main session
+    ('memory load vault --private', 'his own session'),
+    ('cd ~ && MEMORY_WORKER= memory show --private abc', 'his own session'),
+    ('bash -c "memory load vault --private"', 'his own session'),
+    ('chat post harness "done"', 'chat ask'),
+]
+WORKER_OK = ['memory load orchestrator', 'memory note "x" --domain machine', 'chat read harness; chat ask "?"',
+             'git commit -m "memory load needs --private now; chat post stays" -- bin/memory']
 PRIVATE = [  # T2381: (command, 'deny'|'warn'|None, tool the message names)
     ('cat ~/.config/antigravity/credential-user-scope', 'deny', 'genai doctor'),
     ('jq .mem ~/memory/net/graph.private.json', 'deny', 'memory show'),
-    ('tail -n 50 ~/agents/log/actions.jsonl | jq .kind', 'warn', 'agents-log'),
+    ('cat "$HOME/.config/antigravity/credential-user-scope"', 'deny', 'genai doctor'),
+    ("jq .mem '/home/x/memory/net/graph.private.json'", 'deny', 'memory show'),
+    ('git commit -m "never open ~/.config/antigravity" -- KB/x.md', None, ''),
     ('genai doctor; ls ~/.gemini/antigravity-cli/log', None, ''),
     ("memory net build && jq '.mem|length' ~/memory/net/graph.json", None, ''),
     ('agents-log --since 2h --grep x; git commit -m "agents-log reads actions.jsonl" -- KB/audit.md', None, ''),
 ]
 
 
-def run(cmd, env=None, tool='Bash'):
-    p = subprocess.run([HOOK], input=json.dumps({'tool_name': tool, 'tool_input': {'command': cmd}}),
+def run(cmd, env=None, tool='Bash', agent=''):
+    p = subprocess.run([HOOK], input=json.dumps({'tool_name': tool, 'tool_input': {'command': cmd}, 'agent_id': agent, 'cwd': '/'}),
                        capture_output=True, text=True, env=env)
     return p.returncode, (json.loads(p.stdout)['hookSpecificOutput'] if p.stdout.strip() else {})
 
@@ -49,9 +69,11 @@ for cmd, tool in DENY:
 for cmd in ALLOW:
     rc, o = run(cmd)
     check(rc == 0 and o == {}, f'allow: {cmd}')
-for cmd, tool in WARN:
-    rc, o = run(cmd)
-    check(rc == 0 and 'permissionDecision' not in o and tool in o.get('additionalContext', ''), f'warn names `{tool}`: {cmd}')
+for cmd, tool in WORKER:
+    o = run(cmd, agent='a1')[1]
+    check(o.get('permissionDecision') == 'deny' and tool in o['permissionDecisionReason'] and run(cmd)[1] == {}, f'sub-agent only: {cmd}')
+for cmd in WORKER_OK:
+    check(run(cmd, agent='a1')[1] == {}, f'sub-agent may: {cmd}')
 for cmd, act, tool in PRIVATE:
     rc, o = run(cmd)
     got = o.get('permissionDecision') or ('warn' if o.get('additionalContext') else None)

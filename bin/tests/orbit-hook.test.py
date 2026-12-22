@@ -127,6 +127,15 @@ def line(path, row, mode="a"):
         f.write(json.dumps(row) + "\n")
 
 
+def spawn(tp, *launches):
+    """Background launches (agent id, subagent_type, description) as they land: one row of calls, then a result row per agent."""
+    line(tp, {"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "tu-" + a, "name": "Agent", "input": {"subagent_type": k, "description": d, "prompt": "x"}} for a, k, d in launches]}})
+    for a, k, d in reversed(launches):
+        line(tp, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tu-" + a}]},
+                  "toolUseResult": {"status": "async_launched", "agentId": a, "description": d, "prompt": "x"}})
+
+
 def age_claim(oid, secs):
     c = claims()
     c[oid]["at"] = time.time() - secs
@@ -206,8 +215,7 @@ hook("stop", {"agent_id": nw_id, "transcript_path": TP})
 
 TP2 = f"{PROJ}/sess2.jsonl"
 pw_id = "pw0001aaaaaaaaaa"
-line(TP2, {"type": "assistant", "message": {"content": [
-    {"type": "tool_use", "id": "tp1", "name": "Agent", "input": {"subagent_type": "general-purpose", "description": "T391 plain label from the parent", "prompt": "x"}}]}})
+spawn(TP2, (pw_id, "general-purpose", "T391 plain label from the parent"))
 t0 = time.monotonic()
 hook("start", {"agent_id": pw_id, "transcript_path": TP2, "agent_type": "general-purpose"})
 took = time.monotonic() - t0
@@ -339,12 +347,6 @@ check(f"TaskStop hook puts the orbiter out at once, before the transcript line l
 TP4 = f"{PROJ}/sess4.jsonl"
 
 
-def spawn(*calls):
-    """One parent assistant row with Agent tool_use blocks (id, subagent_type, description)."""
-    line(TP4, {"type": "assistant", "message": {"content": [
-        {"type": "tool_use", "id": i, "name": "Agent", "input": {"subagent_type": k, "description": d, "prompt": "x"}} for i, k, d in calls]}})
-
-
 def ctx_of(out):
     try:
         return json.loads(out)["hookSpecificOutput"]
@@ -352,28 +354,27 @@ def ctx_of(out):
         return {}
 
 
-spawn(("tu1", "worker", "T379 orbiters at subagent start"))
+spawn(TP4, ("gd0001aaaaaaaaaa", "worker", "T379 orbiters at subagent start"))
 ctx = ctx_of(hook("start", {"agent_id": "gd0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}))
 text = ctx.get("additionalContext", "")
 check("guide: start prints SubagentStart additionalContext from the parent's Agent call, top match first",
       ctx.get("hookEventName") == "SubagentStart" and text.splitlines()[1:2] and text.splitlines()[1].startswith("guide 3/4 ")
       and "orbit-hook-orbiters.md" in text)
 check(f"guide: at most 3 hits and ~300 tokens ({len(text) // 4} est.)", text.count("\n      ") <= 3 and len(text) // 4 <= 300)
-check("guide: an Agent call already taken prints nothing for the next start",
+check("guide: a start no launch names prints nothing",
       hook("start", {"agent_id": "gd0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
-line(TP4, {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tu1", "content": "done"}]}})
-spawn(("tu2", "worker", "research swarm lanes"), ("tu3", "Explore", "T379 subagent start orbiters"))
-ex = ctx_of(hook("start", {"agent_id": "px0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "Explore"})).get("additionalContext", "")
+spawn(TP4, ("pw0002aaaaaaaaaa", "worker", "research swarm lanes"), ("px0001aaaaaaaaaa", "worker", "T379 subagent start orbiters"))
+ex = ctx_of(hook("start", {"agent_id": "px0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
 wk = ctx_of(hook("start", {"agent_id": "pw0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
-check("guide: parallel spawns each get their own call by subagent_type", "orbit-hook-orbiters" in ex and "night-swarm" in wk
+check("guide: parallel spawns of one type each get their own call", "orbit-hook-orbiters" in ex and "night-swarm" in wk
       and "→ invoke /research-swarm" in wk)
-spawn(("tu4", "worker", "zzz qqq"))
+spawn(TP4, ("nh0001aaaaaaaaaa", "worker", "zzz qqq"))
 check("guide: no match prints nothing", hook("start", {"agent_id": "nh0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
 check("guide: no Agent call (workflow agent) prints nothing",
       hook("start", {"agent_id": "nm0001aaaaaaaaaa", "transcript_path": TP, "agent_type": "worker"}) == "")
 os.makedirs(f"{root}/dead/dark-eye")
 json.dump({"port": 9, "secret": "x"}, open(f"{root}/dead/dark-eye/config.json", "w"))
-spawn(("tu5", "worker", "T379 subagent start"))
+spawn(TP4, ("dn0001aaaaaaaaaa", "worker", "T379 subagent start"))
 out = hook("start", {"agent_id": "dn0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}, dict(ENV, XDG_CONFIG_HOME=f"{root}/dead"))
 check("guide: a dead Eye still hands the subagent its guides", "orbit-hook-orbiters.md" in out)
 for a in ("gd0001", "gd0002", "px0001", "pw0002", "nh0001", "nm0001", "dn0001"):
@@ -386,22 +387,22 @@ open(f"{root}/aw/decisions/ailearning.md", "w").write("# ledger\n" + "".join(
     for i in range(1, 31)))
 open(f"{root}/aw/decisions/acme.md", "w").write('- 2026-10-06 · No git writes in his checkout · (owner)\n')
 open(f"{root}/agents/KB/DECISIONS.md", "w").write('- 2026-09-07 · Never push · "never again"\n')
-spawn(("tu6", "worker", "T396 ailearning sheet fix"))
+spawn(TP4, ("dc0001aaaaaaaaaa", "worker", "T396 ailearning sheet fix"))
 dt = ctx_of(hook("start", {"agent_id": "dc0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
 dg = dt[dt.find("Owner decisions for ailearning"):]
 check(f"decisions: a description naming a project gets its ledger, quotes cut, <= 300 tokens ({len(dg) // 4} est.)",
       "- 2026-10-01 · Decision number 1 keeps the sheet" in dg and '"quote' not in dg and 0 < len(dg) <= 1200)
 check("decisions: a long ledger ends with a pointer to the rest", "more in " + f"{root}/aw/decisions/ailearning.md)" in dg)
-spawn(("tu7", "worker", "acme fleet check"))
+spawn(TP4, ("dc0002aaaaaaaaaa", "worker", "acme fleet check"))
 dv = ctx_of(hook("start", {"agent_id": "dc0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"},
                  dict(ENV, PROTECTED_PROJECTS="acme"))).get("additionalContext", "")
 check("decisions: every named project is handed over", "No git writes in his checkout" in dv and "Never push" in dv
       and "ailearning" not in dv)
-spawn(("tu9", "worker", "acme fleet check"))
+spawn(TP4, ("dc0004aaaaaaaaaa", "worker", "acme fleet check"))
 dn = ctx_of(hook("start", {"agent_id": "dc0004aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"},
                  {**{k: v for k, v in ENV.items() if k != "PROTECTED_PROJECTS"}, "HARNESS_CONFIG": f"{root}/none.env"})).get("additionalContext", "")
 check("decisions: with no protected project the name hands no ledger", "No git writes in his checkout" not in dn and "Never push" in dn)
-spawn(("tu8", "worker", "zzz qqq"))
+spawn(TP4, ("dc0003aaaaaaaaaa", "worker", "zzz qqq"))
 check("decisions: no project and no guide prints nothing",
       hook("start", {"agent_id": "dc0003aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
 for a in ("dc0001", "dc0002", "dc0003", "dc0004"):
@@ -411,16 +412,16 @@ TP5 = f"{PROJ}/sess5.jsonl"
 line(TP5, {"type": "user", "message": {"content": "go"}})
 
 
-def starts(ids, late_row=None):
-    """Parallel start hooks on TP5; late_row lands in the transcript mid-poll; returns the wall seconds."""
+def starts(ids, late=()):
+    """Parallel start hooks on TP5; the late launches land in the transcript mid-poll; returns the wall seconds."""
     t0 = time.monotonic()
     ps = [subprocess.Popen([HOOK, "start"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, env=ENV) for _ in ids]
     for p, a in zip(ps, ids):
         p.stdin.write(json.dumps({"agent_id": a, "transcript_path": TP5, "agent_type": "worker"}))
         p.stdin.close()
-    if late_row:
+    if late:
         time.sleep(0.15)
-        line(TP5, late_row)
+        spawn(TP5, *late)
     for p in ps:
         p.wait(20)
     took = time.monotonic() - t0
@@ -432,13 +433,11 @@ ids = [f"qa{i:04d}aaaaaaaaaa" for i in range(6)]
 wall = starts(ids)
 check(f"6 parallel starts, no Agent row yet: wall {wall:.2f} s (budget {budget(1):.2f} s, serial poll would be >= 3.0 s)",
       wall < budget(1) and wall < 3.0)
-labels = {f"T493 lane {i}" for i in range(6)}
 lids = [f"qb{i:04d}aaaaaaaaaa" for i in range(6)]
-starts(lids, {"type": "assistant", "message": {"content": [
-    {"type": "tool_use", "id": f"tl{i}", "name": "Agent", "input": {"subagent_type": "worker", "description": d, "prompt": "x"}}
-    for i, d in enumerate(sorted(labels))]}})
-got = {p["label"] for p in posts if p.get("id", "").startswith("qb") and p.get("state") == "working"}
-check(f"6 parallel starts, row lands mid-poll: each takes its own call ({len(got & labels)}/6 labels)", got == labels)
+want = {a[:6]: f"T493 lane {i}" for i, a in enumerate(lids)}
+starts(lids, [(a, "worker", want[a[:6]]) for a in lids])
+got = {p["id"]: p["label"] for p in posts if p.get("id", "").startswith("qb") and p.get("state") == "working"}
+check("6 parallel starts, rows land mid-poll: each gets its own label", got == want)
 for a in ids + lids:
     hook("stop", {"agent_id": a, "transcript_path": TP5})
 

@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -IS
-"""Claude Code SubagentStop hook: block a ticket agent's handback (exit 2) until agent-verify left a green check.json (T419)."""
-import glob, json, os, re, sys
+"""Claude Code SubagentStop hook: block a ticket agent's handback (exit 2) until agent-verify left a green check.json (T419); a hand-back that passes releases its claims."""
+import glob, json, os, re, subprocess, sys
 
 BRIEF = re.compile(r'([^\s`\'"(]*briefs/(?:[^\s`]+/)?([Tt]\d+)[^\s/`]*\.md)')
 CHECK = re.compile(r'^\s*(?:[-*]\s*)?CHECK:\s*\S', re.M)
@@ -54,11 +54,26 @@ def verdict(hook, agent_work):
     return 0, ''
 
 
+def release(hook):
+    """Drop the claim rows of this agent's ticket when it edited or claimed; its next edit claims again."""
+    path = transcript(hook)
+    m = BRIEF.search(first_prompt(path))
+    with open(path, encoding='utf-8', errors='replace') as f:
+        wrote = m and re.search(r'"name": ?"(?:Edit|Write|MultiEdit|NotebookEdit)"|claims add', f.read())
+    if wrote:
+        claims = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', 'bin', 'claims')
+        subprocess.run([claims, 'done', m.group(2).upper()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+
+
 def main():
+    rc, why = 0, ''
     try:
-        rc, why = verdict(json.load(sys.stdin), os.environ.get('AGENT_WORK') or os.path.expanduser('~/agent-work'))
+        hook = json.load(sys.stdin)
+        rc, why = verdict(hook, os.environ.get('AGENT_WORK') or os.path.expanduser('~/agent-work'))
+        if not rc:
+            release(hook)
     except Exception:
-        rc, why = 0, ''
+        pass
     if why:
         print(why, file=sys.stderr)
     sys.exit(rc)
