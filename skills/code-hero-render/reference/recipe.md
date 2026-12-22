@@ -53,3 +53,24 @@ A 16-bit 1080² PNG is about 5.8 MB, so 300 frames take 1.7 GB: run `hero-encode
   SSIM 0.884 against 0.956 for a normal step. After the fix: 0.950 against 0.948.
 - Keys run 1..N+1 so the motion blur at frame N samples toward a frame equal to frame 1.
 - Audio: every pad partial is rounded to whole cycles per T; cue tails past T wrap to the start (`place` mod N).
+
+## What went wrong before
+
+- Blender 5.0: `Action.fcurves` is gone (use `loop.linearize`); Mix node sockets are by index (6/7 in, 2 out; `Graph.mix_rgb`).
+- Volume on the key or rim lights washes the frame out; fog over 0.012 turns everything blue-grey (T1415 concepts used 0.035).
+- Same framing at 85 mm/11.5 m and 70 mm/9.4 m: to widen, change the distance-to-focal ratio, not the lens alone.
+- f/1.4 at 9 m leaves the field objects sharp and busy; use f/0.6-1.0 and keep the field out of the subject's box.
+- `transform_apply()` defaults bake location and rotation into the mesh: the T1415 lib3d did that, so a spun prop orbited the
+  world origin and the T1417 seam popped (SSIM 0.884 vs 0.956). `prims` applies scale only; `hero-encode` WARNs on a pop, measured
+  on the PNGs (the mp4 biases it: 0.923 vs 0.960 there, against 0.9827 vs 0.9823 on the frames).
+- A quarter turn per loop keeps a cube identical only about its own axis: key Euler X (applied first, local), not Z.
+- An emitter keyed to strength 0 still renders as a black silhouette (rings, orbs): scale it to 0.0001 while it is off (T1450).
+- Area lights show in a glossy floor as bright rectangles once the camera cranes up: fade the rig before a high shot (T1450).
+- The volume shaft shows as stacked grey blocks (`--fast` 8 px volume tiles) against black sky: fade it to 0 before the horizon enters (T1450).
+- 3200 `bmesh.ops.create_icosphere` calls into one bmesh took over 3 min. Tiling one icosphere through `from_pydata`, with
+  per-orb point attributes (read by the Attribute node), took under 1 s (T1450 lantern field).
+- libass and fontconfig have no family called "Inter Display Bold", so it fell back to Noto Sans. Use `Inter Display` with Bold -1.
+  "Inter Display SemiBold" and "Inter Display Medium" do resolve as families.
+- `mv-encode --finish film` runs its halation after `--burn`, which gives white captions a red halo. Finish the picture first
+  (crf 12), then burn the captions in a second pass (`templates/film/encode.sh`).
+- An end card over a bright bokeh field reads busy: a black libass box behind the text (`\p1`, `\1a&H48&\blur60`, layer 0) fixes it without a re-render.

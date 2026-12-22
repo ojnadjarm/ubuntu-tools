@@ -3,9 +3,10 @@ name: hd2d-sprite-character
 description: HD-2D battle sprites with lit idle, normal and emissive maps. Use for HD-2D, FFBE, Octopath sprite, party sprite, monster sprite. Not Godot walk sheets (/pixel-avatar).
 ---
 
-# hd2d-sprite-character: one spec file per character -> 8-frame lit battle idle
+# hd2d-sprite-character
 
-Scene and its pitfalls: `guide hd2d-sprite-scene`.
+One spec file per character gives an 8-frame lit battle idle. The scene around it: `guide hd2d-sprite-scene`. What went wrong while
+drawing: `reference/pitfalls.md`.
 
 ## Workflow
 ```bash
@@ -13,7 +14,7 @@ S=~/.claude/skills/hd2d-sprite-character
 $S/scripts/new-character mira knight <dir>                          # copy a template: knight | gladiator | caster | beast | kobold
 python3 $S/scripts/sprite.py <dir>/mira.py /tmp/mira --frames 0 --sheet /tmp/mira.png   # 1 frame, ~3 s: iterate here
 python3 $S/scripts/sprite.py <dir>/mira.py <sprites>/mira --cell 176                    # 8 frames: a##, e## (emissive), n## (normal)
-bash $S/tests/selftest.sh                                           # Gamelyn pixel checksum + every template renders
+bash $S/tests/selftest.sh                                           # 70 s; only after a change to the scripts
 ```
 1. Copy the closest template from `chars/` (gamelyn = knight, gakata = lion gladiator with scimitar and shield, ojo = birdfolk vizier with Dracula collar and spiked pauldrons, tier = beast + riders, kobold = small
    monster; `kobold_alzado` = a pose variant, `kobold_espectral` = the spectral variant: both load `kobold.py` and override a few keys).
@@ -36,7 +37,7 @@ bash $S/tests/selftest.sh                                           # Gamelyn pi
 
 Material names the parts expect: copy them from the closest template in `chars/`.
 
-## Look rules (owner-approved, T1414)
+## The look he approved
 - FFBE face: skin only on the lower ~40% of the head, bangs to the eye line, eyes taller than wide with lash cap, coloured iris and glint, V chin, no nose.
 - Cape is born under the pauldrons (3 units below the neck, clipped flat at neck-1.4), never from the head; gold clasps.
 - A glowing blade keeps its colour only with a saturated ramp (top step `#a8e0ff`, no near-white) and emission = albedo squared in the scene shader.

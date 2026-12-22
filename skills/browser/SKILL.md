@@ -1,16 +1,12 @@
 ---
 name: browser
-description: Drive a web page with the Playwright MCP, headless by default. Use for web scraping, web app testing, persistent logins; Moodle UI is /moodle-web. Not for native apps or the owner's Chrome (/desktop).
+description: Drive a web page with the Playwright MCP, headless by default. Use for web scraping, web app testing, persistent logins; Moodle UI is /moodle-web. Not for native apps or his own Chrome (/desktop).
 ---
 
-Triggers: real desktop, pc CLI.
+# browser: what is ours in the Playwright MCP
 
-# Browser automation (Playwright MCP)
-
-- Web pages: Playwright MCP. Native apps, GNOME dialogs or the owner's own Chrome: `/desktop`. Moodle UI: `/moodle-web`.
-- Config `~/.claude/playwright-mcp.json` (changes reach new sessions only).
-- Output in `~/agents/browser/out` is deleted after 7 days: copy what you keep (ticket folder or `drop-link`).
-- Profiles keep logins: `PW_PROFILE=clean` or `<name>` for another. `PW_HEADED=1` shows the window on his screen.
-- `browser_snapshot` before clicking; act on refs, not guessed coordinates.
-- A stranded headed browser: `pc win close` on it, never `killall chrome` (kills every agent's browser and his Chrome).
+- Config: `~/.claude/playwright-mcp.json` (a change reaches new sessions only).
+- `~/agents/browser/out` is emptied after 7 days: copy what you keep.
+- Profiles keep logins: start with `PW_PROFILE=<name>`, or `clean`. `PW_HEADED=1` shows the window on his screen.
+- A stranded headed browser: `pc win close` on it. Never `killall chrome`: that kills his Chrome and every agent's browser.
 - Playwright Firefox under Xvfb still opens on his screen while `WAYLAND_DISPLAY` is set: `env -u WAYLAND_DISPLAY`.

@@ -1,25 +1,21 @@
 ---
 name: concept-art
-description: An AI concept image to aim at, never the delivered asset (concept-img or genai ask). Use for concept art, concept image, AI image, generate a concept, mood board, reference image.
+description: An AI concept image to aim at, never the delivered asset. Use for concept art, concept image, AI image, generate a concept, mood board, reference image.
 allowed-tools: Bash(concept-img:*), Bash(genai:*), Bash(secret:*), Bash(drop-link:*)
 ---
 
-Triggers: openrouter, seedream, gemini image, image model, look to aim at.
+# concept-art
 
-# concept-art: an AI concept image, never the asset
+```bash
+genai ask --ticket T<n> --need "<what it shows>"          # free, on his Google plan; about 5 images, then wait for the printed reset
+concept-img --asked "<his words>" --model bytedance-seed/seedream-5-0-flash --prompt-file p.txt --out <png>   # paid, about 0.018 USD
+```
 
-- A concept is a target for mood, palette and density; the delivered art is still made by code. A project whose rules
-  say "assets drawn in code" keeps that rule.
-- Only when the requester's own words ask for an AI, generated or concept image; "draw / design / make" = by code.
-- Never send his files or private data (names, accounts, screenshots of his apps) to an image service.
-- Route 1, paid: `concept-img --asked "<quote>" --model <m> --prompt-file p.txt --out <png>`, see `--help` (lease from the brief's `AI image grant: "<quote>"` line, never asked yourself).
-  Start with `bytedance-seed/seedream-5-0-flash` (about 0.018 USD at 2K); `google/gemini-3-pro-image` (about 0.135 USD)
-  on HTTP 402: fall back to seedream or route 2, never add credits. `--ref img.png` keeps a series on-model.
-- Route 2, free: `genai ask --ticket T<n> --need "<what it shows>"`, see `genai --help` (about 5 images per quota window; on exit 3 wait for the printed reset, never loop).
-
-## The prompt
-One paragraph: subject and purpose; what makes it unlike the default take; medium, lighting, framing; palette (3-5
-named colours) and mood; format; end with "original composition, not a copy of any existing artwork; no text, no
-logo, no watermark".
-
-Copy the chosen image to `~/agent-work/evidence/T<n>/` (the drop is cleaned); report model, cost and prompt beside it.
+- Only when his own words ask for an AI, generated or concept image. "Draw", "design" or "make" means by code.
+- The image is a target for mood, palette and density. What he gets is still made by code.
+- His files, names, accounts and screenshots of his apps never go to an image service.
+- The paid way needs the brief's line `AI image grant: "<his words>"`; without it the tool refuses. On HTTP 402 use the free way or
+  seedream, never add credits. `google/gemini-3-pro-image` is the better one (about 0.135 USD). One call at a time, or the count is wrong.
+- `--ref img.png` keeps a series on the same character. For a true side view ask for a "strict orthographic 90-degree profile".
+- Never read, copy or print the token file of `agy` (the program behind `genai`).
+- Copy the chosen image to `~/agent-work/evidence/T<n>/` with its model, cost and prompt: the drop is cleaned.

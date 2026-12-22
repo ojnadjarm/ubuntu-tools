@@ -3,11 +3,10 @@ name: pixel-scene
 description: Pixel-art map scenes in Godot. Use for pixel map, RPG map, game level, living scene, night map, shrine, river, waterfall, walkable map, collision map, scene loop video. Not plants (/pixel-foliage).
 ---
 
-# pixel-scene: scene.json -> lit, animated, walkable Godot map
+# pixel-scene
 
-Origin: T703 slice (Whispering Hollow), T707 foliage pass, T704 lighting techniques; generalised in T709. Guide: `guide pixel-scene`. Spec: `reference/scene-spec.md`.
+One `scene.json` becomes a lit, animated, walkable Godot map. Every key: `reference/scene-spec.md`.
 
-## Workflow
 ```bash
 S=~/.claude/skills/pixel-scene/scripts
 $S/new-scene <work>/myscene [spec.json]             # scene.json (default templates/shrine.json) + godot/ runtime
@@ -19,38 +18,15 @@ $S/make-scene <work>/myscene ~/drop/<T>                                 # build 
 1. Copy the template spec and change the layout in this order: `size`, `cliff`, `water`, `paths`, `plazas`, then `trees` and `props`, then `lights` and `look`.
 2. Iterate on `preview.py` (unlit, 8 s) until the layout reads. Then render one lit still and read it. One PNG per change, never a loop of shots.
 3. Run the walker check: every goal is reached, rivers only cross at `water.crossings`, the plateau only through `cliff.stairs`.
-4. `make-scene` to the drop folder; check `resp-check` on the page you write.
+4. `make-scene` into the drop folder.
 
-## Architecture
-| Module | Role |
-|---|---|
-| `terrain.py` | ground sprite: grass/moss + AO under trees, worn paths, Voronoi flagstone plazas (curb, optional rune groove, `broken`), plateau + cliff face + stairs, ponds/streams + mud banks, tufts, decals |
-| `props.py` / `flora.py` | non-foliage props: rune stone, dais crystal, lantern, stone lantern, torii gate, hokora shrine, campfire, log, stump, pillar, signpost, bridge, rock, placeholder figure; reeds, glowing mushrooms |
-| `foliage_bridge.py` | trees/bushes/ferns/grass come only from `/pixel-foliage` (`species.PRESETS`); T707 `foliage.py` is the fallback (`PIXEL_SCENE_FOLIAGE=t707`) |
-| `placers.py` | one `p_<kind>` per scene.json prop kind: sprite + collision + lights + emitters; `PFPlacer` maps species onto pixel-foliage |
-| `graph.py` | nodes, collision shapes, lights, emitters -> `godot/art/built.json` |
-| `textures.py` | `water.png` (flow, shore, mask), `fog.png`, `dapple.png` moon pool, `block_face/water.png`, waterfall node |
-| `templates/godot/` | `main.gd` builds everything from built.json at runtime (no import step); shaders: sway, water, fall, fog, rays, post |
+A new kind of prop is a generator in `props.py` plus a `p_<kind>` in `placers.py`. Trees and plants come from `/pixel-foliage`.
 
-Open/closed: a new prop kind = one generator in `props.py` + one `p_<kind>` placer. Generators never know Godot; Godot never draws pixels.
+## What went wrong before
 
-## Knobs (scene.json, detail in reference/scene-spec.md)
-| Knob | Effect |
-|---|---|
-| `period` | loop seconds (9); every shader is periodic in it, `make-scene` loops `period*30` frames |
-| `look.ambient`, `look.moon` | CanvasModulate night tint, DirectionalLight2D moon colour/energy/height |
-| `look.dof` | tilt-shift blur of the top/bottom bands; 0 keeps top crowns sharp (pixel-foliage pitfall) |
-| `look.rays`, `moon_gap` | god-ray strength and origin (null = no rays, no moon dust) |
-| `look.moon_reflect`, `look.waterline` | moon glitter point in still water; mirror line (default: top of the first pond) |
-| `ground.*` | seed, base material, moss threshold, tuft count, petal/leaf decal rate and palette, flower pixels |
-| `plazas[].runes / broken` | glowing groove colour; 0..1 share of missing flagstones and curb |
-| `water.crossings` | rects cut out of the water block (bridges, fords) |
-| `walker` | start, goals, radius (px) for `reach.py` |
-
-## Costs and pitfalls (measured, details in the guide)
-- Shrine template: build 8 s with pixel-foliage, still 10 s, full `make-scene` 74 s wall / 3.3 min CPU (brief budget 20 min).
-- Godot sometimes stalls at start under weston: `render.sh` retries 3 times (one run cost 210 s instead of 74 s).
+- Godot sometimes stalls at start under weston: `render.sh` tries 3 times.
 - Lights multiply albedo: a light right inside a stone prop (stone lantern) washes it white; darken the prop (`det -0.14`) or lower `energy`/`radius`.
 - Movie Maker frames are sRGB; `get_image()` stills here are fine because `hdr_2d=false` (T704's linear pitfall applies only with hdr_2d on).
 - GPUParticles are not periodic: the loop is a 30-frame crossfade whose last frame equals the head (seam 0.89 vs 0.81 max step).
-- `pkill -f` patterns must be bracketed (`'[g]odot'`) or the hook kills your own shell.
+- A shrine light of 1.6/130 (energy/radius) with a moon pool of 2.0 blew the plaza white-green: 1.0/100 and 1.3/140 held.
+- The tilt-shift (`look.dof`) blurs the top 14 %: keep tree crowns lower, or set it to 0.

@@ -1,13 +1,11 @@
 ---
 name: weekly-code-review
-description: The fleet's weekly code-review swarm (agent@code-review, Sat 03:00). Use to run, selftest, read, undo or change it, or restore a retired tool or skill. Review lanes over ~/agents and skills, refuters per finding, test-first fixes, retirement with a one-line restore.
+description: The weekly code-review swarm of the fleet (agent@code-review, Sat 03:00). Use to run, test, read, undo or change it, or bring back a retired tool or skill.
 ---
-
-Triggers: 2 refuters, third on a split, 3 for removals, verified backups, not useful, never for low use, allowlist sandbox, fleet skills.
 
 # weekly-code-review
 
-Guide with the measured pitfalls: `~/agents/KB/guides/code-review-swarm.md`. Architecture: `~/agent-work/research/2026-09-24/T74/architecture.md`.
+How it works and what broke it before: `~/agents/code-review/README.md`.
 
 1. **Read the last run**: `cat ~/agents/code-review/REPORT.md`; full list `~/agent-work/code-review/runs/<run>/findings.md` ($CODE_REVIEW_PAPERS, T1603)
    (`<run>` = `<date>-<HHMMSS>`, the latest is in `~/agents/code-review/state/current-run`).

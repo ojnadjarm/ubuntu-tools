@@ -1,11 +1,12 @@
 ---
 name: workproj-ticket-video
-description: Spanish narrated before/after video of a work-project ticket, dropped with a checked link. Use for antes video, después video, repro video.
+description: Narrated before/after screen video of a client's ticket from a shot list, in Spanish. Use for antes video, después video, repro video, ticket video.
 ---
 
-Triggers: work project video, antes/después, replication video, fix video, ticket video, Marina video, campus front video.
+# workproj-ticket-video: a shot list becomes a narrated mp4 in ~/drop/<ticket>/
 
-# workproj-ticket-video: shot list -> narrated mp4 in ~/drop/<ticket>/
+Made for a client site that is gone; the tool films any site. `go` takes a full URL, or a path on `site` front or back:
+`WORKPROJ_FRONT_URL`, `WORKPROJ_MOODLE_URL` and the logins come from the environment or config.env (`--help` lists them).
 
 ```bash
 V=~/.claude/skills/workproj-ticket-video/scripts/workproj-video
@@ -39,25 +40,22 @@ Shot list (keep it in `~/agent-work/research/<date>/<T>/`: it names test users, 
   (dotted paths). Write `say` in natural Spain Spanish, numbers in words ("menos cinco coma treinta y tres").
 - Every report gives the direct https `.mp4` link (the `mp4:` line the CLI prints), not only the folder.
 
-## Después (owner rule, 2026-10-29)
-The antes video sits on the same ticket, so después does not show or re-explain the old error. It goes straight to the change
-working, and its length scales with the change. A small fix gets a very short video that only shows the one screen that is
-now right (drop the other steps with `null`). A big change takes as long as it needs; there is no length limit. By default it
-reuses the antes steps and screens. Write it without
-`steps`; the CLI reads `guion-antes.md` (in `--out`, else `~/drop/<ticket>/`), finds its `Shot list:` and reuses those steps:
+## Después
+
+Después shows only the change working, never the old error again: it sits on the same ticket. A small fix gets a very short video that shows
+the one screen that is now right; a big one takes what it needs. Without `steps` it reads `guion-antes.md` and reuses those shots:
 ```json
 { "ticket": "jira29", "phase": "despues", "recall": "Antes, el Resumen mostraba las netas sin convertir.",
   "say": ["Ahora la tarjeta del Resumen {hl}muestra menos cuatro coma setenta y cuatro.", null, "Igual que en {hl}Objetivos.", null],
   "overrides": { "2": { "highlight": ["Netas (último*"] } } }
 ```
 - `say`: one line per antes step; `null` drops that step (its go/click/fill/wait still run, silently, before the next one). Antes overlays are dropped because they show the bug; add new ones in `overrides` (by antes index).
-- `recall` is optional and has no cap; do not use it to explain the old error again.
 - A big fix may give después its own `steps` instead.
 
-## Pitfalls
-- Seed the data first (dev DB is fine): the skill films, it does not create attempts or fix code.
-- Locally only `en` is installed: back pages show English strings. Never mention it (or any local-environment detail) in narration or captions (owner 2026-10-30); prefer filming the front.
-- Never show or say time/effort estimates (días, horas) in narration or on-screen text (owner 2026-11-02); use relative wording.
-- Narrate in first person singular as the owner: "mi recomendación", "propongo", never "nuestra/proponemos" (owner 2026-11-02).
-- Live classes need `$LIVECLASS_JWT_SECRET` in config.php; Vimeo does not play headless (use a YouTube URL).
-- Full guide: `guide workproj-ticket-video`.
+## Before you film
+
+- Put the data there first: this films, it does not create attempts or fix code.
+- He is the narrator and a client watches: first person singular ("mi recomendación", never "nuestra"), no days or hours of effort, no word
+  about the local environment.
+- Our Moodle sites have only `en`: the back office shows English strings. Film the front where you can.
+- Vimeo does not play headless: use a YouTube URL.

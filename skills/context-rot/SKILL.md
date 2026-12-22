@@ -4,9 +4,7 @@ description: Measure a Claude model's context-rot curve (recall vs context size)
 allowed-tools: Bash(ctxrot:*), Bash(~/agents/bin/ctxrot:*)
 ---
 
-Triggers: autoCompactWindow, 8 facts, 2-fact join, tool-less, responsive chart.
-
-# context-rot — our own long-context curve (T129)
+# context-rot: how recall falls as the context grows, for a new model
 
 ```bash
 OUT=~/agent-work/research/$(date +%F)/TNNN
@@ -19,16 +17,10 @@ mkdir -p "$OUT/drop" && cp -rT "$OUT/page" "$OUT/drop/context-rot" && ~/agents/b
 python3 ~/.claude/skills/context-rot/selftest.py $OUT/corpus.jsonl   # offline oracle: plumbing, token targeting, spread
 ```
 
-- Flags: `--model` (default `claude-opus-5-6[1m]`), `--effort` (default `medium`, the global setting), `--seeds`, `--variant control|rest|quote|pad|checkpoint` (T144/T145 prompt arms; mode `stressN+variant`).
-- Isolation: every call is `claude -p --tools "" --strict-mcp-config --setting-sources "" --system-prompt …
-  --no-session-persistence` from a temp dir; ~441 tokens of overhead, no tools, no CLAUDE.md, no hooks.
-- Token targeting uses one calibration call (`calibration.json`, chars per token of this corpus); approximate: ±6 % at 32k, ±3.5 % at 128k+ (T129).
-- Hand-written text in `results.md` (outside the `ctxrot:auto` markers) and edits to `page/index.html` survive a rerun;
-  set the proposed limit with `<body data-proposed="NNN000">`.
-- `ctxrot`/`drop-link` live in `~/agents/bin`, which may not be on PATH: use full paths. A changed variant keeps its own mode name.
-- Not for public benchmark scores or multi-step reasoning quality. Results: `~/agent-work/research/2026-09-27/T129/results.md`.
+Results so far: `~/agent-work/research/2026-09-27/T129/results.md`.
 
-## Pitfalls (measured)
+## Before you start
+
 - A trial can take 2 API calls and double its input (800k hard → 1.63M tokens); `report` drops rows ≥ 1.5x target from the mean.
 - Opus 5.5 saturates it (63/63 at 32k-970k): flat means no retrieval drop, not no reasoning drop. Use stress16 at effort low (control 74 %).
 - Prompt arms (T144, T146) were within noise (1 SE ≈ 9.5 points); quote-first trips a `reasoning_extraction` classifier (6/7 at 800k).

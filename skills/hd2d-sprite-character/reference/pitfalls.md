@@ -1,18 +1,5 @@
-# HD-2D battle sprite for any character (FF Brave Exvius / Octopath look) from a spec file
+# What went wrong while drawing
 
-Index: HD-2D battle sprite for any character from a spec file (palette, plate/gladiator/robe/beast body, FFBE anime or lion/falcon/bear head, glowing sword/scimitar/staff, shield/orb, cape under the pauldrons, low/high guard, caster, brawler stance), 8-frame albedo + emissive + normal maps, Gamelyn pixel checksum selftest · triggers: HD-2D character, 2D HD sprite, FFBE sprite, brave exvius, octopath sprite, new hero sprite, party sprites, pixel knight, pixel mage, low guard · skill /hd2d-sprite-character · verified 2026-10-30
-
-Not for Godot walk sheets (/pixel-avatar) or the 3D set (guide hd2d-sprite-scene). Modules and CLI: the skill's SKILL.md.
-
-## Owner calls (2026-10-29)
-- Heroes follow the character cards, not the game log (the log turned the lion gladiator human, the falcon vizier a
-  sorceress). Ask for the cards; describe all four back and get a yes first.
-- Steel blades unless the card says otherwise: Gamelyn a two-handed steel greatsword with a gold grip (`width` 2.9,
-  `length` 31, no rune); the lion's scimitar steel. Steel ramp `#0b0e15`..`#eef2f6`, glow only on the edge (0.15).
-- The vizier read "too simple" under a hood: no hood, a Dracula collar, stacked pauldron boxes with 0.13 gold rims and two
-  spikes (rims at 0.2 read as solid gold), a tabard with a stamp.
-
-## Pitfalls (measured)
 - Stay at scale 1.6: a bigger scale shrinks the fixed-size eye stamps and changes the approved FFBE face.
 - Hands are ~6 px: a rounded fist box + thumb cone, matte (`wrap` 0.55, `hand_bias` +0.5), TWO knuckle seams from the
   darker `hand_d`; four seams turned to a checker, metal shading to navy speckle. Thumbs and palms face `hands.VIEW`.
@@ -33,7 +20,3 @@ Not for Godot walk sheets (/pixel-avatar) or the 3D set (guide hd2d-sprite-scene
 - Party spacing: 2.5-3 m in depth between rows at lens 58 (0.5 m overlapped heads and feet).
 - A held prop other than the orb: `offhand=None` keeps the stance's `off` hand; draw the prop in `extra()`.
 - A sheath shows only on the off hip (x -6.8, forward 3.4) at yaw -0.6.
-- Late-binding closures: a texture lambda capturing a reused name breaks in `extra()`; give closure vars unique names.
-- Variant specs load `kobold.py` by path: copy the base with them. `glint` is opt-in so the Gamelyn checksum stays.
-
-Selftest: `bash ~/.claude/skills/hd2d-sprite-character/tests/selftest.sh` (~70 s). Project: Tiny_Epic_Narrator PR #3.
