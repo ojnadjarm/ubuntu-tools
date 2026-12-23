@@ -54,6 +54,7 @@ SEEN_MAGIC = IMAGE_MAGIC + (b'GIF87a', b'GIF89a')
 MAX_IMAGE = 10 * 1024 * 1024
 MAX_MEDIA = 25 * 1024 * 1024
 MAX_FILES = 10
+VIDEO_DAYS = 14
 SHEET_FRAMES, SHEET_PX = 12, 2048
 FRAMES_MAX, FRAMES_PX = 10 * 1024 * 1024, 1280
 FRAMES_TRIES = ((1, 3), (1, 10), (2, 10), (4, 15), (10, 25))
@@ -188,6 +189,7 @@ class App:
         self.lease_cmd = env.get('LIAISON_LEASE_CMD', '' if 'LIAISON_HOME' in env else
                                  os.path.join(os.path.dirname(ME), 'bin', 'secret') + ' grant')
         self.work = os.path.join(self.papers, 'work')
+        self.videos = os.path.join(self.papers, 'videos')
         self.cdn = tuple(env.get('LIAISON_CDN_PREFIXES', ' '.join(CDN)).split())
         self.jobs = JobQueue(os.path.join(self.papers, 'jobs'))
         self.media_roots = ()
@@ -301,6 +303,7 @@ class App:
         return 0
 
     async def run_tick(self):
+        self.prune_videos()
         msgs, _ = await self.check()
         from . import po
         if self.registry.router:
@@ -319,6 +322,19 @@ class App:
             return subprocess.call(cmd, shell=True, stdin=subprocess.DEVNULL)
         finally:
             shutil.rmtree(self.work, ignore_errors=True)
+
+    def keep_video(self, name, data):
+        """Keep a posted video's own bytes for VIDEO_DAYS, for a worker to edit; return its path."""
+        os.makedirs(self.videos, exist_ok=True)
+        path = os.path.join(self.videos, name)
+        with open(path, 'wb') as f:
+            f.write(data)
+        return path
+
+    def prune_videos(self):
+        for p in glob.glob(os.path.join(glob.escape(self.videos), '*')):
+            if time.time() - os.path.getmtime(p) > VIDEO_DAYS * 86400:
+                os.unlink(p)
 
     async def fetch_images(self, msgs=None):
         """Download the messages' (default: the inbox's) images, videos, audio, .zip, .md/.txt/.patch/.diff and payload.json
@@ -356,6 +372,8 @@ class App:
                                 f.write(data)
                             if ext in ('.gif', '.webp') + VIDEO_EXT + AUDIO_EXT:
                                 note = audio_note(dest) if audio else still(dest)
+                                if note and video:
+                                    note += f'; original file: {self.keep_video(os.path.basename(dest), data)}'
                                 if note:
                                     with open(os.path.splitext(dest)[0] + '.note', 'w') as f:
                                         f.write(note)

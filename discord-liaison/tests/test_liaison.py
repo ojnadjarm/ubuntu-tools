@@ -373,7 +373,8 @@ class TestAttachments(Base):
             self.assertEqual(f.read(8), PNG[:8])
         self.assertEqual(app.note(os.path.join(app.work, f'{mid}-0.png')),
                          'MP4 video, 20 frames, 2.0 s: contact sheet of 12 frames sampled evenly, numbered, in order; '
-                         'frames .zip: 2 JPEG frames, 1 per 1 s, long side <= 1280 px, numbered in order')
+                         'frames .zip: 2 JPEG frames, 1 per 1 s, long side <= 1280 px, numbered in order; '
+                         f'original file: {app.videos}/{mid}-0.mp4')
 
 
 def mp4(size='160x120', secs=2):

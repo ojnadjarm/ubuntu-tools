@@ -1,7 +1,10 @@
-"""T2510: a downloaded video reaches the PO as its contact sheet (--image) and a <name>.frames.zip of JPEG frames (--file)."""
+"""T2510: a downloaded video reaches the PO as its contact sheet (--image) and a <name>.frames.zip of JPEG frames (--file);
+T2923: its original file is kept, and the request names its path."""
 import os
+import re
 import shlex
 import subprocess
+import time
 import zipfile
 from unittest import mock
 
@@ -55,7 +58,7 @@ class TestVideoFrames(FileBase):
         self.assertIn('; no frames .zip: ffmpeg could not extract them', note)
         self.assertEqual(note.count('\n'), 0)
 
-    async def test_handoff_files_sheet_as_image_and_zip_as_file(self):
+    async def handoff(self):
         log = os.path.join(self.tmp.name, 'ask.log')
         self.env['LIAISON_PO_ASK'] = f'sh -c {shlex.quote(f"printf \"%s|\" \"$@\" >> {log}")} fake'
         await self.run_cli('tick')
@@ -63,9 +66,35 @@ class TestVideoFrames(FileBase):
         await self.run_cli('check')
         await self.run_cli('map', '400', 'other')
         self.assertEqual(await po.handoff(App(self.env, self.rest), self.env), 1)
-        args = open(log).read().split('|')
+        with open(log) as f:
+            return f.read().split('|')
+
+    async def test_handoff_files_sheet_as_image_and_zip_as_file(self):
+        args = await self.handoff()
         self.assertEqual(args[args.index(next(a for a in args if a.endswith('-0.png'))) - 1], '--image')
         self.assertEqual(args[args.index(next(a for a in args if a.endswith('-0.frames.zip'))) - 1], '--file')
+
+    async def test_request_names_the_original_with_the_same_bytes(self):
+        args = await self.handoff()
+        path = re.search(r'original file: (\S+\.mp4)\]', args[-2]).group(1)
+        with open(path, 'rb') as f:
+            self.assertEqual(f.read(), self.fake.files['clip.mp4'])
+        self.assertEqual(os.listdir(App(self.env, self.rest).work), [])
+
+    async def test_undecodable_video_is_not_kept(self):
+        self.fake.files['clip.mp4'] = b'\0\0\0\x18ftypmp42' + b'0' * 64
+        app = await self.fetch()
+        self.assertEqual((app.images('77'), os.path.exists(app.videos)), ([], False))
+
+    async def test_tick_removes_originals_after_14_days(self):
+        app = await self.fetch()
+        old, new = os.path.join(app.videos, '77-0.mp4'), os.path.join(app.videos, '78-0.mp4')
+        with open(new, 'wb'):
+            pass
+        os.utime(old, (time.time() - 15 * 86400,) * 2)
+        os.utime(new, (time.time() - 13 * 86400,) * 2)
+        await self.run_cli('tick')
+        self.assertEqual(os.listdir(app.videos), ['78-0.mp4'])
 
 
 def jpeg_size(data):
