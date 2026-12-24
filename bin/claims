@@ -68,7 +68,7 @@ def snapshot(ticket, paths):
     held = {p for _, p in rows}
     used = sum(os.path.getsize(os.path.join(d, "files", p.lstrip("/"))) for k, p in rows if k not in ("absent", "dir", "skipped"))
     count = sum(k not in ("absent", "dir", "skipped") for k, _ in rows)
-    new, notes = [], []
+    new, notes, over = [], [], {}
     banned = protected_paths()
     if banned is None:
         return 0, ["claims: snapshot skipped (protected-projects matcher failed)"]
@@ -96,7 +96,7 @@ def snapshot(ticket, paths):
                   "> 5 MB per ticket" if used + size > TICKET_MAX else None
             if why:
                 new.append(("skipped", f))
-                notes.append("claims: snapshot skipped %s (%s)" % (f, why))
+                over.setdefault((top, why), []).append(f)
                 continue
             dst = os.path.join(d, "files", f.lstrip("/"))
             try:
@@ -110,6 +110,7 @@ def snapshot(ticket, paths):
                 notes.append("claims: snapshot skipped %s (%s)" % (f, e.strerror or e))
                 continue
             used, count = used + size, count + 1
+    notes += ["claims: snapshot skipped %s (%s)" % (fs[0] if len(fs) == 1 else "%d files in %s" % (len(fs), top), why) for (top, why), fs in over.items()]
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "manifest.tsv"), "a") as m:
         m.write("".join("%s\t%s\n" % r for r in new))

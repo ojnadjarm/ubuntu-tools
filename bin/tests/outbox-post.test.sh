@@ -11,7 +11,7 @@ export HARNESS_HOME="$W/agents" HARNESS_CONFIG=/nonexistent HARNESS_OWNER_NAME='
 P="$HARNESS_HOME/po-fx"; O="$P/outbox/discord"
 mkdir -p "$P/inbox" "$P/state" "$W/clone" "$W/drop/T1"; : >"$P/BRIEF.md"
 # TSP-086: a fixture registry maps po-fx to a fixture clone; the liaison's papers (art, jobs) are a fixture too
-export LIAISON_REGISTRY="$W/projects.json" LIAISON_PAPERS="$W/papers"
+export LIAISON_REGISTRY="$W/projects.json" LIAISON_PAPERS="$W/papers" PO_PAPERS="$W/po"
 printf '{"router": "po-router", "projects": [{"id": "fx", "po": "po-fx", "clone": "%s"}]}\n' "$W/clone" >"$LIAISON_REGISTRY"
 png() { printf '\x89PNG\r\n\x1a\n0000' >"$1"; }
 post() { "$BIN/outbox-post" "$@"; }
@@ -70,11 +70,14 @@ is 'refused files: nothing written' "$(ls -A "$O" | wc -l)" "$n0"
 
 # TSP-086: an attachment the relay would refuse is refused here, exit 3, nothing written
 png "$W/clone/c.png"; f=$(post fx 123 --image "$W/clone/c.png" 'from the clone'); is 'image in the clone: exit 0' "$?" 0
+mkdir -p "$W/po/fx/T1" "$W/po/other"; png "$W/po/fx/T1/p.png"; png "$W/po/other/p.png"
+f=$(post fx 123 --image "$W/po/fx/T1/p.png" 'from its papers'); is 'image in the project papers: exit 0' "$?" 0
 n0=$(ls -A "$O" | wc -l)
+post fx 123 --image "$W/po/other/p.png" 'x' >/dev/null 2>&1; is "image in another project's papers: exit 3" "$?" 3
 png "$W/drop/T1/d.png"
 o=$(post fx 123 --image "$W/drop/T1/d.png" 'x' 2>&1); r=$?
 is 'image outside the roots: exit 3, names the path and the roots' "$r $o" \
-   "3 outbox-post: refused --image $W/drop/T1/d.png: not under $P/ or $W/clone/; copy it there (e.g. state/shots/) and post again; nothing was written"
+   "3 outbox-post: refused --image $W/drop/T1/d.png: not under $P/ or $W/po/fx/ or $W/clone/; copy it there (e.g. state/shots/) and post again; nothing was written"
 printf 'not an image\n' >"$P/state/fake.png"
 o=$(post fx 123 --image "$P/state/fake.png" 'x' 2>&1); r=$?
 is 'text renamed .png: exit 3' "$r $o" \

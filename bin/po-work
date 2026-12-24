@@ -45,6 +45,7 @@ file_one() {
   jset "$t" '.filed = true'
 }
 
+for a; do case "$a" in -h|--help) help; exit 0 ;; esac; done
 case "$verb" in
   list)
     for t in $(open); do

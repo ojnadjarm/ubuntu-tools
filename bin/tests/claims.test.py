@@ -145,6 +145,13 @@ open(big, "wb").write(b"x" * ((1 << 20) + 1))
 rc, out, err = run("add", "T911", big)
 check("a file over 1 MB is skipped with a cap message", rc == 0 and "snapshot skipped %s (> 1 MB)" % big in err and "+0 files" in out, out + err)
 run("done", "T911")
+many = os.path.join(W, "many")
+os.makedirs(many)
+for i in range(203):
+    open(os.path.join(many, "%d.txt" % i), "w").close()
+rc, out, err = run("add", "T911", many)
+check("a folder over the cap gets one line, not one per file", rc == 0 and "snapshot skipped 3 files in %s (> 200 files)" % many in err and len(err.splitlines()) == 1, err)
+run("done", "T911")
 rc, _, err = run("diff", "T999")
 check("diff of an unknown ticket exits 1", rc == 1 and "no snapshot for T999" in err, err)
 old_t = time.time() - 8 * 86400

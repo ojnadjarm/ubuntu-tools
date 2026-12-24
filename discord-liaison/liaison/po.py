@@ -21,6 +21,7 @@ from discordbot.vault import make_rest
 from discordbot.store import save_json
 
 from .cli import App
+from agent_work import po_papers  # noqa: E402  (lib/, as above)
 from chat_guard import outward  # noqa: E402  (lib/ is on sys.path via .cli)
 from .runlock import run_lock
 from .watch import AUDIO_EXT, FILE_EXT, lost, unpack
@@ -181,9 +182,9 @@ def outbox_files(app, env):
 
 
 def media_roots(app, env, name):
-    """Where agent `name`'s reply images may live: its own folder and the clones of the projects it manages."""
+    """Where agent `name`'s reply images may live: its own folder, its papers and the clones of the projects it manages."""
     clones = [p['clone'] for p in app.registry.projects.values() if p.get('po') == name and p.get('clone')]
-    return [os.path.join(po_home(env), name)] + [home_path(env, c) for c in clones]
+    return [os.path.join(po_home(env), name), os.path.join(po_papers(), name.removeprefix('po-'))] + [home_path(env, c) for c in clones]
 
 
 def home_path(env, path):
