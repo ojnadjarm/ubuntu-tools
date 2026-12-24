@@ -72,12 +72,14 @@ FAULTS=(
   'agents.orchestrator fix_orch'
   'resources.tmp_inodes pc tmp --apply'
 )
-# Faults only the owner clears (a pending reboot, swap, a dead fleet unit): pc status and the dashboard
+# Faults only the owner clears (a pending reboot, swap, a dead fleet unit) or that no agent can reach (no internet, so no
+# Claude and no push): pc status and the dashboard
 # show them; the sentinel never repairs or escalates them. "<key glob> [push once after N s]".
 OWNER_ONLY=(
   'host.reboot_required'
   'host.failed_units'
   'host.netdata_alerts'
+  'network.internet'
   'resources.swap'
   'agents.fleet'
   'agents.unit_loops 7200'

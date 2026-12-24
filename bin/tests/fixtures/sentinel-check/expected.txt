@@ -101,9 +101,9 @@ sudo tailscale up --timeout=30s --hostname=example-host --operator=agentuser --s
 tailscale up --timeout=30s --hostname=example-host --operator=agentuser --ssh
 sudo systemctl start docker
 state: suppressing
-== internet-transient rc=0
-FAIL: network.internet	down;
-no bash fix for network.internet; re-checking in 30 s
+== wifi-transient rc=0
+FAIL: network.wifi	down;
+no bash fix for network.wifi; re-checking in 30 s
 cleared on re-check
 sentinel-runaway 
 sentinel-waits 

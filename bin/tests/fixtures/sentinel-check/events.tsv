@@ -17,5 +17,5 @@ tailscale-repeat|network.tailscale=Stopped|network.tailscale=Stopped|2
 tailscale-repeat2|network.tailscale=Stopped|network.tailscale=Stopped|2
 tailscale-fixed|network.tailscale=Stopped||2
 two-faults|services.docker=inactive,network.tailscale=Stopped|network.tailscale=Stopped|2
-internet-transient|network.internet=down|network.internet=down|2|-
+wifi-transient|network.wifi=down|network.wifi=down|2|-
 probe-crash|!|!|2

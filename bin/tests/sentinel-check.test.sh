@@ -99,13 +99,13 @@ tick() {  # tick <fails_before> [fails_after]: one sentinel run, calls in $CALLS
   rc=$?
 }
 rm -rf "$ST/tries" "$ST/last-ok" "$ST/last-run"
-OWN='host.reboot_required=11 d,resources.swap=99%,host.failed_units=4,host.netdata_alerts=1 CRITICAL,agents.fleet=dark-eye-old.service inactive'
+OWN='host.reboot_required=11 d,resources.swap=99%,host.failed_units=4,host.netdata_alerts=1 CRITICAL,network.internet=unreachable,agents.fleet=dark-eye-old.service inactive'
 tick "$OWN"
 { [ "$rc" = 0 ] && ! grep -q 'agent-run\|notify-owner' "$CALLS"; } && ok "owner-only faults are never escalated or pushed" || nok "owner-only faults" "rc=$rc $(cat "$CALLS")"
 [ -s "$ST/last-ok" ] && ok "a tick with only owner-only faults is a clean tick (last-ok)" || nok "owner-only tick writes last-ok" "no last-ok"
 [ -s "$ST/last-run" ] && ok "every tick stamps last-run" || nok "last-run stamp" "missing"
-tick "$OWN,network.internet=unreachable"
-grep -q '^agent-run sentinel' "$CALLS" && [ "$(cut -f1 "$ST/last-escalation")" = "network.internet," ] \
+tick "$OWN,services.ssh=inactive"
+grep -q '^agent-run sentinel' "$CALLS" && [ "$(cut -f1 "$ST/last-escalation")" = "services.ssh," ] \
   && ok "a repairable fault next to owner-only ones escalates alone" || nok "mixed escalation" "$(cat "$ST/last-escalation" 2>/dev/null)"
 LOOP='agents.unit_loops=moodle45-cron.service 30 fails/h'
 rm -rf "$ST/tries"; tick "$LOOP"
