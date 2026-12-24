@@ -142,6 +142,8 @@ class Watcher:
             tid, last = t['id'], cursor.get(t['id'], '0')
             # A mapped thread seen for the first time only seeds: its history predates the map.
             quiet = seed or (t in bound and tid not in cursor)
+            if tid in cursor and int(t.get('last_message_id') or int(last) + 1) <= int(last):
+                continue
             params = {'limit': '50'} if last == '0' else {'limit': '50', 'after': last}
             try:
                 msgs = await self.rest.call('GET', f'/channels/{tid}/messages', params=params)

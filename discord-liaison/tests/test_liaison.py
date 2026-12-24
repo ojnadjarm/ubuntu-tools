@@ -55,7 +55,8 @@ class Fake(FakeDiscord):
         a.router.add_get('/guilds/{g}/channels', lambda q: web.json_response([
             c for c in self.channels.values() if c.get('type') in (0, 15)]))
         a.router.add_get('/guilds/{g}/threads/active', lambda q: web.json_response({'threads': [
-            c for c in self.channels.values() if c.get('type') == 11]}))
+            dict(c, **({'last_message_id': self.messages[c['id']][-1]['id']} if self.messages.get(c['id']) else {}))
+            for c in self.channels.values() if c.get('type') == 11]}))
         return a
 
     files = {}
@@ -136,6 +137,14 @@ class TestWatcher(Base):
         self.assertEqual(msgs[0]['tags'], [])
         msgs, _ = await w.poll(cur)
         self.assertEqual(msgs, [])
+
+    async def test_a_thread_with_nothing_new_is_not_read(self):
+        w = Watcher(self.rest, '100', '300')
+        _, cur = await w.poll({})
+        paths, call = [], self.rest.call
+        self.rest.call = lambda m, path, **k: (paths.append(path), call(m, path, **k))[1]
+        await w.poll(cur)
+        self.assertNotIn('/channels/400/messages', paths)
 
     async def test_new_thread_after_seed_is_read_whole(self):
         w = Watcher(self.rest, '100', '300')
