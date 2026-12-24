@@ -32,7 +32,7 @@ def split(files, suite):
 def main(root):
     git = subprocess.run(['git', '-C', root, 'status', '--porcelain', '-z', '--no-renames'], capture_output=True, text=True)
     if git.returncode:
-        print('run.sh: not a git repo, so no changed files; --only <glob> runs a test, --all every one')
+        print('run.sh: not a git repo, so no changed files; --only <test>... runs tests, --all every one')
         return
     paths = [e[3:] for e in git.stdout.split('\0') if e]
     files, dirs = [p for p in paths if not p.endswith('/')], [p for p in paths if p.endswith('/')]
@@ -45,7 +45,7 @@ def main(root):
         print(f'no test names: {" ".join(bare)}')
     if dirs:
         print(f'new folders, not looked into: {" ".join(dirs)}')
-    print('nothing was run. Yours: bash bin/tests/run.sh --only <test>; the night runs --all')
+    print('nothing was run. Yours: bash bin/tests/run.sh --only <test>... (side by side); the night runs --all')
 
 
 if __name__ == '__main__':

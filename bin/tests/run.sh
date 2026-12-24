@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the fleet tests you name in parallel (--only; --all for the night); bare, it lists the tests that name the files changed in git and runs nothing. Prints `ok|FAIL <file> <s>` per file and a `PASS|FAIL <ok>/<total> files in <s> s` summary.
-# usage: run.sh [-j N] [--only <glob> | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged]   (glob matches the path under ~/agents, e.g. 'bin/tests/pc-*' or '*dashboard*')
+# usage: run.sh [-j N] [--only <test>... | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged]
+#        <test>: a name (pc-status, test_office_api) or a glob on the path under ~/agents ('bin/tests/pc-*', '*dashboard*'); several run side by side
 #        --portable (or FLEET_FRESH=1) prints `SKIP host-only <file>` for files listed in host-only.txt or with a `# host-only` line in their first 5 lines; they count as ok.
 #        Every file gets lib/sudo-shim as `sudo` (logged, refused) unless a `# live-sudo` line sits in its first 5 lines.
 #        --skills (implied by --only 'skills/...') adds <skill>/tests/*.test.* as skills/<skill>/..., docker shimmed.
@@ -23,25 +24,32 @@ lock="${RUN_TESTS_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/fleet-suite.lock}"
 skill_dirs="${RUN_TESTS_SKILLS:-$HOME/.claude/skills:$root/skills}"
 # A fixture run.sh inside a test must resolve its own root, never this one (T505: nested full suites, load 248).
 unset RUN_TESTS_ROOT RUN_TESTS_LOCK RUN_TESTS_SKILLS
-jobs=8 only='*' all_files= tmo="${RUN_TESTS_TIMEOUT:-600}" wait=1 portable=${FLEET_FRESH:+1} skills= skipu=
+jobs=8 only=() all_files= tmo="${RUN_TESTS_TIMEOUT:-600}" wait=1 portable=${FLEET_FRESH:+1} skills= skipu=
 while (($#)); do
   case $1 in
     -j) jobs=${2:?-j needs N}; shift 2 ;;
-    --only) only=${2:?--only needs a glob}; shift 2 ;;
+    --only) : "${2:?--only needs a test}"; shift; while (($#)) && [[ $1 != -* ]]; do only+=("$1"); shift; done ;;
     --all) all_files=1; shift ;;
     --no-wait) wait=; shift ;;
     --portable) portable=1; shift ;;
     --skills) skills=1; shift ;;
     --skip-unchanged) skipu=1; shift ;;
-    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "run.sh: unknown argument $1 (usage: run.sh [-j N] [--only <glob> | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged])" >&2; exit 2 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "run.sh: unknown argument $1 (usage: run.sh [-j N] [--only <test>... | --all] [--no-wait] [--portable] [--skills] [--skip-unchanged])" >&2; exit 2 ;;
   esac
 done
-[[ $only == skills/* ]] && skills=1
-show=; [[ $only == '*' && -z $all_files ]] && show=1 skills=1
+[[ " ${only[*]}" == *" skills/"* ]] && skills=1
+show=; [[ -z ${only[*]} && -z $all_files ]] && show=1 skills=1
+# wanted <path>: named by --only, as a glob on the path or as the bare name of the file.
+wanted() {
+  ((${#only[@]})) || return 0
+  local o b=${1##*/}
+  for o in "${only[@]}"; do [[ $1 == $o || $b == "$o" || ${b%%.*} == "$o" ]] && return 0; done
+  return 1
+}
 
 # One full run at a time; --only runs and runs nested under the holder (fixture suites inside tests) skip the lock.
-if [[ $only == '*' && -z ${FLEET_SUITE_HOLDER:-} && -z $show ]]; then
+if [[ -z ${only[*]} && -z ${FLEET_SUITE_HOLDER:-} && -z $show ]]; then
   exec 8>>"$lock"
   if ! flock -n 8; then
     [[ -z $wait ]] && { echo "run.sh: suite lock held by $(<"$lock"); --no-wait" >&2; exit 75; }
@@ -72,7 +80,7 @@ list() {
   local f d rel rp s seen=$'\n' dirs
   for f in bin/tests/*.test.sh bin/tests/*.test.py hooks/*.test.py adapters/*/hooks/*.test.py \
            dashboard/tests/test_*.py dashboard/tests/test_*.js; do
-    [[ -f $f && $f == $only ]] || continue
+    [[ -f $f ]] && wanted "$f" || continue
     [[ -n $portable ]] && host_only "$f" "$f" && echo "$f" >>"$logs/hostonly"
     echo "$f"
   done
@@ -84,7 +92,7 @@ list() {
       rel=skills/${f#"$d"/} rp=$(realpath "$f")
       [[ $seen == *$'\n'"$rel"$'\n'* || $seen == *$'\n'"$rp"$'\n'* ]] && continue
       seen+=$rel$'\n'$rp$'\n'
-      [[ $rel == $only ]] || continue
+      wanted "$rel" || continue
       [[ -n $portable ]] && host_only "$rel" "$f" && echo "$rel" >>"$logs/hostonly"
       for s in "${SKILL_SKIP[@]}"; do
         [[ $rel == ${s%%$'\t'*} ]] && { echo "skip $rel (${s#*$'\t'})" >>"$logs/skips"; continue 2; }
@@ -211,6 +219,10 @@ export root tmo logs mem scoped runroot
 export -f run_one
 t0=$(date +%s)
 mapfile -t all < <(list)
+for o in "${only[@]}"; do
+  printf '%s\n' "${all[@]}" "$(cut -d' ' -f2 "$logs/skips" 2>/dev/null)" | (only=("$o"); while read -r f; do [[ -n $f ]] && wanted "$f" && exit 0; done; exit 1) ||
+    { echo "run.sh: no test '$o'" >&2; exit 2; }
+done
 [[ -f $logs/skips ]] && cat "$logs/skips"
 # Skill tests whose last run was green with >= SKIP_CPU_S CPU s: label -> "<date>T<time>\t<cpu_s>".
 declare -A green

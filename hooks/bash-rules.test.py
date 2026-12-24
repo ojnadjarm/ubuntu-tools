@@ -85,6 +85,10 @@ hint = [run("cat > a.mjs <<'E'\nconst b = await chromium.launch({});\nE", env=di
 check('page' in hint[0].get('additionalContext', '') and 'permissionDecision' not in hint[0] and hint[1] == {}, 'a browser script gets the `page` hint, once per session')
 nap = [run(c, env=dict(os.environ, XDG_RUNTIME_DIR=box))[1] for c in ('sleep 5; ls', 'sleep 300 & p=$!', 'cd /tmp; sleep 118; cat log', 'sleep 118')]
 check([bool(n) for n in nap] == [False, False, True, False] and 'wait-for' in nap[2].get('additionalContext', '') and 'permissionDecision' not in nap[2], 'a long blind sleep gets the `wait-for` hint, once per session')
+for c, want in (('cd ~/agents; bash bin/tests/a.test.sh', False), ('git commit -- bin/tests/a.test.sh bin/tests/b.test.sh', False), ('bash bin/tests/run.sh --only a b', False),
+                ('bash bin/tests/a.test.sh | tail -1; bash bin/tests/b.test.sh', True), ('for t in a b; do nice bash bin/tests/$t.test.sh; done', True)):
+    o = run(c, env=dict(os.environ, XDG_RUNTIME_DIR=tempfile.mkdtemp()))[1]
+    check(('run.sh --only' in o.get('additionalContext', '')) == want and 'permissionDecision' not in o, f'side-by-side hint {want}: {c}')
 rc, o = run(DENY[0][0], env=dict(os.environ, BASH_RULES='off'))
 check(rc == 0 and o == {}, 'kill switch BASH_RULES=off allows')
 log = os.path.join(tempfile.mkdtemp(), 'err.log')

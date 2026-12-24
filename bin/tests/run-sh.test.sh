@@ -23,6 +23,9 @@ is 'sudo is the stand-in, the caller env stays out' "$(grep -c '/run-tests\..*/s
 is 'the last result per file is kept' "$(cut -f1,3 "$A/state/test-timings.tsv" | tr '\t\n' ' ,')" 'bin/tests/fail.test.sh 1,bin/tests/hang.test.sh 124,bin/tests/pass.test.sh 0,bin/tests/sudo.test.sh 0,'
 out=$(go "$A" --only '*pass*'); is '--only runs one file' "$? $(tail -1 <<<"$out" | sed 's/ in .*//')" '0 PASS 1/1 files'
 
+out=$(go "$A" --only pass sudo.test.sh -j 2); is '--only takes several names' "$? $(tail -1 <<<"$out" | sed 's/ in .*//')" '0 PASS 2/2 files'
+out=$(go "$A" --only pass pas); is '  and a name that is no test is an error, nothing runs' "$? $out" "2 run.sh: no test 'pas'"
+
 exec 7>>"$RUN_TESTS_LOCK"; flock 7
 go "$A" --all --no-wait >/dev/null 7>&-; is 'a second full run --no-wait: rc 75' $? 75
 go "$A" --only '*pass*' >/dev/null 7>&-; is '--only does not wait for the full run' $? 0

@@ -5,7 +5,7 @@ import os, sys
 RAW = sys.stdin.buffer.read()
 if os.environ.get('BASH_RULES') == 'off' or not any(
         k in RAW for k in (b'systemctl', b'docker', b'pkill', b'killall', b'apt', b'antigravity', b'graph.private',
-                           b'--private', b'chat', b'commit', b'push', b'chromium', b'sleep')):
+                           b'--private', b'chat', b'commit', b'push', b'chromium', b'sleep', b'tests/')):
     sys.exit(0)
 
 import json, re
