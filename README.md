@@ -12,15 +12,15 @@ that wire it to whichever agent CLI is installed.
 | Path | What |
 |---|---|
 | `AGENTS.md`, `RUNNER.md` | the fleet contract; how an agent is built and run |
-| `bin/` | every CLI (table below); `bin/tests/` the selftests, `bin/guards/` the refused-order shims |
+| `bin/` | every command; `bin/tests/` the selftests, `bin/guards/` the refused-order shims |
 | `adapters/<agent>/` | what is specific to one agent CLI (`run`, `install`, `uninstall`, `README.md`) |
 | `units/` | systemd user units and timers `install.sh` installs |
 | `KB/` | toolbox, quirks, audit, runbooks, `guides/` (search with `guide <words>`) |
 | `<agent>/` | one persistent agent: `BRIEF.md` + `agent.env` (`hello/` is the template) |
 | `dashboard/` | the status page (`server.py`, `static/`, `tests/`) |
-| `eye-relay/` | machine-local links to the Dark Eye bridge install (`mcp-<brain>.json` for the orchestrator unit); the bridge itself is `~/the-dark-eye/bridge/relay` (`install.sh`) |
+| `eye-relay/` | links of the orchestrator unit to the Dark Eye bridge (retired) |
 | `kits/` | `explainer` (narrated learning-unit engine) and `cutaway` (its art-style kit), each with a starter |
-| `code-review/`, `improve/` | the fleet code review and its queue |
+| `code-review/` | the fleet code review |
 | `skills/`, `hooks/`, `lib/` | fleet skills, the audit hook, shared Python helpers |
 
 ## Install
@@ -57,8 +57,7 @@ default. `bin/env.sh` loads it, and variables already exported by the caller win
 The harness is `systemd --user` and `$HOME` throughout: each person clones it into their own
 home, runs `install.sh`, and gets their own `config.env`, their own ntfy topic and their own
 timers. Nothing is shared but the system prerequisites above. No instruction file names a
-person: `AGENTS.md` §0 defines *the user* (whoever is talking to the agent) and *the owner*
-(whose `config.env` this install belongs to, and where `notify-owner` pushes).
+person: *the owner* is whoever the `config.env` belongs to, and `notify-owner` pushes to him.
 
 ## Adapters
 
@@ -75,19 +74,8 @@ is the only place that knows an adapter exists; `agent-run` and the units are ag
 
 ## Commands
 
-`pc <verb>` runs `bin/pc-<verb>`; `pc help` lists the verbs and `KB/pc-cli.md` documents them. The rest:
-
-| Area | Commands |
-|---|---|
-| Agents and runner | `harness`, `agent-run`, `agent-exec`, `agent-now`, `agent-enable`, `agent-disable`, `agents-status`, `agents-log`, `agents-stop`, `agents-start`, `notify-owner`, `wait-for` |
-| Orchestrator | `orchestrator-handover`, `orbit-hook`, `plan-usage`, `plan-publish` |
-| Health and care | `sentinel-check`, `sentinel-runaway`, `sentinel-waits`, `maintenance-run`, `power-profile-auto`, `machine-inventory`, `moodle-envs`, `moodle-keep`, `moodle-login-check` |
-| Knowledge | `guide`, `code-review`, `code-review-sandbox`, `code-review-netproxy`, `ctxrot` |
-| Voice and Eye | `voice-progress` (the Eye bridge CLIs `eye-relay`, `eye-channel`, `eye-channel-accept`, `eye-tap`, `eye-latency` come from `~/the-dark-eye/bridge/relay/install.sh`) |
-| Sites and lessons | `drop-link`, `sites`, `ailearning-ci-daily`, `playwright-mcp` |
-| Skill links (untracked) | `new-lesson`, `lesson-board`, `invoice`, `finance-month`: symlinks into `~/.claude/skills/<skill>/scripts/` |
-
-Each command's first comment line (or `--help`) says what it does.
+`pc <verb>` runs `bin/pc-<verb>`; `pc help` lists the verbs and `KB/pc-cli.md` documents them. Every other command has its line in
+`KB/toolbox.md`, and `--help` for the usage.
 
 ## Running agents
 
@@ -100,11 +88,9 @@ Runner mechanics: `RUNNER.md`.
   re-enables the roster in `KB/orchestrator.md`. The interactive tmux session (`$ORCHESTRATOR_TMUX_SESSION`, `claude`
   by default) is never touched.
 - A persistent agent runs headless from a systemd user timer via `~/agents/bin/agent-run`, working directory
-  `~/agents/<name>/`, instructions in its `BRIEF.md`, scratch files in `state/`. It ends every run by overwriting
-  `REPORT.md` with at most 5 lines (what it did, what it found, what needs the owner); the runner prepends the run
-  metadata.
+  `~/agents/<name>/`, instructions in its `BRIEF.md`, scratch files in `state/`. It ends every run by writing
+  `REPORT.md` (what it did, what it found, what needs the owner); the runner puts the run metadata on top.
 - `AGENTS.md` is the whole contract.
-- Known gaps: T11 (RDP screen sharing) is skipped by owner decision.
 
 ## Updating the repo
 

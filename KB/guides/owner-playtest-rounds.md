@@ -3,15 +3,14 @@ Words: playtest, flaws, feedback round
 
 Not for automated test findings: those go straight to a fix ticket, unasked.
 
-1. A live build at his https link, a version bump per fix, a fresh test account per round.
-2. One `research/<date>/playtest/FLAWS<n>.md` per round, one numbered item per message: his words marked *copy* or *intent*, still `<n>.png` beside it, your notes as "(Orchestrator note, not from the owner: …)".
-3. Close the list only on his word; late add-ons are sub-items (9b) for the lane that owns the area.
-4. Lanes by file area, spawned the same hour, each claiming its folders.
-5. Fix the class, not the instance; check it on the kinds it touches.
-6. He audits visual glitches; agents audit what text and code can check (sounds, static things that should move, placement).
-7. One line per lane on handback: commit, version, the count that went to 0.
+1. A live build at his https link, a new version per fix.
+2. One `FLAWS<n>.md` per round in the ticket's research folder: one numbered item per message, his words as he said them, a still beside it, your
+   own notes marked as yours.
+3. Lanes by file area, started the same hour. Look for the cause: the same flaw usually sits in more places than the one he saw.
+4. He judges how it looks; agents check what text and code can check (sounds, placement, things that should move).
+5. An item closes on his word. Tell him per lane: version, and what is fixed.
 
-- A validator built from one report covers only that pair: flicker came back 3 times on 3 surface pairs. Audit every kind pair the first time.
+- Flicker came back 3 times on 3 other pairs of surfaces, because only the reported pair was fixed.
 - Asking permission to fix what a test found cost a 6-hour gap ("why did yoy ask me for permission to fix them?").
 - "Now yes I like" (touch + PC) was recorded as approval of the world look ("Where did I said i approved the World look?"): read a verdict back with the object's name.
 - A mockup without options was rejected outright: a new surface gets 3 options or a read-back of the direction first.

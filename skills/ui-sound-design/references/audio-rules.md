@@ -29,7 +29,3 @@ rest by reading.
 | Notification | 0 | FM bell; filter rarely needed |
 | Whoosh | - | noise + filter frequency sweep |
 | Pop | 0 | rapid pitch drop, sine |
-
-## Review output
-One line per finding: `file:line — [rule-id] description`; then pass/fail counts per priority; then the fixed code,
-grouped by file.
