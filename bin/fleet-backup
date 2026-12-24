@@ -102,7 +102,7 @@ tier1() {
   local p d f
   for p in "$HOME/finance" "$HOME/invoices" "$HOME/.config/pc-harness" "$HARNESS_HOME/state" "$CLAIMS_SNAP" \
            "$AGENT_WORK/history.md" "$AGENT_WORK/README.md" "$AGENT_WORK/briefs" "$AGENT_WORK/decisions" "$AGENT_WORK/owner" \
-           "$MEMORY_HOME" "$HARNESS_HOME"/po-*/{BRIEF.md,agent.env,state/*.md}; do
+           "$MEMORY_HOME" "$HARNESS_HOME/discord-liaison/projects.json" "$HARNESS_HOME"/po-*/{BRIEF.md,agent.env,state/*.md}; do
     [ -e "$p" ] && printf '%s\n' "$p"
   done
   [ -d "$CLAUDE" ] && kids "$CLAUDE" | grep -vxF "$CLAUDE/projects"

@@ -257,6 +257,8 @@ class TestPO(Base):
             self.assertEqual(f.read(), f'image over LIAISON_UPLOAD_MAX (32 bytes): {shot}\n')
 
 
+@unittest.skipUnless(os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'projects.json')),
+                     "git-ignored: this machine's own registry")
 class TestRealRegistry(unittest.TestCase):
     def test_every_po_has_a_seat_and_folder_and_every_project_a_manager(self):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

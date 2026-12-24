@@ -45,6 +45,7 @@ echo esc >"$H/agent-work/discord-liaison/escalations/e.md"
 mkdir -p "$H/memory/core" "$H/memory/domains/fin"; echo card >"$H/memory/core/CORE.md"; echo priv >"$H/memory/domains/fin/DOMAIN.md"
 # T2959: a project manager's brief and state pages are git-ignored, so the backup is their only copy.
 mkdir -p "$H/agents/po-fx/state/work"; echo brief >"$H/agents/po-fx/BRIEF.md"; echo runs >"$H/agents/po-fx/state/RUNS.md"; echo big >"$H/agents/po-fx/state/work/w.bin"
+mkdir -p "$H/agents/discord-liaison"; echo '{}' >"$H/agents/discord-liaison/projects.json"
 echo mem >"$H/.claude/projects/-p1/memory/m.md"; echo '{}' >"$H/.claude/projects/-p1/s1.jsonl"; echo '{}' >"$H/.claude/settings.json"
 echo SECRET >"$H/moodle-envs/secretproj/x"; echo SECRET >"$H/.claude/projects/${H//[\/.]/-}-moodle-envs-secretproj/s.jsonl"
 # T2440: Moodle dumps left in $FLEET_BACKUPS_DIR and the old folder are never backed up (throwaway test sites).
@@ -118,6 +119,7 @@ ok "tier1: finance, memory, settings" 'grep -q "/finance/a.bin$" "$WORK/ls" && g
 ok "T2440: no Moodle dump, new or old folder" '! grep -q "\.sql\.gz$" "$WORK/ls"'
 ok "tier1: the memory store \$MEMORY_HOME, private pages included" 'grep -q "^$H/memory/core/CORE.md$" "$WORK/ls" && grep -q "^$H/memory/domains/fin/DOMAIN.md$" "$WORK/ls"'
 ok "tier1: a project manager's brief and state pages, not its work files" 'grep -q "^$H/agents/po-fx/BRIEF.md$" "$WORK/ls" && grep -q "^$H/agents/po-fx/state/RUNS.md$" "$WORK/ls" && ! grep -q "w.bin" "$WORK/ls"'
+ok "tier1: the Discord project registry" 'grep -q "^$H/agents/discord-liaison/projects.json$" "$WORK/ls"'
 ok "tier1: claims snapshots from \$CLAIMS_SNAP" 'grep -q "/agent-work/claims-snap/T9/manifest.tsv$" "$WORK/ls"'
 ok "tier2: research ticket and transcript in" 'grep -q "/T1/n.md$" "$WORK/ls" && grep -q "/-p1/s1.jsonl$" "$WORK/ls"'
 ok "tier2: liaison jobs one entry each (small job in, big job skipped alone)" 'grep -q "/discord-liaison/jobs/j1/job.json$" "$WORK/ls" && grep -q "/discord-liaison/escalations/e.md$" "$WORK/ls" && grep -qx "$H/agent-work/discord-liaison/jobs/j2" "$H/agents/state/fleet-backup/last-skipped.txt"'

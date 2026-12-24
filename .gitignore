@@ -82,8 +82,9 @@ portfolio/incoming/
 /discord-bot/runner-state/
 /discord-bot/work/
 
-# Project managers made by po-new: they name projects and people, and this repo is public. fleet-backup keeps them.
+# Project managers made by po-new and the Discord project registry: they name projects and people, and this repo is public. fleet-backup keeps them.
 /po-*/
 !/po-template/
+/discord-liaison/projects.json
 hacienda/BRIEF.md
 hacienda/bank/

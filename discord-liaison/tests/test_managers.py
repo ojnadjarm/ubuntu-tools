@@ -304,7 +304,10 @@ class TestLanguage(unittest.TestCase):
                 text = ' '.join(f.read().split())
             self.assertIn(LANGUAGE_RULE, text, rel)
             self.assertNotIn('Spanish only', text, rel)
-        for p in Registry(os.path.join(AGENTS, 'discord-liaison', 'projects.json')).projects.values():
+        reg = os.path.join(AGENTS, 'discord-liaison', 'projects.json')
+        if not os.path.exists(reg):  # git-ignored: this machine's own
+            return
+        for p in Registry(reg).projects.values():
             self.assertIn(LANGUAGE_RULE, p['rules']['language'], p['id'])
 
 
