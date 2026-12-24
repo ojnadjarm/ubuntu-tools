@@ -19,6 +19,7 @@ EOF
 
 [ "${1:-}" = -h ] || [ "${1:-}" = --help ] && { usage; exit 0; }
 allow=0; [ "${1:-}" = --allow-intermediates ] && { allow=1; shift; }
+[ -e "${1:-}" ] || [ -z "${1:-}" ] || [ ! -e "$DROP/$1" ] || set -- "$DROP/$1"
 [ -e "${1:-}" ] || { usage >&2; exit 2; }
 src=$(readlink -f "$1"); drop=$(readlink -f "$DROP")
 for priv in "${FINANCE_HOME:-$HOME/finance}" "${INVOICE_HOME:-$HOME/invoices}"; do

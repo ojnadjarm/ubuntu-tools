@@ -19,6 +19,8 @@ out=$("$BIN/drop-link" "$T/src/site" t99); rc=$?
 ev "folder: trailing-slash link answers" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/site/" ]'
 out=$("$BIN/drop-link" "$T/drop/t99/site/index.html"); rc=$?
 ev "index.html already in drop: folder link, no copy" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/site/" ]'
+out=$("$BIN/drop-link" t99/site); rc=$?
+ev "a path inside the drop folder, from anywhere: its link" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/site/" ]'
 out=$("$BIN/drop-link" "$T/src/page.html" t99 2>/dev/null); rc=$?
 ev "other .html: direct page link" '[ $rc = 0 ] && [ "$out" = "$DROP_URL/t99/page.html" ]'
 mkdir -p "$T/src/two pics" "$T/drop/new"; echo p > "$T/src/two pics/a.png"; echo d > "$T/drop/new/drop"

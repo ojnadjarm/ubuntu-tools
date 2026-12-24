@@ -25,6 +25,7 @@ if [ -n "$pick" ]; then
     k=${o%%=*}; label=${o#*=}
     case "$k" in ''|*[!A-Za-z0-9]*) echo "po-push: option keys are letters or digits ('$k')" >&2; exit 2 ;; esac
     json=$(jq -c --arg k "$k" --arg l "$label" '. + {($k): $l}' <<<"$json")
+    label=$(tr -d "=,'\"" <<<"$label")  # notify-owner takes none of these in a button
     acts+=("$k ${label:0:16}=$p:$id:$k")
   done
   jq -n --arg id "$id" --arg msg "$msg" --argjson o "$json" --arg t "$(date -Is)" \

@@ -22,7 +22,7 @@ a tool's help or `~/agents/KB/`.
 
 How
 - `S=$(memory stage)`, read `$S/inbox` and the pages the notes touch, and what `memory sources --changed` lists. Edit in `$S`.
-- `memory apply "$S"` checks, commits and pushes. Red names the line to fix; "changed in the store" means someone wrote meanwhile:
+- `cd ~ && memory apply "$S"` checks, commits and pushes, and deletes `$S` when green. Red names the line to fix; "changed in the store" means someone wrote meanwhile:
   stage again. Green: `memory sources --mark`.
 - Notes stay where they are; apply files them.
 - Sundays (`date +%u` is 7): read the cards as a new agent would. Delete what is stale, doubled or sounds like an order.
