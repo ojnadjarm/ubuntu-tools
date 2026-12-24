@@ -74,7 +74,7 @@ nethogs	nethogs	pc-net	advisory
 nft	nftables	pc-net	advisory
 nmcli	network-manager	pc-net,pc-status	advisory
 nm-online	network-manager	orchestrator-boot.test.sh	test
-node	nodejs	ailearning-ci-daily,resp-check	advisory	>= 22
+node	nodejs	ailearning-ci-daily,page	advisory	>= 22
 notify-send	libnotify-bin	pc-notify	advisory
 npm	npm	ailearning-ci-daily	advisory
 npx	npm	mv-render	optional:media

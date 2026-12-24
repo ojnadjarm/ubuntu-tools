@@ -8,7 +8,7 @@ What exists, so nobody builds it twice. `pc explain <thing>` and `guide <words>`
 - Finding things on screen, in order: `pc see`/`pc tree` → `pc a11y-click` → `pc win` → `pc click-text`/`pc find`
   (OCR) → coordinates off a screenshot; a non-GUI route (`gsettings`, `gdbus`, `wpctl`, `pactl`, `playerctl`, `nmcli`,
   the app's CLI) before any of them.
-- A web page shot or layout check: `resp-check <url|file> --sheet out.jpg` (headless, muted); a script of your own:
+- A web page: `page` shoots it, checks its layout or runs your steps, at every size at once; a long script of your own:
   `pc explain browser` (the global `playwright-core` + the headless shell), never `playwright install`.
 
 ## Commands in `~/agents/bin`
@@ -39,7 +39,7 @@ Him, the managers, Discord:
 
 Web, media, lessons:
 - `drop-link` — a checked https link for him; `plan-publish` — a page on the dashboard; `sites` — the local copy of his public sites.
-- `resp-check` — a page at five widths, PASS or FAIL; `playwright-mcp` — the browser behind /browser.
+- `page` — a web page on phone and PC at once: layout PASS or FAIL, your own clicks and checks, one joined picture; `playwright-mcp` — the browser behind /browser.
 - `concept-img`, `genai` — an AI concept image, only when someone asked for one; `glb-info` — what is inside a 3D file.
 - `film-scaffold`, `film` — the steps of a film in a code-art style; `new-lesson`, `lesson-board` — ailearning lessons.
 - `voice-progress` — his pronunciation drill; `ctxrot` — the context-rot curve (/context-rot).

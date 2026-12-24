@@ -79,9 +79,12 @@ for cmd, act, tool in PRIVATE:
     got = o.get('permissionDecision') or ('warn' if o.get('additionalContext') else None)
     text = o.get('permissionDecisionReason', '') + o.get('additionalContext', '')
     check(rc == 0 and got == act and tool in text, f'private path {act or "allow"} names `{tool}`: {cmd}')
+import tempfile
+box = tempfile.mkdtemp()
+hint = [run("cat > a.mjs <<'E'\nconst b = await chromium.launch({});\nE", env=dict(os.environ, XDG_RUNTIME_DIR=box))[1] for _ in range(2)]
+check('page' in hint[0].get('additionalContext', '') and 'permissionDecision' not in hint[0] and hint[1] == {}, 'a browser script gets the `page` hint, once per session')
 rc, o = run(DENY[0][0], env=dict(os.environ, BASH_RULES='off'))
 check(rc == 0 and o == {}, 'kill switch BASH_RULES=off allows')
-import tempfile
 log = os.path.join(tempfile.mkdtemp(), 'err.log')
 p = subprocess.run([HOOK], input='{not json killall', capture_output=True, text=True, env=dict(os.environ, BASH_RULES_LOG=log))
 check(p.returncode == 0 and p.stdout == '' and len(open(log).read().splitlines()) == 1, 'bad input fails open, logs one line')

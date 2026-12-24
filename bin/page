@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// page — open a web page headless on the GPU at several sizes at once: check the layout, or run your few lines of Playwright, and get one picture.
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const HELP = `usage: page <url|port|file|dir> [-s 390x844,1440x900] [--sheet out.jpg] [--tol px]         layout check
+       page <url|port|file|dir> [-s ...] [-o outdir] [options] - <<'E'  ...your lines...  E     your own steps
+Every size runs at the same time, each in a clean browser context; nothing to launch, serve, wait for or close.
+Layout check (default sizes 400,768,1366,1920,2560): a row per width, FAIL = h-scroll, or left and right margins differ by > --tol (2 px).
+Your steps (default sizes 390x844,1440x900): the body of an async function, run once per size after the page has settled. In scope:
+  p page, c context, b browser, w, h, size, fs    await shot('name'[, screenshot options])    ok('what', condition[, detail])
+  log(...)    await box('css') {x,y,width,height}|null    await settle()  fonts, pictures and DOM quiet: use it instead of a sleep
+  Page errors, console errors and failed requests are printed; all shots land in outdir and, joined, in outdir/sheet.jpg: read that one.
+options: -s, --widths   sizes, W or WxH; under 500 wide is a phone (touch, 2x)
+         -e CODE        your steps as an argument instead of stdin
+         --wait CSS     the page is ready when this shows (60 s), before your steps
+         --init CODE    runs in the page before its own scripts (localStorage, stubs)
+         --serve DIR    serve DIR on a free port; the target is then a path: '/index.html?x=1#/y'
+         -H 'K: V'      request header, repeatable       --cpu   draw without the GPU
+exit 0 passes · 1 an ok() or a width fails, a page error, or your steps throw · 2 usage or the page does not load`;
+
+const die = (m) => { console.error(m); process.exit(2); };
+const a = process.argv.slice(2), o = { headers: {}, tol: 2 };
+for (let x; (x = a.shift()) !== undefined;) {
+  const val = () => a.length ? a.shift() : die(HELP);
+  if (x === '-h' || x === '--help') { console.log(HELP); process.exit(0); }
+  else if (x === '-s' || x === '--widths') o.sizes = val();
+  else if (x === '--sheet') o.sheet = path.resolve(val());
+  else if (x === '--tol') o.tol = Number(val());
+  else if (x === '-o') o.out = path.resolve(val());
+  else if (x === '-e') o.code = val();
+  else if (x === '-') o.code = readFileSync(0, 'utf8');
+  else if (x === '--wait') o.wait = val();
+  else if (x === '--init') o.init = val();
+  else if (x === '--serve') o.serve = val();
+  else if (x === '-H') { const [, k, v] = val().match(/^([^:]+):\s*(.*)$/) ?? die(HELP); o.headers[k] = v; }
+  else if (x === '--cpu') o.cpu = true;
+  else if (x.startsWith('-') || o.target) die(HELP);
+  else o.target = x;
+}
+const HEIGHTS = { 390: 844, 400: 860, 768: 1024, 1366: 768, 1440: 900, 1920: 1080, 2560: 1440 };
+const sizes = (o.sizes ?? (o.code === undefined ? '400,768,1366,1920,2560' : '390,1440')).split(',').map((s) => {
+  const m = s.match(/^(\d+)(?:x(\d+))?$/) ?? die(HELP), w = Number(m[1]);
+  return { size: s, w, h: Number(m[2] ?? HEIGHTS[w] ?? Math.max(720, Math.round(w * 9 / 16))) };
+});
+if (!o.target || !(o.tol >= 0)) die(HELP);
+
+const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg',
+  webp: 'image/webp', woff2: 'font/woff2', wasm: 'application/wasm', mp3: 'audio/mpeg', mp4: 'video/mp4', webmanifest: 'application/manifest+json' };
+async function serve(dir) {
+  const root = realpathSync(dir), srv = createServer((q, r) => {
+    let f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
+    if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, 'index.html');
+    if (!existsSync(f) || !realpathSync(f).startsWith(root)) return r.writeHead(404).end();
+    r.writeHead(200, { 'content-type': TYPES[path.extname(f).slice(1)] ?? 'application/octet-stream' }).end(readFileSync(f));
+  });
+  await new Promise((k) => srv.listen(0, '127.0.0.1', k));
+  srv.unref();
+  return `http://127.0.0.1:${srv.address().port}`;
+}
+async function address(t) {
+  if (o.serve) return await serve(o.serve) + (t.startsWith('/') ? t : `/${t}`);
+  if (/^\d+(\/|$)/.test(t) && !existsSync(t)) return `http://127.0.0.1:${t}`;
+  if (/^[a-z]+:/.test(t)) return t;
+  const [, file, rest] = t.match(/^([^?#]*)(.*)$/);
+  if (!existsSync(file)) die(`page: no such file: ${file}`);
+  return statSync(file).isDirectory() ? `${await serve(file)}/${rest}` : `file://${realpathSync(file)}${rest}`;
+}
+
+function loadPlaywright() {
+  const lib = path.join(path.dirname(process.execPath), '..', 'lib', 'node_modules');
+  const dirs = [process.env.RESP_CHECK_PW, path.join(lib, '@playwright/mcp/node_modules/playwright-core'), path.join(lib, 'playwright-core')].filter(Boolean);
+  const dir = dirs.find((d) => existsSync(path.join(d, 'package.json'))) ?? die(`page: playwright-core not found (tried ${dirs.join(', ')}); set RESP_CHECK_PW`);
+  return createRequire(path.join(dir, 'package.json'))(dir);
+}
+
+// Runs in the page: scroll width plus the left/right margins of the content (blocks holding text, media, painted boxes).
+function measure() {
+  const de = document.documentElement, vw = de.clientWidth;
+  const scrollW = Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0);
+  const MEDIA = new Set(['IMG', 'SVG', 'VIDEO', 'CANVAS', 'IFRAME', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'PICTURE', 'OBJECT', 'EMBED']);
+  let L = Infinity, R = -Infinity;
+  const add = el => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.right <= 0 || r.left >= scrollW) return;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.opacity === '0') return;
+    L = Math.min(L, Math.max(0, r.left)); R = Math.max(R, r.right);
+  };
+  const block = n => { let e = n.parentElement; while (e && e !== document.body && getComputedStyle(e).display.startsWith('inline')) e = e.parentElement; return e; };
+  const seen = new Set();
+  const tw = document.createTreeWalker(document.body || de, NodeFilter.SHOW_TEXT);
+  for (let t; (t = tw.nextNode());) {
+    if (!t.data.trim()) continue;
+    const b = block(t);
+    if (b && !seen.has(b)) { seen.add(b); add(b); }
+  }
+  for (const el of (document.body || de).querySelectorAll('*')) {
+    if (seen.has(el)) continue;
+    const cs = getComputedStyle(el);
+    const painted = cs.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) ||
+      ['Top', 'Right', 'Bottom', 'Left'].some(s => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== 'none');
+    if (painted || MEDIA.has(el.tagName.toUpperCase())) add(el);
+  }
+  if (L === Infinity) { L = 0; R = vw; }
+  return { vw, scrollW, left: Math.round(L), right: Math.round(vw - R) };
+}
+
+// Resolves once fonts and pictures are in and the DOM has been still for 150 ms (3 s at most: a page may never stop).
+const quiet = () => new Promise((done) => {
+  let t; const end = () => { mo.disconnect(); requestAnimationFrame(() => requestAnimationFrame(done)); };
+  const again = () => { clearTimeout(t); t = setTimeout(end, 150); }, mo = new MutationObserver(again);
+  mo.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  setTimeout(end, 3000);
+  Promise.all([document.fonts?.ready, ...[...document.images].filter((i) => !i.complete && i.loading !== 'lazy').map((i) => i.decode().catch(() => 0))]).then(again);
+});
+
+/** Joins the shots in rows of one height into a JPEG no larger than max bytes. */
+async function contactSheet(browser, shots, out, { height, width, max }) {
+  const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width, height: 200 } });
+  for (let k = 1; k > 0.3; k -= 0.15) {
+    const cells = shots.map((s) => `<figure><figcaption>${s.label}</figcaption><img style="height:${Math.round(height * k)}px" src="data:image/${s.type};base64,${s.buf.toString('base64')}"></figure>`).join('');
+    await page.setContent(`<style>body{margin:0;padding:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;width:max-content;max-width:${width - 8}px;background:#222;font:600 14px sans-serif;color:#eee}
+      figure{margin:0}img{display:block;max-width:${width - 8}px;object-fit:contain;object-position:0 0}figcaption{padding:2px 0 4px}</style>${cells}`, { waitUntil: 'load' });
+    const buf = await page.locator('body').screenshot({ type: 'jpeg', quality: 80 });
+    if (buf.length <= max) { writeFileSync(out, buf); return buf.length; }
+  }
+  throw new Error(`contact sheet stays above ${max} bytes`);
+}
+
+const { chromium } = loadPlaywright(), url = await address(o.target);
+const args = ['--mute-audio', ...(o.cpu ? [] : ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'])];
+const browser = await chromium.launch({ headless: true, args, ...(process.env.RESP_CHECK_BROWSER ? { executablePath: process.env.RESP_CHECK_BROWSER } : {}) });
+const one = (e) => String(e?.message ?? e).split('\n').slice(0, 3).join(' ').slice(0, 400);
+let rc = 0;
+
+/** A settled page at one size; say() gets its errors. */
+async function open({ w, h }, say) {
+  const phone = w < 500 && o.code !== undefined;
+  const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, extraHTTPHeaders: o.headers });
+  c.setDefaultTimeout(10000);
+  // A locked pointer floods a headless page with phantom mouse moves (T2733).
+  await c.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('off in a headless page', 'NotSupportedError')); });
+  if (o.init) await c.addInitScript(o.init);
+  const p = await c.newPage();
+  p.on('pageerror', (e) => { say(`PAGE ERROR ${one(e)}`); if (o.code !== undefined) rc ||= 1; });
+  p.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && say(`console: ${m.text().slice(0, 300)}`));
+  p.on('response', (r) => r.status() >= 400 && say(`${r.status()} ${r.url().slice(0, 200)}`));
+  try {
+    await p.goto(url, { waitUntil: 'load', timeout: 60000 });
+    if (o.wait) await p.waitForSelector(o.wait, { timeout: 60000 });
+    await p.evaluate(quiet);
+  } catch (e) { throw Object.assign(new Error(`page: did not load at ${w}: ${one(e)}`), { load: true }); }
+  return { c, p };
+}
+
+/** The layout row of one size. */
+async function check(s, say) {
+  const { c, p } = await open(s, say), m = await p.evaluate(measure);
+  const why = [m.scrollW > m.vw && 'h-scroll', Math.abs(m.left - m.right) > o.tol && 'margins'].filter(Boolean), result = why.length ? 'FAIL' : 'PASS';
+  if (why.length) rc ||= 1;
+  say([s.w, m.vw, m.scrollW, m.scrollW > m.vw ? 'yes' : 'no', m.left, m.right].map((v, i) => String(v).padEnd([7, 7, 9, 10, 7, 7][i])).join('') + result + (why.length ? ` ${why.join(',')}` : ''));
+  const shots = o.sheet ? [{ label: `${s.w} ${result}`, type: 'jpeg', buf: await p.screenshot({ type: 'jpeg', quality: 70 }) }] : [];
+  await c.close();
+  return shots;
+}
+
+/** The caller's steps at one size. */
+async function steps(s, say) {
+  const { c, p } = await open(s, say), shots = [];
+  const api = { p, c, b: browser, w: s.w, h: s.h, size: s.size, fs: await import('node:fs'), log: (...x) => say(x.map((v) => typeof v === 'string' ? v : JSON.stringify(v)).join(' ')),
+    settle: () => p.evaluate(quiet), box: (q) => p.locator(q).first().boundingBox({ timeout: 1000 }).catch(() => null),
+    ok: (what, cond, d) => { if (!cond) rc ||= 1; say(`${cond ? 'ok  ' : 'FAIL'} ${what}${d === undefined ? '' : ` ${JSON.stringify(d)}`}`); },
+    shot: async (name, opt = {}) => { const f = path.join(o.out, `${name}-${s.size}.png`); shots.push({ label: `${name} ${s.size}`, type: 'png', buf: await p.screenshot({ ...opt, path: f }) }); } };
+  try {
+    await new (async () => {}).constructor(...Object.keys(api), o.code)(...Object.values(api));
+  } catch (e) {
+    rc ||= 1; say(`THROWN ${one(e)}`);
+    await api.shot('thrown').catch(() => 0);
+  }
+  await c.close();
+  return shots;
+}
+
+try {
+  const mine = o.code !== undefined;
+  if (mine) { o.out ??= mkdtempSync(path.join(os.tmpdir(), 'page-')); mkdirSync(o.out, { recursive: true }); }
+  else console.log(`page ${url}\nwidth  vw     scrollW  h-scroll  left   right  result`);
+  const got = [], todo = sizes.map((s, i) => [s, i]);
+  const lane = async () => {
+    for (let job; (job = todo.shift());) {
+      const [s, i] = job, lines = [];
+      got[i] = { lines, shots: [] };
+      try { got[i].shots = await (mine ? steps : check)(s, (l) => lines.push(mine ? `${s.size.padEnd(9)} ${l}` : l)); }
+      catch (e) { if (!e.load) throw e; rc = 2; lines.push(e.message); }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, lane));
+  for (const g of got) for (const l of g.lines) (l.startsWith('page: ') ? console.error : console.log)(l);
+  const shots = got.flatMap((g) => g.shots);
+  if (mine && shots.length) {
+    const f = path.join(o.out, 'sheet.jpg');
+    await contactSheet(browser, shots, f, { height: shots.length > 6 ? 420 : 640, width: 1800, max: 900 * 1024 });
+    console.log(`${shots.length} shots, joined: ${f}`);
+  } else if (!mine && rc !== 2) {
+    const bad = got.filter((g) => g.lines.some((l) => / FAIL/.test(l))).length;
+    console.log(`${bad ? 'FAIL' : 'PASS'} ${sizes.length - bad}/${sizes.length} widths`);
+    if (o.sheet) console.log(`sheet ${o.sheet} ${await contactSheet(browser, shots, o.sheet, { height: 340, width: 1800, max: 200 * 1024 })} bytes`);
+  }
+} finally { await browser.close(); }
+process.exit(rc);

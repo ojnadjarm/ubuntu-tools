@@ -41,7 +41,7 @@ if [ "$QUERY" = browser ]; then
   cat <<EOF
 playwright-core: $pw
 headless shell: $shell
-A page shot or layout check: resp-check <url|file> --sheet out.jpg. Never \`playwright install\`: it fails on this Ubuntu below Playwright 1.61.
+A page shot, a layout check or a few steps: page --help, no script needed. Never \`playwright install\`: it fails on this Ubuntu below Playwright 1.61.
 
 Node (script.mjs):
   import { createRequire } from 'node:module';

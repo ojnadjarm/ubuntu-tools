@@ -5,7 +5,7 @@ import os, sys
 RAW = sys.stdin.buffer.read()
 if os.environ.get('BASH_RULES') == 'off' or not any(
         k in RAW for k in (b'systemctl', b'docker', b'pkill', b'killall', b'apt', b'antigravity', b'graph.private',
-                           b'--private', b'chat', b'commit', b'push')):
+                           b'--private', b'chat', b'commit', b'push', b'chromium')):
     sys.exit(0)
 
 import json, re
@@ -38,12 +38,21 @@ def rules():
     return [(i, w, q, a, re.compile(r.replace('{C}', C)), m) for i, w, q, a, r, m in rows]
 
 
-def decide(cmd, worker, cwd):
-    """('deny'|'warn', [messages]) for cmd, or (None, []); worker: a sub-agent runs it."""
+def first(rule, who):
+    """True once per rule and session or sub-agent: a hint is said once."""
+    try:
+        os.close(os.open(os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', f'bash-hint-{rule}-{who}'), os.O_CREAT | os.O_EXCL))
+        return True
+    except OSError:
+        return False
+
+
+def decide(cmd, worker, cwd, who=''):
+    """('deny'|'warn', [messages]) for cmd, or (None, []); worker: a sub-agent runs it; who: the session or sub-agent id."""
     text = script(cmd)
     bare = re.sub(QUOTED, "''", text)
     hits = [(a, f'bash-rules {i} (T2380): {m}') for i, w, q, a, rx, m in rules()
-            if (w == 'any' or worker) and rx.search(text if q == 'yes' else bare)]
+            if (w == 'any' or worker) and rx.search(cmd if q == 'raw' else text if q == 'yes' else bare) and (a != 'hint' or first(i, who))]
     if 'git' in cmd and ('commit' in cmd or 'push' in cmd):
         sys.path.insert(0, HERE)
         from work_repo_git import work_repo_git
@@ -58,7 +67,7 @@ def decide(cmd, worker, cwd):
 try:
     d = json.loads(RAW)
     cmd = str((d.get('tool_input') or {}).get('command', '')) if d.get('tool_name') == 'Bash' else ''
-    act, msgs = decide(cmd, bool(d.get('agent_id')), d.get('cwd')) if cmd else (None, [])
+    act, msgs = decide(cmd, bool(d.get('agent_id')), d.get('cwd'), re.sub(r'\W', '', str(d.get('agent_id') or d.get('session_id') or ''))) if cmd else (None, [])
     if act == 'deny':
         out = {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
                'permissionDecisionReason': '\n'.join(msgs) + '\nKill switch: BASH_RULES=off.'}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# resp-check fixture suite: local file:// pages in a temp dir (fluid, 1500 px fixed, left-aligned, noise), no network.
+# page fixture suite: local file:// pages in a temp dir (fluid, 1500 px fixed, left-aligned, noise), no network.
 set -uo pipefail
 BIN=$(dirname "$(readlink -f "$0")")/..
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -15,20 +15,20 @@ echo "$head main{max-width:600px;padding:0 16px}</style><main><h1>Left</h1><p>Le
 echo "$head</style><canvas id=c style=\"width:100%;height:100vh;display:block\"></canvas><script>const c=document.getElementById('c');c.width=innerWidth;c.height=innerHeight;
 const x=c.getContext('2d'),d=x.createImageData(c.width,c.height);for(let i=0;i<d.data.length;i++)d.data[i]=i%4==3?255:Math.random()*256;x.putImageData(d,0,0)</script>" >"$T/noise.html"
 
-"$BIN/resp-check" --help >/dev/null; rc=$?
+"$BIN/page" --help >/dev/null; rc=$?
 ok "--help exits 0" '[ $rc = 0 ]'
-"$BIN/resp-check" >/dev/null 2>&1; rc=$?
+"$BIN/page" >/dev/null 2>&1; rc=$?
 ok "no url exits 2" '[ $rc = 2 ]'
-"$BIN/resp-check" "$T/missing.html" >/dev/null 2>&1; rc=$?
+"$BIN/page" "$T/missing.html" >/dev/null 2>&1; rc=$?
 ok "missing file exits 2" '[ $rc = 2 ]'
-"$BIN/resp-check" "$T/fluid.html" --widths 400,abc >/dev/null 2>&1; rc=$?
+"$BIN/page" "$T/fluid.html" --widths 400,abc >/dev/null 2>&1; rc=$?
 ok "bad --widths exits 2" '[ $rc = 2 ]'
 
 # The four browser runs go one after another: in parallel they cost ~25 % more CPU (T905).
-"$BIN/resp-check" "$T/fluid.html" >"$T/fluid.out"; echo $? >"$T/fluid.rc"
-"$BIN/resp-check" "$T/fixed.html" >"$T/fixed.out"; echo $? >"$T/fixed.rc"
-"$BIN/resp-check" "$T/left.html" --widths 400,1920 >"$T/left.out"; echo $? >"$T/left.rc"
-"$BIN/resp-check" "$T/noise.html" --sheet "$T/sheet.jpg" >"$T/noise.out"; echo $? >"$T/noise.rc"
+"$BIN/page" "$T/fluid.html" >"$T/fluid.out"; echo $? >"$T/fluid.rc"
+"$BIN/page" "$T/fixed.html" >"$T/fixed.out"; echo $? >"$T/fixed.rc"
+"$BIN/page" "$T/left.html" --widths 400,1920 >"$T/left.out"; echo $? >"$T/left.rc"
+"$BIN/page" "$T/noise.html" --sheet "$T/sheet.jpg" >"$T/noise.out"; echo $? >"$T/noise.rc"
 res() { out=$(cat "$T/$1.out"); rc=$(cat "$T/$1.rc"); }
 
 res fluid
@@ -44,7 +44,19 @@ res noise
 size=$(stat -c %s "$T/sheet.jpg" 2>/dev/null || echo 0)
 ok "noise page --sheet: JPEG written, <= 200 KB ($size bytes)" '[ $rc = 0 ] && [ "$size" -gt 0 ] && [ "$size" -le 204800 ] && file "$T/sheet.jpg" | grep -q "JPEG image"'
 ok "sheet line names the file and size" 'grep -qx "sheet $T/sheet.jpg $size bytes" <<<"$out"'
-ok "browser runs headless with --mute-audio" 'grep -q "headless: true, args: \[.--mute-audio.\]" "$BIN/resp-check"'
+ok "browser runs headless with --mute-audio" 'grep -q "headless: true, args" "$BIN/page" && grep -q "args = \[.--mute-audio.," "$BIN/page"'
+ok "resp-check still answers" '"$BIN/resp-check" "$T/fluid.html" -s 400 | grep -q "^PASS 1/1"'
 
-echo "resp-check: $pass ok, $fail failed"
+mkdir "$T/site"; echo "$head</style><button onclick=\"document.title='hit '+innerWidth\">go</button><script>fetch('/none.json')</script>" >"$T/site/index.html"
+out=$("$BIN/page" "$T/site" -o "$T/out" - <<'E'
+await p.click('button'); ok('clicked', (await p.title()) === 'hit ' + w, await p.title()); await shot('after');
+E
+); rc=$?
+ok "steps: a served folder, both sizes, rc 0" '[ $rc = 0 ] && grep -q "^390 *ok   clicked \"hit 390\"" <<<"$out" && grep -q "^1440 *ok   clicked \"hit 1440\"" <<<"$out"'
+ok "steps: the failed request is named" 'grep -q "404 http://127.0.0.1:[0-9]*/none.json" <<<"$out"'
+ok "steps: shots and one joined picture" '[ -s "$T/out/after-390.png" ] && [ -s "$T/out/after-1440.png" ] && [ -s "$T/out/sheet.jpg" ]'
+out=$("$BIN/page" "$T/site" -s 1440 -o "$T/out" -e "ok('never', false); await p.click('#none', { timeout: 200 })"); rc=$?
+ok "steps: a false ok and a throw give rc 1 and a shot of the moment" '[ $rc = 1 ] && grep -q "FAIL never" <<<"$out" && grep -q THROWN <<<"$out" && [ -s "$T/out/thrown-1440.png" ]'
+
+echo "page: $pass ok, $fail failed"
 [ "$fail" = 0 ]

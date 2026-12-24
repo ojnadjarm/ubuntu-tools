@@ -5,6 +5,8 @@ description: Drive a web page with the Playwright MCP, headless by default. Use 
 
 # browser: what is ours in the Playwright MCP
 
+- To look at a page, click through it or check something in it, use `page` in Bash first: one call, phone and PC at once,
+  errors printed, one joined picture (`page --help`). The MCP is for a page you must explore turn by turn, or one with a login.
 - Config: `~/.claude/playwright-mcp.json` (a change reaches new sessions only).
 - `~/agents/browser/out` is emptied after 7 days: copy what you keep.
 - Profiles keep logins: start with `PW_PROFILE=<name>`, or `clean`. `PW_HEADED=1` shows the window on his screen.
