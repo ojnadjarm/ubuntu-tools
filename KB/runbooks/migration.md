@@ -124,7 +124,7 @@ sudo ufw reload && sudo systemctl restart systemd-journald NetworkManager docker
 | `/etc/opt/chrome/policies/managed/default-search.json` | default search Google | headless Chrome without the search chooser · phase1 | P |
 | `/etc/sudoers.d/*` | `<user> ALL=(ALL) NOPASSWD:ALL` (step 2) | agents run sudo non-interactively | P (owner) |
 | `/etc/ssh/sshd_config.d/50-agents.conf` | step 2 | · T25 | P (owner) |
-| `/etc/systemd/system/paths.target.wants/apport-autoreport.path` | removed: `sudo systemctl disable apport-autoreport.path` | whoopsie uploads fail (SSL), the unit failed on every crash; crashes triaged locally with `pc crashes` · T490 | P |
+| `/etc/systemd/system/paths.target.wants/apport-autoreport.path`, `timers.target.wants/apport-autoreport.timer` | removed: `sudo systemctl disable apport-autoreport.path apport-autoreport.timer` | whoopsie uploads fail (SSL), the unit failed on every crash; crashes triaged locally with `pc crashes` · T490 | P |
 | `/etc/ufw/after.rules.T362.bak` | rollback copy of `after.rules` written by the owner's `~/drop/T362/owner-commands.sh` (2026-10-19) | **do not restore**: the live rules are `/etc/ufw/after.rules`; leave it out of the bundle · T362 | — |
 | `/etc/xml/catalog`, `/etc/xml/libdbus-1-dev.xml` | XML catalog entries that `libdbus-1-dev` (step 3) registers at install | **do not restore**: the package writes them again | — |
 | `/etc/passwd`, `/etc/group`, `/etc/shadow`, `/etc/gshadow` | **not copied**: groups `docker`, `input` added to the user (step 2), the rest is package system users | | — |

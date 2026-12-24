@@ -251,5 +251,5 @@ U="$BIN/../units"
 ev 'units: path unit wakes po@%i.service on a non-empty inbox' 'grep -qx "DirectoryNotEmpty=%h/agents/po-%i/inbox" "$U/po@.path" && grep -qx "Unit=po@%i.service" "$U/po@.path"'
 ev 'units: service runs po-run' 'grep -qx "ExecStart=%h/agents/bin/po-run %i" "$U/po@.service"'
 
-touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
+touch "$REAL_HOME/.po-test-probe" 2>/dev/null && rm "$REAL_HOME/.po-test-probe"; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 exit $bad

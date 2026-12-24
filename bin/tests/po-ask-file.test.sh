@@ -42,5 +42,5 @@ po-ask fx --file "$D/notes.md" --file "$D/fake.zip" "x" >/dev/null 2>&1; is 'po-
 is 'po-ask --file: a refused file files nothing' "$(ls "$P/inbox" | wc -l)" "$n"
 is 'po-ask --file: a refused file copies nothing' "$(ls "$P/state/files" | wc -l)" 3
 
-touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
+touch "$REAL_HOME/.po-test-probe" 2>/dev/null && rm "$REAL_HOME/.po-test-probe"; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 exit $bad

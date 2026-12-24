@@ -83,6 +83,6 @@ is 'decisions: an old ledger still a real file wins' "$(py kite)" "$AGENT_WORK/d
 po-context repo nope >/dev/null 2>&1; is 'usage: unknown PO exits 2' "$?" 2
 po-context frob fx >/dev/null 2>&1; is 'usage: unknown verb exits 2' "$?" 2
 
-touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
+touch "$REAL_HOME/.po-test-probe" 2>/dev/null && rm "$REAL_HOME/.po-test-probe"; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 [ "$bad" = 0 ] && echo "po-context.test: all passed" || echo "po-context.test: FAILED"
 exit $bad

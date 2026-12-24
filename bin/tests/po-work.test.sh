@@ -199,7 +199,7 @@ touch "$WORK/release"; po-work mg run T403 >/dev/null 2>&1; rm -f "$WORK/release
 ev '(T1634-V5) run hands its brief and ticket to agent-exec, which asks the leases' \
    'grep -q -- " --secrets-from [^ ]*/T403-mg-lease.md --ticket T403" "$WORK/exec.log"'
 
-touch "$REAL_HOME/.po-test-probe" 2>/dev/null; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
+touch "$REAL_HOME/.po-test-probe" 2>/dev/null && rm "$REAL_HOME/.po-test-probe"; is 'selftest: the real agents tree is read-only in the sandbox' "$?" 1
 
 # (T1728) start routes the model through model-route: class, downgrade note, owner's words, unknown class
 jm() { jq -r "$2" "$M/state/work/$1.json"; }
