@@ -68,7 +68,7 @@ seed lock unlocked
 seed mode agent
 seed keepalive "$(printf 'acme-frontend.service failed\nhttp-moodle45 502')"
 # Info probes no case asserts (pc idle, agents-log, claude, upower, …): one fixture read every run reuses.
-seed_info() { local k; for k in look_ratio: idle:5 players:none seat_logins:0 claude_sessions:0 time_to_empty: power_profile:balanced dns:; do
+seed_info() { local k; for k in idle:5 players:none seat_logins:0 claude_sessions:0 time_to_empty: power_profile:balanced dns:; do
   printf '%s\n%s\n' "$(date +%s)" "${k#*:}" >"$1/${k%%:*}"; done
   printf '%s\n%s\n' "$(date +%s)" "1 0" >"$1/oomd"; }
 seed_info "$WORK/pc-status"
@@ -118,13 +118,6 @@ case "$brief" in
     ok "brief keeps its field order";;
   *) nok "brief keeps its field order" "$brief";;
 esac
-
-# --- 5b. F11: a 15-min-old look ratio is reused, not rebuilt every sentinel tick
-lr_ts=$(( $(date +%s) - 900 ))
-printf '%s\n%s\n' "$lr_ts" "TOTAL 1 2 0.42" >"$WORK/pc-status/look_ratio"
-ratio=$(run_fixture --json | jq -r '.pc_look_ratio_24h')
-{ [ "$ratio" = 0.42 ] && [ "$(head -1 "$WORK/pc-status/look_ratio")" = "$lr_ts" ]; } \
-  && ok "look_ratio cache survives a 15-min tick" || nok "look_ratio cache survives a 15-min tick" "ratio=$ratio"
 
 # --- 5c. F15: lock state comes from LockedHint alone; lockcheck.sh is not run
 mkdir -p "$WORK/lockbin"
@@ -330,13 +323,12 @@ chmod +x "$WORK/frbin"/*
 cp "$WORK/pc-status"/* "$WORK/fr/pc-status/"
 fr() { printf '%s\n%s\n' "$(( $(date +%s) - 120 ))" "$2" >"$WORK/fr/pc-status/$1"; }
 fr services "$(printf 'active\n%.0s' 1 2 3 4 5 6 7 8)"; fr docker 'fx|running|fx-app-1||app'
-fr look_ratio 'TOTAL 1 2 0.77'; seed_at() { printf '%s\n%s\n' "$(( $(date +%s) - 30 ))" "$2" >"$WORK/fr/pc-status/$1"; }
+seed_at() { printf '%s\n%s\n' "$(( $(date +%s) - 30 ))" "$2" >"$WORK/fr/pc-status/$1"; }
 seed_at unit_loops 'fx-marker.service 99 fails/h'
 j=$(env PATH="$WORK/frbin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK/fr" "$PCS" --json --fresh)
 has "--fresh re-probes services"        "$(st "$j" services docker)" "FAIL inactive"
 has "--fresh re-probes docker"          "$(st "$j" docker fx)" "FAIL 0/1 up"
 has "--fresh re-probes tailscale"       "$(st "$j" network tailscale)" "OK Running"
-has "--fresh serves look_ratio by TTL"  "$(jq -r .pc_look_ratio_24h <<<"$j")" "0.77"
 has "--fresh serves unit_loops by TTL"  "$(st "$j" agents unit_loops)" "FAIL fx-marker.service 99 fails/h"
 has "--fresh serves io_smart by TTL"    "$(st "$j" disk smart)" "FAIL FAILED"
 # docker_expected keeps its 24 h entry until a compose file is newer than it.

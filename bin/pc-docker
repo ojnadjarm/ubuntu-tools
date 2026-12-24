@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pc docker stacks|ps|health|stats|logs|events|disk|restart|stop|start|recreate|idle-stop — compose stacks, health, stats, logs, events, disk use; ledgered restarts.
+# pc docker stacks|ps|health|stats|logs|events|disk|restart|stop|start|recreate — compose stacks, health, stats, logs, events, disk use; ledgered restarts.
 set -uo pipefail
 export LC_ALL=C
 BIN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -17,22 +17,19 @@ pc_usage 'usage: pc docker [stacks] [--json]                    compose project 
        pc docker disk [--json]                            `docker system df`, cached 300 s (EF01: images cost 0.5 s)
        pc docker restart|stop|start <container|stack> [--force] [--apply]
        pc docker recreate <stack> [--force] [--apply]     `compose up -d --force-recreate` (picks up daemon.json log caps; no undo)
-       pc docker idle-stop selenium [--after 2h] [--apply] stop moodle-shared-selenium-1 when no Selenium session for --after
 
 A stack is a compose project (its dir under ~/moodle-envs, or the project name itself, e.g.
 "shared" or "moodle-shared"). `stop`/`restart` on the shared stack is refused while any other
 env is up, unless --force; so is `recreate`. A protected project'"'"'s container, stack or env dir (`protected list`) is refused by name for `stop`/`start`/`restart`/`recreate`, --force too. No `prune` verb (moodle-keeper/maintenance own that); the daemon is
 never restarted. Mutating verbs print `would: …` and change nothing without --apply; with it
-the change is ledgered and undoable with `pc undo`. `idle-stop` is refused while a behat process or a browser runs; it
-prints `nothing:` when the container is down or had a session within --after.' "$@"
+the change is ledgered and undoable with `pc undo`.' "$@"
 
-FORCE=0; N=100; SINCE=; AFTER=2h; ARGV=()
+FORCE=0; N=100; SINCE=; ARGV=()
 while [ $# -gt 0 ]; do
   case $1 in
     --force) FORCE=1;;
     -n) N=$2; shift;; -n=*) N=${1#-n=};;
     --since) SINCE=$2; shift;; --since=*) SINCE=${1#*=};;
-    --after) AFTER=$2; shift;; --after=*) AFTER=${1#*=};;
     *) ARGV+=("$1");;
   esac
   shift
@@ -259,39 +256,6 @@ do_mutation() {
   exit $?
 }
 
-# do_idle_stop <target> — stop the shared Selenium once it has had no session for $AFTER.
-do_idle_stop() {
-  local c=moodle-shared-selenium-1 n u secs state started last ago
-  case $1 in selenium|"$c") ;; *) printf 'pc docker idle-stop: knows only selenium, not %s\n' "$1" >&2; exit 2;; esac
-  [[ $AFTER =~ ^([0-9]+)([smhd])$ ]] || { printf 'pc docker idle-stop: --after needs <n>s|m|h|d, not %s\n' "$AFTER" >&2; exit 2; }
-  n=${BASH_REMATCH[1]}; u=${BASH_REMATCH[2]}
-  case $u in s) secs=$n;; m) secs=$((n * 60));; h) secs=$((n * 3600));; d) secs=$((n * 86400));; esac
-  local start="start: pc docker start $c --apply"
-  state=$(container_state "$c")
-  [ "$state" = running ] || { printf 'nothing: %s is %s\n%s\n' "$c" "$state" "$start"; exit 0; }
-  # Shells are skipped: a `bash -c` whose text names behat is a caller, not a run.
-  local pids; pids=$(pgrep -d, -f '[b]in/behat|tool/[b]ehat/cli/|[m]test (init )?behat')
-  if [ -n "$pids" ] && ps -o comm= -p "$pids" | grep -qvxE 'bash|sh|dash|zsh'; then
-    printf 'refused: a behat process is running, %s stays up\n' "$c" >&2; exit 3
-  fi
-  if docker top "$c" -o pid,comm 2>/dev/null | awk '$2 ~ /^chrom/ {f=1} END {exit !f}'; then
-    printf 'refused: a browser session is open in %s\n' "$c" >&2; exit 3
-  fi
-  started=$(date -d "$(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null)" +%s 2>/dev/null || echo 0)
-  last=$(docker logs --timestamps --since "${secs}s" "$c" 2>&1 | grep -E 'Started new session|Removing session' | tail -1)
-  if [ -n "$last" ]; then
-    ago=$(( $(date +%s) - $(date -d "${last%% *}" +%s) ))
-    printf 'nothing: %s had a Selenium session %sm ago (< %s)\n' "$c" $((ago / 60)) "$AFTER"; exit 0
-  fi
-  if [ $(( $(date +%s) - started )) -lt "$secs" ]; then
-    printf 'nothing: %s started %sm ago (< %s)\n' "$c" $(( ($(date +%s) - started) / 60 )) "$AFTER"; exit 0
-  fi
-  PC_READ_CMD="docker inspect -f '{{.State.Status}}' $c" \
-    pc_apply "container:$c" running exited "docker start $c" docker stop "$c" | {
-      IFS= read -r l; printf '%s\n%s\n' "$l" "$start"; cat; }
-  exit "${PIPESTATUS[0]}"
-}
-
 ## --- dispatch ----------------------------------------------------------------
 case "$sub" in
   stacks)
@@ -343,9 +307,6 @@ case "$sub" in
     [ -n "$arg" ] || { printf 'pc docker recreate: needs a stack name (see -h)\n' >&2; exit 2; }
     do_recreate "$arg";;
   _stack-state) stack_updown "$arg";;
-  idle-stop)
-    [ -n "$arg" ] || { printf 'pc docker idle-stop: needs selenium (see -h)\n' >&2; exit 2; }
-    do_idle_stop "$arg";;
   *) printf 'pc docker: unknown verb %s (try -h)\n' "$sub" >&2; exit 2;;
 esac
 exit $?

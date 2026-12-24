@@ -3,7 +3,7 @@
 # every run blanked, so two captures of an unchanged machine compare byte for byte (GH23).
 # A capture carries this machine's identity (hostname, user, addresses), so it is written under
 # state/ — machine-local and never in the repo — and is taken before and after a change.
-# Blanked: the generation timestamp, the look ratio, load, uptime, available RAM, max temp, time
+# Blanked: the generation timestamp, load, uptime, available RAM, max temp, time
 # to empty and the next-timer time. Every OK/FAIL state is kept.
 set -uo pipefail
 out=${1:-$HOME/agents/state/pc-status-fixture}
@@ -11,7 +11,7 @@ PC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/pc"
 mkdir -p "$out"
 
 "$PC" status --json | jq -S '
-  .generated = "<ts>" | .pc_look_ratio_24h = "<ratio>"
+  .generated = "<ts>"
   | .sections.host.load.value = "<load>" | .sections.host.uptime.value = "<uptime>"
   | .sections.resources.ram_available.value = "<ram>"
   | .sections.resources.temp_max.value = "<temp>"

@@ -1,7 +1,7 @@
 # Audit log — `~/agents/log/actions.jsonl`
 
 One JSON object per line, one line per tool call, appended by whichever agent is running.
-Read it with `agents-log [--since 2h] [--session ID] [--grep X] [--kind agent|interactive] [--errors [--all]] [--agent ID] [--stats] [--pc] [--raw]`; never parse it
+Read it with `agents-log [--since 2h] [--session ID] [--grep X] [--kind agent|interactive] [--errors [--all]] [--agent ID] [--stats] [--raw]`; never parse it
 by hand. The file is machine-local and is never committed.
 
 ## Fields

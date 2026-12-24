@@ -114,12 +114,11 @@ newer_input() {
 }
 
 run_one() {
-  local rel=$1 t0 rc s cmd path=$root/$1 p=$PATH tmp rlog
+  local rel=$1 t0 rc s cmd path=$root/$1 p=$PATH tmp
   # Skill tests run from where they were found, with the docker shim first on PATH: no real Moodle container.
   [[ $rel == skills/* ]] && path=$(awk -F'\t' -v r="$rel" '$1 == r { print $2; exit }' "$logs/skills.tsv") p=$logs/shim:$p
-  # The sudo shim comes first on PATH unless the file has a `# live-sudo` line in its first 5 lines (T538); a live-sudo
-  # file logs its pc_root calls to state/test-root-calls.tsv (T1136).
-  head -n 5 "$path" | grep -qE '^(#|//) live-sudo' && rlog=$root/state/test-root-calls.tsv || p=$logs/sudo:$p
+  # The sudo shim comes first on PATH unless the file has a `# live-sudo` line in its first 5 lines (T538).
+  head -n 5 "$path" | grep -qE '^(#|//) live-sudo' || p=$logs/sudo:$p
   case $rel in
     dashboard/tests/*.py) cmd=(bash -c 'cd "$1/dashboard" && exec python3 -m pytest -q -p no:cacheprovider "${2#dashboard/}"' _ "$root" "$rel") ;;
     *.sh) cmd=(bash "$path") ;;
@@ -134,7 +133,7 @@ run_one() {
            SUDO_SHIM_LOG CREATIVE_CI_LOG RUN_TESTS_ID FLEET_SUITE_HOLDER FLEET_FRESH; do
     [[ -n ${!v+x} ]] && keep+=("$v=${!v}")
   done
-  cmd=(env -i "${keep[@]}" "PATH=$p" "PWD=${path%/*}" "SUDO_SHIM_TEST=$rel" ${tmp:+"TMPDIR=$tmp"} ${rlog:+"PC_TEST_ROOT_LOG=$rlog"} "${cmd[@]}")
+  cmd=(env -i "${keep[@]}" "PATH=$p" "PWD=${path%/*}" "SUDO_SHIM_TEST=$rel" ${tmp:+"TMPDIR=$tmp"} "${cmd[@]}")
   # Own scope per file: the cgroup OOM killer hits only this file; the wrapper marks an oom_kill for the report.
   local unit=rt-$BASHPID-$RANDOM.scope
   [[ -n $scoped ]] && cmd=(systemd-run --user --scope -q --slice=agents.slice --unit="$unit" --expand-environment=no -p "MemoryMax=$mem" -p MemorySwapMax=0 -p OOMPolicy=continue

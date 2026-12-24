@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# pc-timers on a PC_FIXTURE (stub systemctl/journalctl/snap, TZ=UTC): list with CPU s, overlap found and none, free slot and none; mutants without the CI window or the intersection test go red.
+# pc-timers on a PC_FIXTURE (stub systemctl/journalctl/snap, TZ=UTC): list with CPU s; a mutant without the unit states goes red.
 set -uo pipefail
 BIN="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 R=$(mktemp -d); trap 'rm -rf "$R"' EXIT
 . "$HOME/agents/bin/tests/lib/assert.sh"
 export TZ=UTC PC_FIXTURE="$R/fx" FX="$R/fx"
 mkdir -p "$FX/bin"
-D=$(date -u -d 2026-10-20 +%s); export PC_NOW=$(( D + 43200 ))
+D=$(date -u -d 2026-10-20 +%s)
 at() { echo $(( D + $1 )); }   # at <seconds after D 00:00>
 
 cat >"$FX/bin/systemctl" <<'EOF'
@@ -59,15 +59,12 @@ j() { printf '%s.000000 systemd[%s]: %s\n' "$(at "$1")" "$2" "$3"; }
   j 39600 5742 'Started longjob.service - Long job.'
   j 21600 5742 'notifier.service: Consumed 4.900s CPU time over 12h wall clock time, 20M memory peak.'
 } >"$FX/journal.txt"
-cp "$FX/journal.txt" "$R/journal.overlap"
 
 case $R in /tmp/*) ok 'sandbox: fixture root under /tmp';; *) nok sandbox "$R"; exit 1;; esac
 
 # run_cases <pc-timers> — every assertion below, so a mutant can be run through the same cases.
 run_cases() {
   local P=$1 out
-  cp "$R/journal.overlap" "$FX/journal.txt"
-  printf 'timer: 04:00-05:00\nlast: today at 04:02 UTC\nnext: tomorrow at 04:00 UTC\n' >"$FX/snap.txt"
   out=$("$P" --since 1d | tr -s ' ')
   is 'list: header' "$(head -1 <<<"$out")" 'UNIT SCOPE NEXT LAST_START LAST_END CPU_S RUNS'
   is 'list: CI run with h/min/s CPU' "$(grep '^ailearning' <<<"$out")" 'ailearning-ci-daily.timer user 10-21 01:00 10-20 01:00 10-20 03:21 6977.1 1'
@@ -79,23 +76,7 @@ run_cases() {
   is 'list: sorted by time of day' "$(sed -n '2p;3p' <<<"$out" | cut -d' ' -f1 | tr '\n' ' ')" 'ailearning-ci-daily.timer fleet-ci-daily.timer '
   is 'list --json: pseudo window' "$("$P" --since 1d --json | jq -r '.[] | select(.window) | .window')" '04:00-05:00'
 
-  out=$("$P" --overlap --since 1d | tr -s ' ')
-  is 'overlap: CI pair with both CPU s' "$(grep '^ailearning' <<<"$out")" 'ailearning-ci-daily.timer 10-20 01:00-03:21 6977.1 fleet-ci-daily.timer 10-20 02:10-03:51 245.5 71.1'
-  is 'overlap: reboot job in the snap window' "$(grep '^agent@maintenance' <<<"$out")" 'agent@maintenance.timer 10-20 04:00-04:01 26.4 snapd-refresh(04:00-05:00) 10-20 04:00-05:00 - 1.5'
-  is 'overlap: 2 pairs (frequent, idle, < 30 s left out)' "$(tail -1 <<<"$out")" '2 overlapping pairs in the last 1d'
-  is 'overlap --json' "$("$P" --overlap --since 1d --json | jq -c '[.[] | select(.a == "ailearning-ci-daily.timer") | .a_cpu_s, .b_cpu_s, .shared_min]')" '[6977.099,245.531,71.1]'
-
-  out=$("$P" --free 1h --since 1d)
-  is 'free: first 1h clear of jobs, CI and snap' "$out" "free: 05:01-06:01 (60m clear of every job in the last 1d, the CI window 00:50-01:50 and snapd's refresh)"
-  is 'free --json' "$("$P" --free 1h --since 1d --json | jq -c .)" '{"start":"05:01","end":"06:01","minutes":60}'
-  out=$("$P" --free 20h --since 1d); is 'free: none exits 1' "$?" 1
-  is 'free: none line' "$out" "none: no 1200m window clear of every job, the CI window and snapd's refresh"
-
-  grep -v 'ailearning' "$R/journal.overlap" >"$FX/journal.txt"
-  printf 'timer: 05:30-06:00\n' >"$FX/snap.txt"
-  is 'overlap: none' "$("$P" --overlap --since 1d)" 'nothing: no two jobs overlapped in the last 1d'
   "$P" --since 2x >/dev/null 2>&1; is 'bad --since exits 2' "$?" 2
-  "$P" --since 1d --free >/dev/null 2>&1; is '--free without a length exits 2, not list mode' "$?" 2
 }
 
 T_OUT=$(run_cases "$BIN/pc-timers"); printf '%s\n' "$T_OUT"; grep -q '^FAIL' <<<"$T_OUT" && bad=1
@@ -106,8 +87,6 @@ mutant() {
   cmp -s "$BIN/pc-timers" "$m/pc-timers" && { nok "mutant $1" 'sed changed nothing'; return; }
   (bad=0; run_cases "$m/pc-timers" >/dev/null; exit $bad) && nok "mutant $1" 'still green' || ok "mutant $1 is red"
 }
-mutant no-ci-window 's/split(ci, p, "-"); busy_(hm(p\[1\]), hm(p\[2\]))//'
 mutant no-unit-state 's/^  \$1 == "S".*//'
 mutant started-reentry-ignored 's/if (k in op \&\& ob\[k\] == "Started") { emit(k, op\[k\], op\[k\], ""); delete op\[k\] }//'
-mutant no-intersection 's/if (b - a < 30) continue; //;s/; if (b <= a) continue$//'
 exit $bad

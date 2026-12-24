@@ -120,62 +120,6 @@ grep -q "^compose" "$WORK/docker.log" && nok 'refused shared runs no compose' ca
 case "$(OTHERS=moodle52 rc shared --force)" in would:*) ok 'recreate shared --force passes the guard';; *) nok 'shared --force' x;; esac
 rc moodle52-app-1 >/dev/null 2>&1; is 'recreate of a container exits 2' "$?" 2
 
-# 7b. idle-stop selenium on a stub docker + pgrep: busy refused, recent nothing, idle stopped + undone.
-IS="$WORK/is"; mkdir -p "$IS/bin"
-cat >"$IS/bin/docker" <<'STUB'
-#!/bin/sh
-echo "$*" >>"$IS/docker.log"
-case "$*" in
-  *State.Status*) cat "$IS/state";;
-  *State.StartedAt*) echo "$IS_STARTED";;
-  "top $2 -o pid,comm") printf 'PID COMMAND\n1 supervisord\n2 java\n3 Xvfb\n%s' "${IS_TOP:+4 $IS_TOP}";;
-  top*) echo "Error response from daemon: Couldn't find PID field in ps output" >&2; exit 1;;
-  logs*) since=$(printf '%s\n' "$*" | sed -n 's/.*--since \([^ ]*\).*/\1/p')
-    printf '%s\n' "$since" | grep -qxE '[0-9]+[smh]' && { cat "$IS/logs"; exit 0; }
-    echo 'invalid value for "since": failed to parse value as time or duration' >&2; exit 1;;
-  stop*) echo exited >"$IS/state"; echo "$2";;
-  start*) echo running >"$IS/state"; echo "$2";;
-esac
-STUB
-cat >"$IS/bin/pgrep" <<'STUB'
-#!/bin/sh
-[ -n "$IS_BEHAT" ] && echo "$IS_BEHAT"
-STUB
-chmod +x "$IS/bin/docker" "$IS/bin/pgrep"
-old=$(date -u -d '-3 hours' +%FT%T.000000000Z); recent=$(date -u -d '-10 minutes' +%FT%T.000000000Z)
-noise="$recent 2026-10-21 13:49:18.270:WARN:osjs.HttpChannel:qtp-9637: /"
-is_() { IS=$IS IS_STARTED=${STARTED:-$old} IS_TOP=${TOP:-} IS_BEHAT=${BEHAT:-} PATH="$IS/bin:$PATH" \
-  XDG_RUNTIME_DIR="$WORK" PC_LEDGER="$WORK/is.jsonl" "$BIN/pc-docker" idle-stop "$@"; }
-reset() { echo running >"$IS/state"; printf '%s\n' "$noise" >"$IS/logs"; : >"$IS/docker.log"; }
-reset; sleep 300 & spid=$!
-out=$(BEHAT=$spid is_ selenium --apply 2>&1); is 'idle-stop refused while behat runs (exit 3)' "$?" 3
-case "$out" in refused:*) ok 'busy prints refused:';; *) nok 'busy prints refused:' "$out";; esac
-BEHAT=$$ is_ selenium >/dev/null 2>&1; is 'a bash caller naming behat is not a run' "$?" 0
-kill "$spid" 2>/dev/null
-TOP=chrome is_ selenium --apply >/dev/null 2>&1; is 'idle-stop refused while a browser is open' "$?" 3
-grep -q '^stop' "$IS/docker.log" && nok 'refusals stop nothing' called || ok 'refusals stop nothing'
-echo "$recent 07:00:26.779 INFO [RemoteSession] - Started new session 4e1d (chrome)" >>"$IS/logs"
-case "$(is_ selenium --apply)" in 'nothing: moodle-shared-selenium-1 had a Selenium session 10m ago (< 2h)') ok 'recent session -> nothing:';; *) nok 'recent session' "$(is_ selenium 2>&1)";; esac
-case "$(is_ selenium --after 1d --apply)" in 'nothing: '*'session 10m ago (< 1d)') ok '--after 1d sees a recent session';; *) nok '--after 1d' "$(is_ selenium --after 1d 2>&1)";; esac
-reset
-case "$(STARTED=$recent is_ selenium --apply)" in 'nothing: '*'started 10m ago'*) ok 'just started -> nothing:';; *) nok 'just started' x;; esac
-echo exited >"$IS/state"
-case "$(is_ selenium --apply)" in 'nothing: moodle-shared-selenium-1 is exited'*) ok 'stopped -> nothing:';; *) nok 'stopped' x;; esac
-reset
-is 'idle dry run' "$(is_ selenium)" "would: container:moodle-shared-selenium-1 running → exited
-start: pc docker start moodle-shared-selenium-1 --apply"
-grep -q '^stop' "$IS/docker.log" && nok 'dry run stops nothing' called || ok 'dry run stops nothing'
-out=$(is_ selenium --after 1h --apply); is 'idle apply exits 0' "$?" 0
-grep -qx 'stop moodle-shared-selenium-1' "$IS/docker.log" && ok 'apply stops only the selenium container' || nok 'apply stop' "$(cat "$IS/docker.log")"
-case "$(tail -1 <<<"$out")" in 'rollback: pc undo '*) ok 'idle apply ends with the rollback line';; *) nok 'rollback line' "$out";; esac
-is 'idle apply verified' "$(jq -r 'select(.verified!=null).verified' "$WORK/is.jsonl")" true
-id=$(tail -1 <<<"$out" | sed -n 's/^rollback: pc undo //p')
-IS=$IS PATH="$IS/bin:$PATH" PC_LEDGER="$WORK/is.jsonl" XDG_RUNTIME_DIR="$WORK" "$BIN/pc-undo" "$id" --apply >/dev/null 2>&1
-is 'undo starts selenium again' "$(cat "$IS/state")" running
-grep -qx 'start moodle-shared-selenium-1' "$IS/docker.log" && ok 'undo runs docker start' || nok 'undo start' "$(cat "$IS/docker.log")"
-is_ mailhog >/dev/null 2>&1; is 'idle-stop of another container exits 2' "$?" 2
-is_ selenium --after soon >/dev/null 2>&1; is 'bad --after exits 2' "$?" 2
-
 # 7e. stopping the shared stack while moodle52 is up is refused, on the stub docker (never the live stack).
 : >"$WORK/docker.log"
 STUB=$WORK/bin; STUB_DIR=$WORK STUB_OTHERS='moodle52 moodle-shared' PC_ENVS="$ENVS" XDG_RUNTIME_DIR="$WORK" \

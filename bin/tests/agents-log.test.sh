@@ -101,9 +101,8 @@ t "--kind interactive takes rows with an empty or missing agent"
 [ "$(kl --stats --kind interactive 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')" = "intr0001 intr0002 " ] &&
   ok || no "$(kl --stats --kind interactive 2>&1 | tr '\n' ' ')"
 
-t "--kind composes with --pc and the plain view"
-{ kl --pc --kind agent 2>/dev/null | grep -qE '^agnt0001 +0 +1 ' &&
-  [ "$(kl --kind agent 2>/dev/null | wc -l)" = 1 ]; } && ok || no "$(kl --pc --kind agent 2>&1)"
+t "--kind composes with the plain view"
+[ "$(kl --kind agent 2>/dev/null | wc -l)" = 1 ] && ok || no "$(kl --kind agent 2>&1)"
 
 t "-h documents --kind; a bad kind exits non-zero"
 { "$CLI" -h 2>&1 | grep -q -- '--kind' && ! kl --kind robot >/dev/null 2>&1; } && ok || no "usage or validation"
@@ -121,7 +120,6 @@ rm -rf "$K"
 
 t "the other views still work"
 { run --stats 2>/dev/null | grep -q 'bbbb2222' &&
-  run --pc 2>/dev/null | grep -q '^TOTAL' &&
   run --grep nmcli 2>/dev/null | grep -q 'nmcli'; } && ok || no "a pre-existing view broke"
 
 t "-h documents --raw"
@@ -154,8 +152,8 @@ t "--since 1d does not open the rotated files' old rows"
 
 t "a window older than the whole log says so on stderr"
 rm "$G/agents/log/actions.jsonl.3.gz"
-{ gl --since 30d --pc 2>&1 >/dev/null | grep -q 'log starts' &&
-  [ -z "$(gl --since 5d --pc 2>&1 >/dev/null)" ]; } && ok || no "$(gl --since 30d --pc 2>&1 >/dev/null)"
+{ gl --since 30d --stats 2>&1 >/dev/null | grep -q 'log starts' &&
+  [ -z "$(gl --since 5d --stats 2>&1 >/dev/null)" ]; } && ok || no "$(gl --since 30d --stats 2>&1 >/dev/null)"
 rm -rf "$G"
 
 # --- TS/T2: --tokens reads transcripts, fixtures only (CLAUDE_PROJECTS_DIR override) ---

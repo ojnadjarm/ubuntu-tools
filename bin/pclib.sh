@@ -107,21 +107,8 @@ pc_json() { local f=$1; shift; jq -n "$@" "$f"; }
 # `timeout` this box ships polls and costs a flat ~100 ms per call (TSP-011).
 export PC_TIMEOUT_BIN="${PC_TIMEOUT_BIN:-$(command -v gnutimeout || echo timeout)}"
 pc_timeout() { "$PC_TIMEOUT_BIN" "$@"; }
-# PC_TEST_ROOT_LOG: append `<test>\t<cmd>` per call (T1136: find tests that reach real root).
 pc_root() {
-  [ -n "${PC_TEST_ROOT_LOG:-}" ] && printf '%s\t%s\n' "${SUDO_SHIM_TEST:-$(_pc_test_caller)}" "$*" >>"$PC_TEST_ROOT_LOG"
   pc_timeout "$PC_ROOT_TIMEOUT" sudo -n "$@"
-}
-# _pc_test_caller — the nearest *.test.* script among the process's ancestors, else $0.
-_pc_test_caller() {
-  local p=$$ w
-  while [ "${p:-0}" -gt 1 ]; do
-    while IFS= read -r -d '' w; do
-      case $w in *.test.*) printf '%s\n' "${w##*/}"; return ;; esac
-    done 2>/dev/null <"/proc/$p/cmdline"
-    p=$(awk '/^PPid:/ { print $2 }' "/proc/$p/status" 2>/dev/null)
-  done
-  printf '%s\n' "$0"
 }
 pc_cmd() {
   local n=$1; shift

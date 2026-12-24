@@ -727,10 +727,9 @@ case "$MODE" in
     if [ "$fails" -gt 0 ]; then awk -F'\t' '$4=="FAIL"{print "FAIL "$1"."$2": "$3}' "$REC"; exit 1; fi
     echo "OK — all checks passed"; exit 0;;
   json)
-    ratio=$(slow look_ratio 3600 "$BIN/agents-log" --pc --since 24h | awk '$1=="TOTAL"{print $4}')
-    jq -Rn --argjson fails "$fails" --argjson ratio "${ratio:-0}" '
+    jq -Rn --argjson fails "$fails" '
       [inputs|split("\t")|{section:.[0],key:.[1],value:.[2],state:.[3]}]
-      | {generated:(now|todate), fails:$fails, pc_look_ratio_24h:$ratio,
+      | {generated:(now|todate), fails:$fails,
          sections:(group_by(.section)|map({(.[0].section):(map({(.key):{value:.value,state:.state}})|add)})|add)}' "$REC";;
   *)
     awk -F'\t' '{ if ($1!=s) { if (s!="") print ""; print toupper($1); s=$1 }

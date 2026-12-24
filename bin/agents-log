@@ -9,7 +9,6 @@ ap.add_argument('--session', help='match session id prefix')
 ap.add_argument('--grep', help='regex over tool/op/summary')
 ap.add_argument('--stats', action='store_true',
                 help='count commands (op basename) per session instead of lines')
-ap.add_argument('--pc', action='store_true', help='pixel-vs-text look counts per session')
 ap.add_argument('--raw', action='store_true',
                 help='raw tool calls (op at command position) by class: covered, by-design, gap')
 ap.add_argument('--kind', choices=('agent', 'interactive'),
@@ -658,9 +657,6 @@ for r in src:
         continue
     rows.append(r)
 
-PIXEL = re.compile(r'\bpc (?:shot|find|click-text)\b|\bpc wait [0-9]')
-TEXT = re.compile(r'\bpc (?:see|wait-for|tree|a11y-click)\b|\bpc win (?:list|focused)\b')
-
 def hidden_line():
     return f"hidden: {hidden['sandbox']} sandbox (--all keeps them)"
 
@@ -705,21 +701,6 @@ elif a.raw:
     pct = 100 * by['covered'] / base if base else 0
     print(f"TOTAL  covered {by['covered']} \u00b7 by-design {by['by-design']} \u00b7 gap {by['gap']}"
           f"  of {sum(counts.values())} raw calls ({pct:.0f}% coverable)")
-elif a.pc:
-    tot = [0, 0]
-    print(f"{'session':10} {'pixel':>6} {'text':>6} {'ratio':>6}")
-    for sess in sorted({r.get('session', '') for r in rows}):
-        cmds = [r.get('summary', '') for r in rows
-                if r.get('session') == sess and r.get('tool') == 'Bash']
-        px = sum(len(PIXEL.findall(c)) for c in cmds)
-        tx = sum(len(TEXT.findall(c)) for c in cmds)
-        if not px and not tx:
-            continue
-        tot[0] += px
-        tot[1] += tx
-        print(f'{sess:10} {px:6} {tx:6} {px / (px + tx):6.2f}')
-    n = tot[0] + tot[1]
-    print(f"{'TOTAL':10} {tot[0]:6} {tot[1]:6} {(tot[0] / n if n else 0):6.2f}")
 elif a.stats:
     for sess in sorted({r.get('session', '') for r in rows}):
         c = Counter((r.get('op') or '').split(' ')[0]
