@@ -116,6 +116,7 @@ kill "$BROKER"; wait "$BROKER" 2>/dev/null; rm -f "$FLEET_VAULT_SOCKET" "$W/stat
 start_broker
 is "restart: the lease minted before still lets a revoke find it" "$(printf '%s\n' "$L1" | "$S" revoke - 2>&1)" "secret: lease revoked"
 is "restart: a revoked lease is gone" "$(printf '%s\n' "$L1" | "$S" revoke - 2>&1)" "secret: no such lease"
+is "revoke: a lease id that starts with - reaches the broker" "$("$S" revoke -xFAKE 2>&1)" "secret: no such lease"
 ev "state: leases.json is mode 600" '[ "$(stat -c %a "$W/state/leases.json")" = 600 ]'
 
 # 6. agent-exec --secrets-from: leases asked before the agent, exported to it by name, revoked when it ends.
