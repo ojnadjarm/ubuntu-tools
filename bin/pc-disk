@@ -95,7 +95,7 @@ def ticket_claimed(t):
 
 
 def done(t):
-    return re.search(rf"^- \d{{4}}-\d{{2}}-\d{{2}} {t}([^0-9]|$)", HIST, re.M) is not None
+    return re.search(rf"^- \d{{4}}-\d{{2}}-\d{{2}}( \d{{1,2}}:\d{{2}})? {t}([^0-9]|$)", HIST, re.M) is not None
 
 
 def scan(root):

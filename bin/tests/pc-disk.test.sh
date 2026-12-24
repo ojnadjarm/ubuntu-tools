@@ -21,7 +21,7 @@ fixture() {
   echo '{}' >"$W/T100/web/package-lock.json"
   blob w "$W/T100/.venv/w.bin"; ln "$W/T100/.venv/w.bin" "$W/T100/.venv/w2.bin"; blob v "$W/T100/.venv/v.bin"; ln "$W/T100/.venv/v.bin" "$W/T100/keep.bin"
   for d in web/node_modules/x new/node_modules tools/blender/lib/python3.11/venv; do echo x >"$W/T100/$d/f.js"; done
-  printf -- '- 2026-10-01 T100: done\n- 2026-10-01 T101: done\n- 2026-10-01 T1020: see T102\n' >"$F/history.md"
+  printf -- '- 2026-10-01 09:30 T100: done\n- 2026-10-01 T101: done\n- 2026-10-01 T1020: see T102\n' >"$F/history.md"
   printf -- '- T101 · %s · 2026-10-01 10:00\n' "$W/T101" >"$F/claims.md"
   find "$F/aw" -exec touch -h -d '-20 days' {} +
   touch -d '-2 hours' "$W/T100/young1.bin" "$W/T100/young2.bin"; touch -d '-3 days' "$W/T100/recent.log" "$W/T100/new/node_modules/f.js"

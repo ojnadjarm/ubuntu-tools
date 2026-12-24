@@ -13,8 +13,8 @@
 # and agent-run appends it to BRIEF.md in the prompt, so the run answers without reading its files first.
 # current/ is read-only during the run.
 # After each run (T2387) po-run writes the bookkeeping the run left out: one state/RUNS.md line when RUNS.md did not
-# change, one ledger line per `owner: true` request whose words no new ledger line quotes, one $AGENT_WORK/history.md
-# line per `po-work: worker T<n> ... done` request no new history line names. It never writes the memory card.
+# change, one ledger line per `owner: true` request whose words no new ledger line quotes. It writes the $AGENT_WORK/history.md
+# line of each `po-work: worker T<n> ... done` request, in the words of the run's RUNS line. It never writes the memory card.
 help() { awk 'NR>1&&/^#/{sub(/^# ?/,"");print;next}NR>1{exit}' "$0"; }
 case "${1:-}" in -h|--help) help; exit 0 ;; '') help >&2; exit 2 ;; esac
 { # one block: bash parses it whole before running, so an edit of this file cannot break a running po-run
@@ -35,7 +35,7 @@ escalate() {
   done
   [ -e "$mark" ] && tail -n 50 "$mark" >"$mark.tmp" && mv "$mark.tmp" "$mark"
 }
-# snap: RUNS, ledger and history before the run; after: the lines the run did not write.
+# snap: RUNS, ledger and history before the run; after: the lines the run did not write, and the history line.
 aw=${AGENT_WORK:-$HOME/agent-work}; hist="$aw/history.md"; ledger="$aw/decisions/$1.md"
 mled="${MEMORY_HOME:-$HOME/memory}/domains/$1/ledger.md"
 [ -e "$ledger" ] || [ ! -e "$mled" ] || ledger="$mled"
@@ -62,9 +62,11 @@ after() {
     fi
     [ "$(fm "$f" from)" = worker ] || continue
     t=$(body "$f" | sed -nE '1s/^po-work: worker (T[0-9]+) \(([^)]*)\) done .*/\1 \2/p')
-    [ -n "$t" ] && ! new "$hist" history | grep -qw -- "${t%% *}" &&
-      printf -- '- %s %s po-%s: worker %s done (po-run: the run wrote no history line)\n' "$day" "${t%% *}" "$1" \
-        "${t#* }" >>"$hist"
+    [ -n "$t" ] && ! new "$hist" history | grep -qw -- "${t%% *}" || continue
+    # what the run's own RUNS line says after "T<n> done"
+    words=$(new "$dir/state/RUNS.md" runs | sed -nE "s/.*\b${t%% *} done[ :·,]*//p" | head -1)
+    [ ${#words} -le 300 ] || words="${words:0:300}…"
+    printf -- '- %s %s po-%s: %s done%s\n' "$day" "${t%% *}" "$1" "${t#* }" "${words:+: $words}" >>"$hist"
   done
   cmp -s "$dir/state/RUNS.md" "$pre/runs" &&
     printf -- '- %s po-run: %s request(s) (%s), agent-run exit %s; the run wrote no RUNS line (see REPORT.md)\n' \

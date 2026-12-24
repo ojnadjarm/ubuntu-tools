@@ -25,6 +25,9 @@ cat >"$WORK/stubs/agent-run" <<'STUB'
 #!/usr/bin/env bash
 [ -e "$WORK/model-writes" ] || exit 0
 p=${1#po-}
+if [ -e "$WORK/runs-only" ]; then
+  echo "- 2026-12-07 10:00 · T9003 done (5 s): the door opens · T9004 started" >>"$HARNESS_HOME/$1/state/RUNS.md"; exit 0
+fi
 echo "- model RUNS line" >>"$HARNESS_HOME/$1/state/RUNS.md"
 echo '- 2026-12-07 · rename kept · "Second owner rule: keep the repo name as it is"' >>"$AGENT_WORK/decisions/$p.md"
 echo "- 2026-12-07 T9002 model history line" >>"$AGENT_WORK/history.md"
@@ -49,7 +52,7 @@ bash "$WORK/bin/po-run" fx >"$WORK/run.out" 2>&1; is 'po-run: exit 0' "$?" 0
 ev 'RUNS: one po-run line for a run that wrote none' '[ "$(grep -cE "po-run: 3 request\(s\) \((orchestrator|worker)(, (orchestrator|worker)){2}\), agent-run exit 0" "$P/state/RUNS.md")" = 1 ]'
 ev 'ledger: one line quoting the owner: true request' '[ "$(grep -c "\"First owner rule: never deploy on Fridays\"" "$L")" = 1 ]'
 ev 'ledger: no line for a request without owner: true' '! grep -q "plain question" "$L"'
-ev 'history: one line for the worker-done ticket' '[ "$(grep -c "T9001 po-fx: worker fixkey done" "$H")" = 1 ]'
+ev 'history: one line for the worker-done ticket' '[ "$(grep -c "T9001 po-fx: fixkey done$" "$H")" = 1 ]'
 ev 'card: po-run never writes the memory card' 'cmp -s "$C" "$WORK/card.before"'
 
 touch "$WORK/model-writes"; before=$(lines)
@@ -58,7 +61,10 @@ bash "$WORK/bin/po-run" fx >"$WORK/run.out" 2>&1
 is 'model wrote all three: no line written twice (3 new lines, all the model'"'"'s)' "$(( $(lines) - before ))" 3
 ev 'model wrote all three: no po-run line among them' '! tail -1 "$P/state/RUNS.md" | grep -q po-run && ! tail -1 "$L" | grep -q po-run && ! grep -q "T9002 po-fx" "$H"'
 
-rm "$WORK/model-writes"
+touch "$WORK/runs-only"; worker T9003 fx
+bash "$WORK/bin/po-run" fx >"$WORK/run.out" 2>&1
+ev 'history: the line says what the RUNS line says' 'tail -1 "$H" | grep -qxE -- "- [0-9-]+ [0-9:]+ T9003 po-fx: fixkey done: \(5 s\): the door opens · T9004 started"'
+rm "$WORK/model-writes" "$WORK/runs-only"
 po-new fy "Fixture two" >/dev/null; M="$MEMORY_HOME/domains/fy/ledger.md"; : >"$M"
 po-ask fy --owner "Third owner rule: a ledger in memory" >/dev/null
 bash "$WORK/bin/po-run" fy >"$WORK/run.out" 2>&1
