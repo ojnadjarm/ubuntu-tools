@@ -83,6 +83,8 @@ import tempfile
 box = tempfile.mkdtemp()
 hint = [run("cat > a.mjs <<'E'\nconst b = await chromium.launch({});\nE", env=dict(os.environ, XDG_RUNTIME_DIR=box))[1] for _ in range(2)]
 check('page' in hint[0].get('additionalContext', '') and 'permissionDecision' not in hint[0] and hint[1] == {}, 'a browser script gets the `page` hint, once per session')
+nap = [run(c, env=dict(os.environ, XDG_RUNTIME_DIR=box))[1] for c in ('sleep 5; ls', 'sleep 300 & p=$!', 'cd /tmp; sleep 118; cat log', 'sleep 118')]
+check([bool(n) for n in nap] == [False, False, True, False] and 'wait-for' in nap[2].get('additionalContext', '') and 'permissionDecision' not in nap[2], 'a long blind sleep gets the `wait-for` hint, once per session')
 rc, o = run(DENY[0][0], env=dict(os.environ, BASH_RULES='off'))
 check(rc == 0 and o == {}, 'kill switch BASH_RULES=off allows')
 log = os.path.join(tempfile.mkdtemp(), 'err.log')
