@@ -52,6 +52,5 @@ stops them by name; `agents-start` re-enables them from the roster row's unit na
 - `agent-run` takes a `flock` on `<dir>/.lock`, runs with stdin closed, and traps TERM/INT so a
   killed run still writes its `index.tsv` row, cost and `REPORT.md`. `REPORT.md` is truncated at
   the start of every run and rebuilt from the runner metadata plus what the agent wrote.
-- The audit hook's ~20 ms per-call latency is a soft target, not a hard limit.
 - `sentinel-check` escalates one failure signature to Claude at most once per 6 h; bash fixes
   still run every 15 min and the owner is pushed once when suppression starts.

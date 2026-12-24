@@ -5,7 +5,7 @@ description: Hero shots and character loops made with code in Blender, no AI ima
 
 # code-hero-render
 
-His bar: "AAA, shocking and breathtaking". Put yours beside `~/drop/T1415/poster.jpg`.
+His bar: "AAA, shocking and breathtaking". Put yours beside a frame of `~/agent-work/motion/T1415/out/agents-g.mp4`.
 
 ## Steps
 ```bash
