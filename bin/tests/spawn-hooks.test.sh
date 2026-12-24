@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T1754-A: the spawn hooks (adapters/claude/hooks spawn-context, agent-spawn-gate), their fragment
-# wiring, and merge-settings.py keeping effortLevel. Stub harness/memory and temp dirs only: no real store,
+# wiring, and merge-settings.py keeping effortLevel. Stub memory and temp dirs only: no real store,
 # transcript or settings.json is read or written (the selftest proves the stubs answer).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,18 +9,13 @@ AG="$(dirname "$(dirname "$here")")"; HK="$AG/adapters/claude/hooks"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export XDG_RUNTIME_DIR="$T/run" HOME="$T/home"; mkdir -p "$XDG_RUNTIME_DIR" "$HOME" "$T/bin"
 
-cat >"$T/bin/harness" <<'EOF'
-#!/usr/bin/env bash
-[ -n "${STUB_HARNESS_FAIL:-}" ] && exit 1
-echo "Machine now: STUB"; echo "Worker rules: stub"
-EOF
 cat >"$T/bin/memory" <<'EOF'
 #!/usr/bin/env bash
 echo "$MEMORY_WORKER $*" >"$STUB_MEM_LOG"
 printf '# memory: core\nCORE CARD\n\n'
 for d in "${@:2}"; do printf '# memory: %s\n%s card\n' "$d" "$d"; [ -n "${STUB_MEM_BIG:-}" ] && head -c 12000 /dev/zero | tr '\0' x; echo; done
 EOF
-chmod +x "$T/bin/harness" "$T/bin/memory"
+chmod +x "$T/bin/memory"
 export SPAWN_CONTEXT_BIN="$T/bin" STUB_MEM_LOG="$T/mem.log"
 
 TP="$T/parent.jsonl"
@@ -30,17 +25,18 @@ ran() { python3 -c 'import json,sys; print(json.dumps({"type": "user", "message"
   "toolUseResult": {"isAsync": True, "status": "async_launched", "agentId": sys.argv[2], "description": "fixture", "prompt": sys.argv[3]}}))' "$@"; }
 launch() { agent_row "$1" "$3"; ran "$1" "$2" "$3"; }  # <tool id> <agent id> <prompt>: a background launch
 sas() { printf '{"hook_event_name":"SubagentStart","agent_id":"%s","agent_type":"worker","transcript_path":"%s","cwd":"%s"}' "$1" "$TP" "$T"; }
-ctx() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hookSpecificOutput"]["additionalContext"])' "$T/out"; }
+ctx() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hookSpecificOutput"]["additionalContext"])' "$T/out" 2>/dev/null; }
 spawn() { : >"$STUB_MEM_LOG"; echo "$1" | "$HK/spawn-context" >"$T/out"; echo $?; }
 
-# Selftest: the hook reads the stub harness, not the real one.
-launch tu0 a0 "do a thing" >"$TP"
+# Selftest: the hook reads the stub memory, not the real one.
+launch tu0 a0 "Memory: memory load omega" >"$TP"
 is "selftest: exit 0" "$(spawn "$(sas a0)")" 0
-ev "selftest: the stub harness answers" 'ctx | grep -q "Machine now: STUB"'
+ev "selftest: the stub memory answers" 'ctx | grep -qx "omega card"'
 [ "$bad" = 0 ] || { echo "selftest failed: no case runs"; exit 1; }
 
 # 1. spawn-context
-ev "context: no Memory: line gives the worker context only" '[ "$(ctx)" = "$(printf "Machine now: STUB\nWorker rules: stub")" ] && [ ! -s "$STUB_MEM_LOG" ]'
+launch tun an "do a thing" >>"$TP"
+is "context: no Memory: line is 0 B" "$(spawn "$(sas an)")$(wc -c <"$T/out")" "00"
 launch tu1 a1 "$(printf 'Fix it.\nMemory: memory load alpha; memory load beta\n')" >>"$TP"
 spawn "$(sas a1)" >/dev/null
 ev "context: inline Memory: line loads its cards as a worker" 'grep -qx "1 load alpha beta" "$STUB_MEM_LOG" && ctx | grep -qx "alpha card" && ctx | grep -qx "beta card"'
@@ -48,14 +44,12 @@ ev "context: the core card is not printed again" '! ctx | grep -q "CORE CARD"'
 printf 'Goal\nMemory: memory load gamma\n' >"$T/brief.md"
 launch tu2 a2 "Your brief is the file $T/brief.md. Read it whole." >>"$TP"
 spawn "$(sas a2)" >/dev/null
-ev "context: a brief file named in the prompt gives its Memory: cards" 'ctx | grep -q "Machine now: STUB" && ctx | grep -qx "gamma card"'
+ev "context: a brief file named in the prompt gives its Memory: cards" 'ctx | grep -qx "gamma card"'
 launch tu3 a3 "Memory: memory load delta" >>"$TP"
 STUB_MEM_BIG=1 spawn "$(sas a3)" >/dev/null
-ev "context: over 10,000 characters, the machine line plus one memory load line" \
-  'ctx | grep -q "Machine now: STUB" && ctx | grep -q "run \`memory load delta\`" && [ "$(ctx | wc -c)" -lt 10000 ]'
+ev "context: over 10,000 characters, one memory load line" \
+  'ctx | grep -q "run \`memory load delta\`" && [ "$(ctx | wc -c)" -lt 10000 ]'
 is "context: no agent_id is 0 B" "$(spawn '{"hook_event_name":"SubagentStart"}')$(wc -c <"$T/out")" "00"
-launch tu4 a4 "x" >>"$TP"
-is "context: a failing harness is 0 B, exit 0" "$(STUB_HARNESS_FAIL=1 spawn "$(sas a4)")$(wc -c <"$T/out")" "00"
 mkdir -p "$T/parent/subagents"; launch tu5 a5 "Memory: memory load epsilon" >"$T/parent/subagents/agent-aplanner.jsonl"
 spawn "$(sas a5)" >/dev/null
 ev "context: a nested spawn finds its brief in the spawning sub-agent's transcript" 'ctx | grep -qx "epsilon card"'

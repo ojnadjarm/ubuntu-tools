@@ -19,7 +19,7 @@ pc_usage 'usage: pc audio [graph] [--json]
        pc audio residue [--json]
 
 Nodes are matched by name (node.name or application.name), never index — the bluez node index
-changes on every A2DP<->HFP switch (toolbox §4). `earbuds`/`speakers`/`tv` resolve to the known sink names.
+changes on every A2DP<->HFP switch (quirks). `earbuds`/`speakers`/`tv` resolve to the known sink names.
 Mutations print `would: <before> → <after>` without --apply; with it they are ledgered and
 undoable with `pc undo`. `loglevel` above 2 should not be left raised (quirks: pipewire log
 storm) — undo it promptly.' "$@"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subagent hooks → orbiters: SubagentStart lights one and hands the subagent its top `guide` matches and its project's owner decisions, SubagentStop puts it out, sweep puts out the dead.
+"""Subagent hooks → orbiters: SubagentStart lights one and names the guides that fit its task and its project's owner decisions, SubagentStop puts it out, sweep puts out the dead.
 
 usage: orbit-hook start|stop   (the hook JSON arrives on stdin)
        orbit-hook sweep        (sentinel-check, every 15 min)
@@ -125,16 +125,14 @@ def label_for(hook, agent_id, wait):
 
 
 def guide_text(desc):
-    """Top GUIDE_HITS `guide` matches for the task description; "" when none."""
+    """One line per guide or runbook among the top GUIDE_HITS matches of the task description; "" when none. Skills are in the agent's own list."""
     try:
         out = subprocess.run([os.path.join(os.path.dirname(os.path.realpath(__file__)), "guide"), desc],
                              capture_output=True, text=True, timeout=GUIDE_TIMEOUT).stdout.splitlines()[:2 * GUIDE_HITS]
     except Exception:
         return ""
-    if not out:
-        return ""
-    return (f"guide (auto, matched on your task description \"{desc}\"; word matches, may be noise):\n" + "\n".join(out) +
-            "\nLoad a fitting `→ invoke /name` skill with the Skill tool; run `guide <words>` for more.")
+    hits = [f"- {top.split()[2]}: {text.strip().split(' · ')[0]}" for top, text in zip(out[::2], out[1::2]) if top.startswith("guide ")]
+    return "Guides on the words of your task's title (`guide <words>` finds more):\n" + "\n".join(hits) if hits else ""
 
 
 def start_context(desc):

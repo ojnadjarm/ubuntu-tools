@@ -345,16 +345,14 @@ spawn(TP4, ("gd0001aaaaaaaaaa", "worker", "T379 orbiters at subagent start"))
 ctx = ctx_of(hook("start", {"agent_id": "gd0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}))
 text = ctx.get("additionalContext", "")
 check("guide: start prints SubagentStart additionalContext from the parent's Agent call, top match first",
-      ctx.get("hookEventName") == "SubagentStart" and text.splitlines()[1:2] and text.splitlines()[1].startswith("guide 3/4 ")
-      and "orbit-hook-orbiters.md" in text)
-check(f"guide: at most 3 hits and ~300 tokens ({len(text) // 4} est.)", text.count("\n      ") <= 3 and len(text) // 4 <= 300)
+      ctx.get("hookEventName") == "SubagentStart" and text.splitlines()[1:2] and "orbit-hook-orbiters.md: " in text.splitlines()[1])
+check(f"guide: at most 3 hits and ~300 tokens ({len(text) // 4} est.)", text.count("\n- ") <= 3 and len(text) // 4 <= 300)
 check("guide: a start no launch names prints nothing",
       hook("start", {"agent_id": "gd0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
 spawn(TP4, ("pw0002aaaaaaaaaa", "worker", "research swarm lanes"), ("px0001aaaaaaaaaa", "worker", "T379 subagent start orbiters"))
 ex = ctx_of(hook("start", {"agent_id": "px0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
 wk = ctx_of(hook("start", {"agent_id": "pw0002aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"})).get("additionalContext", "")
-check("guide: parallel spawns of one type each get their own call", "orbit-hook-orbiters" in ex and "night-swarm" in wk
-      and "→ invoke /research-swarm" in wk)
+check("guide: parallel spawns of one type each get their own call", "orbit-hook-orbiters" in ex and "night-swarm" in wk)
 spawn(TP4, ("nh0001aaaaaaaaaa", "worker", "zzz qqq"))
 check("guide: no match prints nothing", hook("start", {"agent_id": "nh0001aaaaaaaaaa", "transcript_path": TP4, "agent_type": "worker"}) == "")
 check("guide: no Agent call (workflow agent) prints nothing",

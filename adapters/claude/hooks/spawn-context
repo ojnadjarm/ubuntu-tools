@@ -1,9 +1,9 @@
 #!/usr/bin/env -S python3 -S
-"""SubagentStart hook (T1754): hands a sub-agent `harness context --worker` plus the cards its brief's `Memory:` line names.
+"""SubagentStart hook (T1754): hands a sub-agent the memory cards its brief's `Memory:` line names.
 
 The brief is the spawn's Agent prompt (lib/spawn.py) or the first .md file that prompt names.
 Cards come from `memory load <domains>` without the core card; over CAP characters, one line naming the
-command replaces them. No brief or no `Memory:` line: the worker context only. Any failure: no output, exit 0.
+command replaces them. No brief or no `Memory:` line, or any failure: no output, exit 0.
 """
 import contextlib
 import json
@@ -56,16 +56,13 @@ def main():
         return
     prompt = str(spawn.call(hook).get("prompt") or "")
     names = brief_domains(prompt) if prompt else []
+    if not names:
+        return
     cwd = hook.get("cwd") if os.path.isdir(hook.get("cwd") or "") else None
-    run = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=cwd)
-    ctx = subprocess.Popen([os.path.join(BIN, "harness"), "context", "--worker"], **run)
-    mem = subprocess.Popen([os.path.join(BIN, "memory"), "load", *names], env=dict(os.environ, MEMORY_WORKER="1"),
-                           **run) if names else None
-    machine = ctx.communicate(timeout=RUN_TIMEOUT)[0].strip("\n")
-    cards = without_core(mem.communicate(timeout=RUN_TIMEOUT)[0]) if mem else ""
-    text = "\n\n".join(x for x in (machine, cards) if x)
+    text = without_core(subprocess.run([os.path.join(BIN, "memory"), "load", *names], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       text=True, cwd=cwd, env=dict(os.environ, MEMORY_WORKER="1"), timeout=RUN_TIMEOUT).stdout)
     if len(text) > CAP:
-        text = machine + f"\nMemory: run `memory load {' '.join(names)}` (cards over the {CAP}-character hook cap)."
+        text = f"Memory: run `memory load {' '.join(names)}` (cards over the {CAP}-character hook cap)."
     if text:
         sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": text}}))
 

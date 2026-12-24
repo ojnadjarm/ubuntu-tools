@@ -44,11 +44,6 @@ b1=$("$HARNESS" context --brief); b2=$("$HOME/agents/bin/pc" status --brief)
 env -u AGENT_NAME -u CLAUDECODE -u HARNESS_AGENT "$HARNESS" context | grep -q "ADHD OUTPUT MODE" && ok 1 "plain text carries the output rules" || ok 0 "plain text carries the output rules"
 AGENT_NAME=x "$HARNESS" context --json | grep -q "ADHD OUTPUT MODE" && ok 0 "AGENT_NAME drops the output rules" || ok 1 "AGENT_NAME drops the output rules"
 AGENT_NAME=x "$HARNESS" context --json | grep -q '"hookEventName": "SessionStart"' && ok 1 "AGENT_NAME keeps the machine context" || ok 0 "AGENT_NAME keeps the machine context"
-w=$("$HARNESS" context --worker)
-[ "$(printf '%s\n' "$w" | wc -c)" -le 720 ] && ok 1 "--worker fits 720 bytes" || ok 0 "--worker fits 720 bytes"
-case "$w" in *"Rules: ~/agents/AGENTS.md"*) ok 1 "--worker points to the contract";; *) ok 0 "--worker points to the contract";; esac
-case "$w" in "Machine now: "*"AGENTS.md"*) ok 1 "--worker keeps the brief and the contract pointer";; *) ok 0 "--worker keeps the brief and the contract pointer";; esac
-case "$w" in *"ADHD OUTPUT MODE"*) ok 0 "--worker drops the ADHD skill";; *) ok 1 "--worker drops the ADHD skill";; esac
 "$HARNESS" bogus >/dev/null 2>&1; [ $? = 2 ] && ok 1 "unknown subcommand exits 2" || ok 0 "unknown subcommand exits 2"
 
 # T347-03: in a Moodle cwd the context stays under Claude Code's 10,000-char hook cap and points to the rules.
@@ -75,19 +70,7 @@ done
 case "$(mctx env -u AGENT_NAME)" in *"ADHD OUTPUT MODE"*) ok 1 "human Moodle context keeps the output rules";; *) ok 0 "human Moodle context keeps the output rules";; esac
 else echo "SKIP owner data absent: $HOOKS/moodle-detect.sh"; fi
 
-# T547: a long machine brief is cut so --worker still fits 720 bytes.
-mkdir -p "$fx/bin"; cp "$HARNESS" "$fx/bin/harness"
-printf '#!/bin/sh\nhead -c 900 /dev/zero | tr "\\0" b\n' > "$fx/bin/pc"; chmod +x "$fx/bin/pc"
-lw=$(cd "$fx" && "$fx/bin/harness" context --worker | wc -c)
-[ "$lw" -le 720 ] && ok 1 "--worker caps a 900-byte brief ($lw B)" || ok 0 "--worker caps a 900-byte brief ($lw B)"
-lp=$(cd "$fx" && CLAUDECODE=1 "$fx/bin/harness" context | wc -c)
-[ "$lp" -le 700 ] && ok 1 "in-agent plain caps a 900-byte brief at 700 B ($lp B)" || ok 0 "in-agent plain caps a 900-byte brief at 700 B ($lp B)"
-lpt=$(cd "$fx" && CLAUDECODE=1 "$fx/bin/harness" context)
-case "$lpt" in *$'\nfull rules: harness context --full') ok 1 "in-agent plain with a 900-byte brief keeps the --full line";; *) ok 0 "in-agent plain with a 900-byte brief keeps the --full line";; esac
-lwt=$(cd "$fx" && "$fx/bin/harness" context --worker)
-case "$lwt" in *"Rules: ~/agents/AGENTS.md"*) ok 1 "--worker with a 900-byte brief keeps the contract pointer";; *) ok 0 "--worker with a 900-byte brief keeps the contract pointer";; esac
-
-# T602: inside an agent plain `context` is the worker form; --full and --json keep the full text.
+# T602: inside an agent plain `context` is the machine line; --full and --json keep the full text.
 mkdir -p "$fx/b2"; cp "$HARNESS" "$HOME/agents/bin/env.sh" "$fx/b2/"
 printf '#!/bin/sh\necho FIXED-BRIEF\n' > "$fx/b2/pc"; chmod +x "$fx/b2/pc"
 out() { (cd "$fx" && env -u CLAUDECODE -u HARNESS_AGENT -u AGENT_NAME "$@" "$fx/b2/harness" context ${ARGS:-}); }
@@ -95,31 +78,10 @@ human=$(out); hjson=$(ARGS=--json out)
 case "$human" in *"ADHD OUTPUT MODE"*) ok 1 "outside an agent plain is the full text";; *) ok 0 "outside an agent plain is the full text";; esac
 for v in CLAUDECODE=1 HARNESS_AGENT=claude; do
   a=$(out "$v")
-  case "$a" in "Machine now: FIXED-BRIEF"*"AGENTS.md"*$'\nfull rules: harness context --full') ok 1 "$v plain is the worker form plus the --full line";; *) ok 0 "$v plain is the worker form plus the --full line";; esac
-  [ "$(printf '%s\n' "$a" | wc -c)" -le 700 ] && ok 1 "$v plain fits 700 bytes" || ok 0 "$v plain fits 700 bytes"
+  [ "$a" = "Machine now: FIXED-BRIEF" ] && ok 1 "$v plain is the machine line" || ok 0 "$v plain is the machine line"
   [ "$(ARGS=--full out "$v")" = "$human" ] && ok 1 "$v --full equals the outside text" || ok 0 "$v --full equals the outside text"
   [ "$(ARGS=--json out "$v")" = "$hjson" ] && ok 1 "$v --json equals the outside JSON" || ok 0 "$v --json equals the outside JSON"
 done
-
-# T993: an over-share brief drops middle fields, keeps orch= and FAIL=, and stays valid UTF-8.
-mkdir -p "$fx/b3"; cp "$HARNESS" "$fx/b3/"
-long="AC 79% $(for i in $(seq 62); do printf 'f%02d=xxxxxxxxx ' "$i"; done)tmux=alive orch=ok timers=24 FAIL=none"
-printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$long" > "$fx/b3/pc"; chmod +x "$fx/b3/pc"
-for v in --worker CLAUDECODE=1; do
-  if [ "$v" = --worker ]; then o=$(cd "$fx" && env -u CLAUDECODE -u HARNESS_AGENT "$fx/b3/harness" context --worker); cap=720
-  else o=$(cd "$fx" && env "$v" "$fx/b3/harness" context); cap=700; fi
-  l1=${o%%$'\n'*}; n=$(printf '%s\n' "$o" | wc -c)
-  case "$l1" in *"… orch=ok FAIL=none") ok 1 "$v ${#long}-byte brief keeps orch= and FAIL= ($n B)";; *) ok 0 "$v ${#long}-byte brief keeps orch= and FAIL= ($n B)";; esac
-  [ "$n" -le "$cap" ] && ok 1 "$v ${#long}-byte brief fits $cap B" || ok 0 "$v ${#long}-byte brief fits $cap B"
-  case "$l1" in *" f"[0-9][0-9]"=xxxxxxxxx …"*) ok 1 "$v cuts on a field boundary";; *) ok 0 "$v cuts on a field boundary";; esac
-done
-printf '#!/bin/sh\ncat "%s"\n' "$fx/b3/brief" > "$fx/b3/pc"
-for w in 0 1 2 3; do
-  { head -c $((160 + w)) /dev/zero | tr '\0' b; for i in $(seq 150); do printf '\303\251'; done; echo; } > "$fx/b3/brief"
-  (cd "$fx" && CLAUDECODE=1 "$fx/b3/harness" context) | iconv -f utf-8 -t utf-8 >/dev/null 2>&1 && ok 1 "é at the cut stays valid UTF-8 (offset $w)" || ok 0 "é at the cut stays valid UTF-8 (offset $w)"
-done
-printf '#!/bin/sh\necho "AC 79%% ts=up orch=ok FAIL=none"\n' > "$fx/b3/pc"
-[ "$(cd "$fx" && "$fx/b3/harness" context --worker | head -1)" = "Machine now: AC 79% ts=up orch=ok FAIL=none" ] && ok 1 "a brief within its share passes unchanged" || ok 0 "a brief within its share passes unchanged"
 
 [ "$bad" = 0 ] && echo "all harness-context cases pass" || echo "$bad FAILURES"
 exit $([ "$bad" = 0 ] && echo 0 || echo 1)

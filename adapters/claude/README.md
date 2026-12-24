@@ -14,7 +14,7 @@ the other adapters are measured against it.
 | `settings.fragment.json` | the hooks this harness owns, with `@HARNESS_HOME@` substituted at install time |
 | `hooks/session-start.sh` | 2-line wrapper: `harness context --json` |
 | `hooks/audit-log.py` | maps Claude's PostToolUse event onto `hooks/audit-log.py`'s generic record |
-| `hooks/spawn-context` | SubagentStart: `harness context --worker` plus the cards of the brief's `Memory:` line; the brief comes from `lib/spawn.py`, by agent id |
+| `hooks/spawn-context` | SubagentStart: the memory cards of the brief's `Memory:` line; the brief comes from `lib/spawn.py`, by agent id |
 | `hooks/agent-spawn-gate` | PreToolUse on Agent: refuses a spawn whose brief `brief-lint` fails |
 | `hooks/subagent-stop-gate.py` | SubagentStop: asks once for the brief's CHECK and for what `changed-lines` sees in the agent's own lines, then releases the ticket's claims |
 
@@ -67,7 +67,7 @@ pass; they are true only for this adapter.
 - The `claude` binary is `~/.local/bin/claude` and needs no node, so it works in the non-login
   shells systemd gives (`nvm`'s node is not on that PATH).
 - `$HARNESS_CONTEXT_DIR` is `~/.claude`: the live copy of the **Moodle coding** harness whose git
-  source is `~/moodle-harness` (edit live, then `~/moodle-harness/sync.sh`; never push).
+  source is `~/moodle-harness` (edit live, then `~/moodle-harness/sync.sh` and commit there).
   `hooks/machine-status.sh` there is machine-specific and stays out of that repo.
 - The Playwright MCP is registered as
   `~/agents/bin/playwright-mcp --config ~/.claude/playwright-mcp.json` (user scope); MCP config
