@@ -12,7 +12,8 @@ Every size runs at the same time, each in a clean browser context; nothing to la
 Layout check (default sizes 400,768,1366,1920,2560): a row per width, FAIL = h-scroll, or left and right margins differ by > --tol (2 px).
 Your steps (default sizes 390x844,1440x900): the body of an async function, run once per size after the page has settled. In scope:
   p page, c context, b browser, w, h, size, fs    await shot('name'[, screenshot options])    ok('what', condition[, detail])
-  log(...)    await box('css') {x,y,width,height}|null    await settle()  fonts, pictures and DOM quiet: use it instead of a sleep
+  log(...)    await box('css') {x,y,width,height}|null    await settle()  use it instead of a sleep
+  Settled, in both modes: no DOM change, request or ending animation, and the drawing stays the same for 0.75 s. After 10 s it goes on and prints why.
   Page errors, console errors and failed requests are printed; all shots land in outdir and, joined, in outdir/sheet.jpg: read that one.
 options: -s, --widths   sizes, W or WxH; under 500 wide is a phone (touch, 2x)
          -e CODE        your steps as an argument instead of stdin
@@ -118,6 +119,35 @@ const quiet = () => new Promise((done) => {
   Promise.all([document.fonts?.ready, ...[...document.images].filter((i) => !i.complete && i.loading !== 'lazy').map((i) => i.decode().catch(() => 0))]).then(again);
 });
 
+const diff = async ([a, b]) => {
+  const px = async (s) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${s}`)).blob()), k = new OffscreenCanvas(i.width, i.height).getContext('2d');
+    k.drawImage(i, 0, 0); return k.getImageData(0, 0, i.width, i.height).data;
+  };
+  const A = await px(a), B = await px(b); let n = 0;
+  for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 8) n++;
+  return 400 * n / A.length;
+};
+const ending = () => document.getAnimations().filter((a) => a.playState === 'running' && a.timeline === document.timeline && a.effect.getComputedTiming().endTime !== Infinity).length;
+
+/** Waits until the page at p is done; pending holds its open requests. A thumbnail is compared every 250 ms: idle motion changes under 1 % of it. */
+async function settle(p, pending, say) {
+  await p.evaluate(quiet);
+  const cdp = await p.context().newCDPSession(p), until = Date.now() + 10000;
+  let last, prev, calm = 0, seen;
+  cdp.on('Page.screencastFrame', (f) => { last = f.data; cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => 0); });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 200, maxHeight: 200 });
+  while (calm < 3 && Date.now() < until) {
+    await p.waitForTimeout(250);
+    const now = last, moved = !prev ? 100 : now === prev ? 0 : await (await aid).evaluate(diff, [prev, now]);
+    prev = now;
+    const why = pending.size ? `loading ${[...pending][0].url().slice(0, 160)}` : await p.evaluate(ending).catch(() => 1) ? 'an animation is running' : moved >= 1 ? `the picture is moving (${moved.toFixed(0)} %)` : '';
+    seen = why || seen; calm = why ? 0 : calm + 1;
+  }
+  if (calm < 3) say(`not settled after 10 s: ${seen}`);
+  await cdp.detach();
+}
+
 /** Joins the shots in rows of one height into a JPEG no larger than max bytes. */
 async function contactSheet(browser, shots, out, { height, width, max }) {
   const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width, height: 200 } });
@@ -134,6 +164,7 @@ async function contactSheet(browser, shots, out, { height, width, max }) {
 const { chromium } = loadPlaywright(), url = await address(o.target);
 const args = ['--mute-audio', ...(o.cpu ? [] : ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'])];
 const browser = await chromium.launch({ headless: true, args, ...(process.env.RESP_CHECK_BROWSER ? { executablePath: process.env.RESP_CHECK_BROWSER } : {}) });
+const aid = browser.newPage();
 const one = (e) => String(e?.message ?? e).split('\n').slice(0, 3).join(' ').slice(0, 400);
 let rc = 0;
 
@@ -145,16 +176,19 @@ async function open({ w, h }, say) {
   // A locked pointer floods a headless page with phantom mouse moves (T2733).
   await c.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new DOMException('off in a headless page', 'NotSupportedError')); });
   if (o.init) await c.addInitScript(o.init);
-  const p = await c.newPage();
+  const p = await c.newPage(), pending = new Set();
+  p.on('request', (r) => !['eventsource', 'websocket', 'media'].includes(r.resourceType()) && pending.add(r));
+  for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => pending.delete(r));
   p.on('pageerror', (e) => { say(`PAGE ERROR ${one(e)}`); if (o.code !== undefined) rc ||= 1; });
   p.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && say(`console: ${m.text().slice(0, 300)}`));
   p.on('response', (r) => r.status() >= 400 && say(`${r.status()} ${r.url().slice(0, 200)}`));
   try {
-    await p.goto(url, { waitUntil: 'load', timeout: 60000 });
+    const res = await p.goto(url, { waitUntil: 'load', timeout: 60000 });
+    if (o.code === undefined && res?.status() >= 400) throw new Error(`HTTP ${res.status()}`);
     if (o.wait) await p.waitForSelector(o.wait, { timeout: 60000 });
-    await p.evaluate(quiet);
+    await settle(p, pending, say);
   } catch (e) { throw Object.assign(new Error(`page: did not load at ${w}: ${one(e)}`), { load: true }); }
-  return { c, p };
+  return { c, p, settle: () => settle(p, pending, say) };
 }
 
 /** The layout row of one size. */
@@ -170,9 +204,9 @@ async function check(s, say) {
 
 /** The caller's steps at one size. */
 async function steps(s, say) {
-  const { c, p } = await open(s, say), shots = [];
+  const { c, p, settle } = await open(s, say), shots = [];
   const api = { p, c, b: browser, w: s.w, h: s.h, size: s.size, fs: await import('node:fs'), log: (...x) => say(x.map((v) => typeof v === 'string' ? v : JSON.stringify(v)).join(' ')),
-    settle: () => p.evaluate(quiet), box: (q) => p.locator(q).first().boundingBox({ timeout: 1000 }).catch(() => null),
+    settle, box: (q) => p.locator(q).first().boundingBox({ timeout: 1000 }).catch(() => null),
     ok: (what, cond, d) => { if (!cond) rc ||= 1; say(`${cond ? 'ok  ' : 'FAIL'} ${what}${d === undefined ? '' : ` ${JSON.stringify(d)}`}`); },
     shot: async (name, opt = {}) => { const f = path.join(o.out, `${name}-${s.size}.png`); shots.push({ label: `${name} ${s.size}`, type: 'png', buf: await p.screenshot({ ...opt, path: f }) }); } };
   try {
@@ -198,7 +232,7 @@ try {
       catch (e) { if (!e.load) throw e; rc = 2; lines.push(e.message); }
     }
   };
-  await Promise.all(Array.from({ length: 4 }, lane));
+  await Promise.all(Array.from({ length: 5 }, lane));
   for (const g of got) for (const l of g.lines) (l.startsWith('page: ') ? console.error : console.log)(l);
   const shots = got.flatMap((g) => g.shots);
   if (mine && shots.length) {

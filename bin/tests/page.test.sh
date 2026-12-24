@@ -58,5 +58,20 @@ ok "steps: shots and one joined picture" '[ -s "$T/out/after-390.png" ] && [ -s 
 out=$("$BIN/page" "$T/site" -s 1440 -o "$T/out" -e "ok('never', false); await p.click('#none', { timeout: 200 })"); rc=$?
 ok "steps: a false ok and a throw give rc 1 and a shot of the moment" '[ $rc = 1 ] && grep -q "FAIL never" <<<"$out" && grep -q THROWN <<<"$out" && [ -s "$T/out/thrown-1440.png" ]'
 
+# A canvas that stays empty until a slow file arrives, then draws with no DOM change; with ?move it never stops.
+cat >"$T/site/late.html" <<'E'
+<!doctype html><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script>
+const x = c.getContext('2d');
+setTimeout(() => fetch('/index.html').then(() => setTimeout(() => { x.fillRect(0, 0, 300, 150); window.drawn = 1; }, 300)), 400);
+if (location.search === '?move') setInterval(() => { x.fillStyle = x.fillStyle === '#ff0000' ? '#0000ff' : '#ff0000'; x.fillRect(0, 0, 300, 150); }, 170);
+</script>
+E
+out=$("$BIN/page" --serve "$T/site" /late.html -o "$T/out" -e "ok('drawn', await p.evaluate(() => window.drawn === 1))"); rc=$?
+ok "settling waits for a late drawing with no DOM change" '[ $rc = 0 ] && ! grep -q "not settled" <<<"$out"'
+out=$("$BIN/page" --serve "$T/site" "/late.html?move" -s 800); rc=$?
+ok "a page that never stops moving is checked after 10 s and says so" '[ $rc = 0 ] && grep -q "not settled after 10 s: the picture is moving" <<<"$out"'
+"$BIN/page" --serve "$T/site" /nope.html -s 800 >/dev/null 2>"$T/err"; rc=$?
+ok "layout check of a 404 page exits 2" '[ $rc = 2 ] && grep -q "HTTP 404" "$T/err"'
+
 echo "page: $pass ok, $fail failed"
 [ "$fail" = 0 ]
