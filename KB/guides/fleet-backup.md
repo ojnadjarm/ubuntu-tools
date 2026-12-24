@@ -18,7 +18,7 @@ sudo apt install restic; cd "/media/<user>/<stick-label>/fleet-backup"    # READ
 restic -r restic --password-file restic-key.txt restore latest --target ~/restore
 ```
 
-- Always in it: finance, invoices, memory, decisions, state. Then the newest of the rest while it fits. Only the last snapshot stays (his word,
+- Always in it: finance, invoices, memory, decisions, state, the project managers' briefs and state pages. Then the newest of the rest while it fits. Only the last snapshot stays (his word,
   26-12-04).
 - Never in it: keys, tokens, passwords. One list, `never()` in `bin/fleet-backup`, plus `state/fleet-backup/never.local`. On a new machine make
   the logins and tokens again. `config.env` goes in with its values removed.

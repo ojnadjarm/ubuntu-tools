@@ -18,6 +18,7 @@
 */logs/
 */state/
 */REPORT.md
+*/REPORT.full.md
 /ci-fix/BRIEF.md
 */.lock
 
@@ -81,12 +82,8 @@ portfolio/incoming/
 /discord-bot/runner-state/
 /discord-bot/work/
 
-# Product-owner agents (T1412): requests and replies are runtime, BRIEF.md and agent.env are tracked.
-/po-*/inbox/
-/po-*/current/
-/po-*/done/
-/po-*/outbox/
-/po-*/.inbox-tmp/
-/po-*/.po-run.lock
+# Project managers made by po-new: they name projects and people, and this repo is public. fleet-backup keeps them.
+/po-*/
+!/po-template/
 hacienda/BRIEF.md
 hacienda/bank/
