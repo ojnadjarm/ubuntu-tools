@@ -15,7 +15,7 @@ PATHS = [
     "/api/voice/stats",
     "/api/ls",
     "/api/seen",
-    "/",
+    "/new",
     "/api/agents",
     "/api/office",
     "/api/org",

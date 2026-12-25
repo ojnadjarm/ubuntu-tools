@@ -119,28 +119,33 @@ const quiet = () => new Promise((done) => {
   Promise.all([document.fonts?.ready, ...[...document.images].filter((i) => !i.complete && i.loading !== 'lazy').map((i) => i.decode().catch(() => 0))]).then(again);
 });
 
-const diff = async ([a, b]) => {
+const diff = async ([a, ...rest]) => {
   const px = async (s) => {
     const i = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${s}`)).blob()), k = new OffscreenCanvas(i.width, i.height).getContext('2d');
     k.drawImage(i, 0, 0); return k.getImageData(0, 0, i.width, i.height).data;
   };
-  const A = await px(a), B = await px(b); let n = 0;
-  for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 8) n++;
-  return 400 * n / A.length;
+  const A = await px(a); let most = 0;
+  for (const b of rest) {
+    const B = await px(b); let n = 0;
+    for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 8) n++;
+    most = Math.max(most, n);
+  }
+  return 400 * most / A.length;
 };
 const ending = () => document.getAnimations().filter((a) => a.playState === 'running' && a.timeline === document.timeline && a.effect.getComputedTiming().endTime !== Infinity).length;
 
-/** Waits until the page at p is done; pending holds its open requests. A thumbnail is compared every 250 ms: idle motion changes under 1 % of it. */
+/** Waits until the page at p is done; pending holds its open requests. Every thumbnail is compared, each 250 ms: idle motion changes under 1 % of it. */
 async function settle(p, pending, say) {
   await p.evaluate(quiet);
   const cdp = await p.context().newCDPSession(p), until = Date.now() + 10000;
-  let last, prev, calm = 0, seen;
-  cdp.on('Page.screencastFrame', (f) => { last = f.data; cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => 0); });
+  const frames = []; let prev, calm = 0, seen;
+  cdp.on('Page.screencastFrame', (f) => { frames.push(f.data); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => 0); });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 200, maxHeight: 200 });
   while (calm < 3 && Date.now() < until) {
     await p.waitForTimeout(250);
-    const now = last, moved = !prev ? 100 : now === prev ? 0 : await (await aid).evaluate(diff, [prev, now]);
-    prev = now;
+    await p.evaluate(() => new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k)))); // a stalled renderer sends no frames, which is not stillness
+    const now = frames.splice(0), other = [...new Set(now)].filter((f) => f !== prev), moved = !prev ? 100 : other.length ? await (await aid).evaluate(diff, [prev, ...other]) : 0;
+    prev = now.at(-1) ?? prev;
     const why = pending.size ? `loading ${[...pending][0].url().slice(0, 160)}` : await p.evaluate(ending).catch(() => 1) ? 'an animation is running' : moved >= 1 ? `the picture is moving (${moved.toFixed(0)} %)` : '';
     seen = why || seen; calm = why ? 0 : calm + 1;
   }

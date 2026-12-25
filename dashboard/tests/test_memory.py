@@ -6,7 +6,7 @@ from dash import cache
 from dash.services import files, system, thumbs
 from PIL import Image
 
-PATHS = ["/api/status", "/", "/static/eye.css", "/api/ls?p=sub", "/files/notes.md?md=1", "/files/clip.bin"] + \
+PATHS = ["/api/status", "/new", "/static/eye.css", "/api/ls?p=sub", "/files/notes.md?md=1", "/files/clip.bin"] + \
         ["/thumb/sub/im%d.png?w=%d" % (i, w) for i in range(3) for w in (160, 320, 640)]
 
 
