@@ -1,4 +1,6 @@
 """T2135: a thread mapped to a project outside the forum (a text channel's thread) is read and posted like a forum one."""
+import json
+
 from liaison.watch import Watcher
 
 from tests.test_liaison import Base
@@ -63,3 +65,19 @@ class TestPoll(BoundThread):
         await self.run_cli('check')
         self.assertEqual([m['id'] for m in self.state().inbox], [mid])
         self.assertEqual(self.fake.acks('700', mid), ['👀'])
+
+
+class TestBoundChannel(BoundThread):
+    async def test_listed_and_mapped_text_channel_is_read_and_posted_to(self):
+        with open(self.env['LIAISON_REGISTRY']) as f:
+            reg = json.load(f)
+        reg['projects'][0]['channels'] = ['998']
+        with open(self.env['LIAISON_REGISTRY'], 'w') as f:
+            json.dump(reg, f)
+        await self.run_cli('map', '998', 'ten')
+        await self.run_cli('tick')
+        mid = self.fake.say('998', '2', 'abro la puerta')
+        await self.run_cli('check')
+        self.assertEqual([(m['id'], m['thread'], m['content']) for m in self.state().inbox], [(mid, 'juegos', 'abro la puerta')])
+        self.assertEqual((await self.run_cli('post', '998', 'hola'))[0], 0)
+        self.assertEqual(len(self.fake.sent('998')), 1)

@@ -5,6 +5,7 @@ The bot's gateway, tags and token: guide `discord-bot`. How a manager works: gui
 
 - A timer polls the forum and #general; nothing new costs no tokens. New mentions go to an inbox, then one triage run.
 - `projects.json` maps a thread to its manager (`po-<id>`), in code, before any model runs. No project: the liaison answers.
+- A text channel outside the forum is read and posted in only when its id is in the project's `channels` there and it is mapped (`discord-liaison map`).
 - The manager's first reply is the acknowledgement; files in `outbox/discord` are posted at once. A reply that fails moves to
   `outbox/discord/refused/` with `<name>.why`; `po-status` counts them.
 - Spanish by default, English when asked or addressed in English: one constant, `LANGUAGE_RULE`.

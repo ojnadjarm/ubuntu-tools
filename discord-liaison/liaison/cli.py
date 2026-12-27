@@ -229,7 +229,7 @@ class App:
 
     async def poll(self, save):
         bound = [tid for tid, th in self.state.threads.items() if th.get('project')]
-        w = Watcher(self.rest, self.guild, self.forum, self.cdn, bound)
+        w = Watcher(self.rest, self.guild, self.forum, self.cdn, bound, self.registry.channels)
         msgs, cur = await w.poll(self.state.cursor)
         gid = await self.general_id(save)
         if gid:
@@ -459,8 +459,9 @@ class App:
         return 0
 
     async def allowed(self, tid):
-        """True for a thread of the forum, a guild thread mapped to a project (T2135) or #general: the only places the
-        liaison may post or react. A lookup error other than 403/404 is raised (transient: the caller may retry)."""
+        """True for a thread of the forum, a guild thread mapped to a project (T2135), a mapped text channel in
+        projects.json `channels` (T3135) or #general: the only places the liaison may post or react. A lookup error other
+        than 403/404 is raised (transient: the caller may retry)."""
         if self.general and tid == self.general:
             return True
         try:
@@ -471,7 +472,7 @@ class App:
             raise
         if bool(self.forum) and ch.get('parent_id') == self.forum:
             return True
-        return (ch.get('type') in (11, 12) and ch.get('guild_id') == self.guild
+        return ((ch.get('type') in (11, 12) or tid in self.registry.channels) and ch.get('guild_id') == self.guild
                 and bool((self.state.thread(tid) or {}).get('project')))
 
     def image_ok(self, path):

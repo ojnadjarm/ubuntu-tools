@@ -8,6 +8,7 @@ class Registry:
             data = json.load(f)
         self.projects = {p['id']: p for p in data['projects']}
         self.router = data.get('router')
+        self.channels = {c for p in data['projects'] for c in p.get('channels', ())}
 
     def get(self, pid):
         return self.projects.get(pid)

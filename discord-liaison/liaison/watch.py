@@ -97,8 +97,8 @@ def lost(m):
 
 
 class Watcher:
-    def __init__(self, rest, guild_id, forum_id, cdn=CDN, bound=()):
-        self.rest, self.guild_id, self.forum_id, self.cdn, self.bound = rest, guild_id, forum_id, cdn, bound
+    def __init__(self, rest, guild_id, forum_id, cdn=CDN, bound=(), channels=()):
+        self.rest, self.guild_id, self.forum_id, self.cdn, self.bound, self.channels = rest, guild_id, forum_id, cdn, bound, channels
         self.me, self.role = '', None
 
     async def ident(self):
@@ -115,7 +115,7 @@ class Watcher:
         return [t for t in act.get('threads', []) if t.get('parent_id') == self.forum_id]
 
     async def outside(self, seen):
-        """The `bound` (mapped) threads of the guild outside the forum (T2135); a 403/404 one is skipped."""
+        """The `bound` (mapped) threads (T2135) and listed text channels (T3135) of the guild outside the forum; a 403/404 one is skipped."""
         out = []
         for tid in self.bound:
             if tid in seen:
@@ -126,7 +126,7 @@ class Watcher:
                 if e.status in (403, 404):
                     continue
                 raise
-            if t.get('type') in (11, 12) and t.get('guild_id') == self.guild_id and t.get('parent_id') != self.forum_id:
+            if (t.get('type') in (11, 12) or tid in self.channels) and t.get('guild_id') == self.guild_id and t.get('parent_id') != self.forum_id:
                 out.append(t)
         return out
 
