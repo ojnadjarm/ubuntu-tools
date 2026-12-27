@@ -1,5 +1,6 @@
 """T2529: a PO reply's `file:` lines go out as .md/.txt attachments from its own folder or clone, within the caps."""
 import io
+import json
 import os
 import shlex
 from contextlib import redirect_stdout
@@ -55,6 +56,19 @@ class TestFileAttach(Base):
         plan = self.file(os.path.join(self.own, 'PLAN.md'))
         await self.relay(f'thread: 400\nfile: {plan}\nEl plan')
         self.assertEqual(self.sent(), [('El plan', []), ('', [{'filename': 'PLAN.md', 'size': os.path.getsize(plan)}])])
+
+    async def test_html_goes_out_only_for_a_project_that_lists_it(self):
+        page = self.file(os.path.join(self.own, 'partida.html'), b'<!doctype html><p>ficha</p>')
+        await self.relay(f'thread: 400\nfile: {page}\nLa ficha')
+        self.assertEqual(self.sent(), [])
+        self.assertIn('not a .md/.txt', self.why())
+        with open(self.env['LIAISON_REGISTRY']) as f:
+            reg = json.load(f)
+        next(p for p in reg['projects'] if p['id'] == 'other')['files'] = ['.html']
+        with open(self.env['LIAISON_REGISTRY'], 'w') as f:
+            json.dump(reg, f)
+        await self.relay(f'thread: 400\nfile: {page}\nLa ficha')
+        self.assertEqual(self.sent(), [('La ficha', []), ('', [{'filename': 'partida.html', 'size': os.path.getsize(page)}])])
 
     async def test_each_breach_is_refused_with_its_why_and_nothing_posted(self):
         ok = self.file(os.path.join(self.own, 'PLAN.md'))

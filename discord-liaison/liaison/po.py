@@ -28,6 +28,7 @@ from .watch import AUDIO_EXT, FILE_EXT, lost, unpack
 
 UPLOAD_MAX = 10 * 1024 * 1024
 FILE_MAX, FILES_MAX = 1024 * 1024, 5
+FILE_TYPES = ('.md', '.txt')
 FRESH = 5
 
 
@@ -191,15 +192,20 @@ def home_path(env, path):
     return os.path.join(env.get('HOME', os.path.expanduser('~')), path[2:]) if path.startswith('~/') else path
 
 
-def file_breach(files, roots):
-    """Why a reply's `file:` attachments may not go out (.md/.txt, existing, under `roots`, <= FILE_MAX, <= FILES_MAX,
+def file_types(app, name):
+    """The `file:` extensions agent `name` may post: .md/.txt plus its projects' `files` in projects.json."""
+    return FILE_TYPES + tuple(e for p in app.registry.projects.values() if p.get('po') == name for e in p.get('files', ()))
+
+
+def file_breach(files, roots, types=FILE_TYPES):
+    """Why a reply's `file:` attachments may not go out (one of `types`, existing, under `roots`, <= FILE_MAX, <= FILES_MAX,
     passing the outward guard), or ''."""
     if len(files) > FILES_MAX:
         return f'more than {FILES_MAX} files'
     for p in files:
         real = os.path.realpath(p)
-        if not p.endswith(('.md', '.txt')):
-            return f'file not a .md/.txt: {p}'
+        if not p.endswith(types):
+            return f'file not a {"/".join(types)}: {p}'
         if not os.path.isfile(real):
             return f'file missing: {p}'
         if not any(real.startswith(os.path.realpath(r) + os.sep) for r in roots):
@@ -219,7 +225,7 @@ async def relay(app, env, kept=None):
     thread or #general, a manager only in its own projects' threads); one emoji alone is a reaction (T2360). A transient
     error on the thread lookup leaves the file in the outbox (added to `kept`) for the next relay; a file with no text
     younger than FRESH seconds (half written) waits for a later pass. Images must sit in the agent's own folder or its clone; a ZIP (PK magic, <= cap) only there.
-    `file: <path>` lines after the images (outbox-post --file) attach a .md/.txt from the same roots, <= 1 MB, <= 5."""
+    `file: <path>` lines after the images (outbox-post --file) attach a .md/.txt (or a type in the project's `files`) from the same roots, <= 1 MB, <= 5."""
     n, kept = 0, set() if kept is None else kept
     cap = int(env.get('LIAISON_UPLOAD_MAX') or UPLOAD_MAX)
     for f in outbox_files(app, env):
@@ -240,7 +246,7 @@ async def relay(app, env, kept=None):
             files.append(home_path(env, line.removeprefix('file:').strip()))
         name = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(f))))
         app.media_roots = media_roots(app, env, name)
-        bad = file_breach(files, app.media_roots)
+        bad = file_breach(files, app.media_roots, file_types(app, name))
         tid = head.removeprefix('thread:').strip()
         big = [p for p in images[1::2] if os.path.isfile(p) and os.path.getsize(p) > cap]
         mine = name == app.registry.router or app.registry.route((app.state.thread(tid) or {}).get('project', '')) == name
