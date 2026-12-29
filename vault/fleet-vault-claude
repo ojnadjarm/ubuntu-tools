@@ -34,7 +34,12 @@ def main():
         print(f"fleet-vault-claude: refused pid {pid}: inside an agent ({unit})", file=sys.stderr)
         return 1
     with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], CRED), "rb") as f:
-        conn.sendall(f.read().strip())
+        token = f.read().strip()
+    try:
+        conn.sendall(token)
+    except (BrokenPipeError, ConnectionResetError):  # the launcher was stopped while it waited
+        print(f"fleet-vault-claude: pid {pid} hung up before the answer", file=sys.stderr)
+        return 0
     print(f"fleet-vault-claude: handed to pid {pid}", file=sys.stderr)
     return 0
 

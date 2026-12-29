@@ -107,6 +107,21 @@ if grep -q '/agents.slice/' /proc/self/cgroup; then mine=empty; else mine=$want;
 is "door script: this user outside agents.slice gets the fixture (inside: refused)" "$(door "nobody,$(id -un)")" "$mine"
 is "door script: a uid outside FLEET_VAULT_CLIENTS is refused" "$(door nobody)" empty
 
+# 6b. A caller killed before the answer is no failure of the door: no failed unit, one line that says so.
+gone=$(python3 -I - "$A/vault/fleet-vault-claude" "$SB/creds" "$(id -un)" <<'EOS'
+import os, runpy, socket, sys
+from unittest import mock
+a, b = socket.socketpair()
+a.close(); os.dup2(b.fileno(), 0)
+os.environ.update(CREDENTIALS_DIRECTORY=sys.argv[2], FLEET_VAULT_CLIENTS=sys.argv[3])
+main = runpy.run_path(sys.argv[1])["main"]
+sys.stderr = sys.stdout
+with mock.patch("vault.caller.Callers.agent_unit", return_value=None):
+    print("rc", main())
+EOS
+) 2>/dev/null
+is "door script: a caller that hung up is not a failure" "$(grep -c 'hung up' <<<"$gone") $(tail -1 <<<"$gone")" "1 rc 0"
+
 # 7. The value is in no output, log or record of the runs.
 ev "no output, log, raw or meta file holds the token" '! grep -rqF "$FAKE" "$SB/stdout.log" "$SB/stderr.log" "$SB/raw.json" "$SB/meta.json" "$SB/work"'
 
