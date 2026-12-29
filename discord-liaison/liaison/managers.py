@@ -26,7 +26,7 @@ def block(p):
     """The manager's "## Project" block: this entry's repo, clone, rules and skills, nothing from any other entry."""
     rules = '\n'.join(f'  - {k}: {v}' for k, v in p.get('rules', {}).items())
     where = (f'- {p["name"]}: repo `{p["repo"]}` (owned by its maintainers), clone `{p["clone"]}`. Work only in that clone;\n'
-             f'  never push main, never merge; `pr_flow` says which branch and how.\n' if p.get('repo') else
+             f'  never force-push; `pr_flow` says which branch and how.\n' if p.get('repo') else
              f'- {p["name"]}: no repo yet. Design and notes only in your own `state/`; push nothing. Ask the thread which repo\n'
              f'  to use; when the maintainers name one, write `ESCALATE: repo <owner/name>` (the router adds it).\n')
     return (where +
