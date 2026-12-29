@@ -48,10 +48,10 @@ print(" ".join(f["name"] + ":" + f["mime"] + ":" + str(f["size"]) for f in json.
   id=$(CHAT_SEAT=gx chat post fx '' --file "$WORK/shot.txt"); rc=$?
   is 'files: a file alone, no text: rc 0' "$rc $([[ "$id" =~ ^[0-9]{13}$ ]] && echo id)" '0 id'
   n0=$(msgs)
-  head -c $((10 * 1024 * 1024 + 1)) /dev/zero >"$WORK/big.bin"
+  truncate -s $((100 * 1024 * 1024 + 1)) "$WORK/big.bin"
   out=$(CHAT_SEAT=gx chat post fx 'big' --file "$WORK/big.bin" 2>&1); rc=$?
   is 'files: over the cap: rc 2, nothing posted' "$rc $(msgs) ${out%%:*}" "2 $n0 chat"
-  ev 'files: the cap is named' 'grep -q "10 MiB" <<<"$out"'
+  ev 'files: the cap is named' 'grep -q "100 MiB" <<<"$out"'
   cp "$WORK/shot.txt" "$WORK/globex-plan.png"
   out=$(CHAT_SEAT=gx chat post fx 'see' --file "$WORK/globex-plan.png" 2>&1); rc=$?
   is 'files: a deny word in a file name is held' "$rc $(msgs) $out" "3 $n0 chat: held (deny word): nothing was posted"

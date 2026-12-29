@@ -211,7 +211,7 @@ class ChatApi(unittest.TestCase):
             c.putheader(k, v)
         c.endheaders()
         r = c.getresponse()
-        self.assertEqual((r.status, "10 MiB" in json.loads(r.read())["error"]), (413, True), "refused on the header")
+        self.assertEqual((r.status, "100 MiB" in json.loads(r.read())["error"]), (413, True), "refused on the header")
         c.close()
         self.assertEqual(self.upload(b"", "empty.txt")[0], 400)
         self.assertEqual(self.upload(b"plain", "the acme plan.txt"), (422, {"held": "deny word"}))

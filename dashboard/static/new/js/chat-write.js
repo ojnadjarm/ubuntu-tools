@@ -2,7 +2,7 @@
 import { esc } from "./chat-text.js";
 import { answer } from "./need.js";
 
-const MAX_TEXT = 2000, MAX_FILES = 5, MAX_BYTES = 10 * 1024 * 1024, DRAFT = "chat.draft.";
+const MAX_TEXT = 2000, MAX_FILES = 5, MAX_BYTES = 100 * 1024 * 1024, DRAFT = "chat.draft.";
 const AT = /(?:^|[^\w@.-])@([a-z0-9-]*)$/i, NAMED = /(?<![\w@.-])@([a-z0-9][a-z0-9-]*)/g;
 export const size = (n) => (n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1).replace(".0", "") + " MB");
 
@@ -52,7 +52,7 @@ export function writer(form, env) {
   function add(more) {
     const no = [];
     for (const file of more) {
-      if (file.size > MAX_BYTES) no.push(file.name + " is over 10 MB");
+      if (file.size > MAX_BYTES) no.push(file.name + " is over 100 MB");
       else if (files.length >= MAX_FILES) no.push(file.name + " does not fit, five files at most");
       else files.push({ file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : "", id: "" });
     }

@@ -11,7 +11,7 @@ import time
 
 import chat_store
 
-MAX_BYTES = 10 << 20
+MAX_BYTES = 100 << 20
 MAX_FILES = 5
 THUMB_PX = 640
 MAX_PIXELS = 40_000_000
