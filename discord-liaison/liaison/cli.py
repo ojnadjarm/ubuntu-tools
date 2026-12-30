@@ -337,8 +337,8 @@ class App:
                 os.unlink(p)
 
     async def fetch_images(self, msgs=None):
-        """Download the messages' (default: the inbox's) images, videos, audio, .zip, .md/.txt/.patch/.diff and payload.json
-        into state/work (.patch/.diff as .patch.txt/.diff.txt): CDN only, no token, caps as `cap`, magic checked (.zip PK,
+        """Download the messages' (default: the inbox's) images, videos, audio, .zip, .md/.txt/.patch/.diff/.csv/.tsv/.json and payload.json
+        into state/work (.patch/.diff/.csv/.tsv/.json as <name>.txt): CDN only, no token, caps as `cap`, magic checked (.zip PK,
         text kinds UTF-8 without NUL, payload.json a JSON object with text); a failed one (60 s total) is skipped."""
         os.makedirs(self.work, exist_ok=True)
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as http:
@@ -363,10 +363,10 @@ class App:
                         seen = audio if ext in AUDIO_EXT else data.startswith(SEEN_MAGIC) or webp or video
                         if ext == '.zip':
                             seen = data.startswith(ZIP_MAGIC)
-                        elif ext in TEXT_EXT:
-                            seen = b'\0' not in data and utf8(data)
                         elif a['filename'] == PAYLOAD:
                             seen = bool(payload_text(data))
+                        elif ext in TEXT_EXT:
+                            seen = b'\0' not in data and utf8(data)
                         if 0 < len(data) <= limit and seen:
                             with open(dest, 'wb') as f:
                                 f.write(data)
