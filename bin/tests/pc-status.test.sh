@@ -298,6 +298,18 @@ has "ssh service inactive + socket active is OK" "$(ssh_row inactive active)" "O
 has "ssh service + socket inactive is FAIL"      "$(ssh_row inactive inactive)" "FAIL inactive"
 rm -f "$WORK/pc-status/services"
 
+# --- 8z. a container of no compose project that was stopped on purpose (exit 0 or 143) is no fault; a crash is
+mkdir -p "$WORK/dkbin"
+printf '#!/bin/sh\n[ "$1 $2" = "ps -a" ] && cat "%s/dk.ps"\nexit 0\n' "$WORK" >"$WORK/dkbin/docker"; chmod +x "$WORK/dkbin/docker"
+loose() {  # loose <status of the second container>: the (no project) row, read through the docker stub
+  printf '|running|a|||Up 2 days\n|exited|b|||%s\n' "$1" >"$WORK/dk.ps"; rm -f "$WORK/pc-status/docker"; seed docker_expected ''
+  st "$(env PATH="$WORK/dkbin:$WORK/bin:$PATH" XDG_RUNTIME_DIR="$WORK" "$PCS" --json)" docker '(no project)'
+}
+has "loose container stopped on purpose is no fault" "$(loose 'Exited (143) 2 hours ago')" "OK 1/1 up"
+has "loose container that finished is no fault"      "$(loose 'Exited (0) 2 hours ago')" "OK 1/1 up"
+has "loose container that crashed is still FAIL"     "$(loose 'Exited (1) 2 hours ago')" "FAIL 1/2 up"
+has "loose container killed (137) is still FAIL"     "$(loose 'Exited (137) 2 hours ago')" "FAIL 1/2 up"
+
 # --- 9. T517: an exited service behind an inactive profile is not a missing service
 # Expected services as compose-services prints them; fxtool is profile-only, so it is not listed.
 dk_row() { seed docker "$1"; seed docker_expected 'fx|app db '; st "$(run_fixture --json)" docker fx; }

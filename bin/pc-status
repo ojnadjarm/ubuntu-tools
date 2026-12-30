@@ -61,9 +61,10 @@ _wifi() {
     awk -F: '$2=="wifi" && $3=="connected"{print $4; exit}'
 }
 _ts() { tailscale status --peers=false --json 2>/dev/null; }
+# A container of no compose project that was stopped on purpose (exit 0 or 143) is left out: nobody expects it up.
 _dline() {
-  docker ps -a --format '{{.Label "com.docker.compose.project"}}|{{.State}}|{{.Names}}|{{.Ports}}|{{.Label "com.docker.compose.service"}}' \
-    2>/dev/null | awk 'NF{sub(/^\|/,"(no project)|"); print}'
+  docker ps -a --format '{{.Label "com.docker.compose.project"}}|{{.State}}|{{.Names}}|{{.Ports}}|{{.Label "com.docker.compose.service"}}|{{.Status}}' \
+    2>/dev/null | awk '/^\|.*\|Exited \((0|143)\)/{next} NF{sub(/^\|/,"(no project)|"); print}'
 }
 : "${USER:=$(id -un)}"
 sess=$(loginctl show-user "$USER" -p Display --value 2>/dev/null)
