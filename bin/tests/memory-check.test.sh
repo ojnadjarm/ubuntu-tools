@@ -52,7 +52,7 @@ printf -- '- The tracker is https://tracker.example.org/board ^l03\n' >>"$S/doma
 printf '%s\n' "$tok" >>"$S/archive/2026-11-auto-memory/raw.md"
 # The fake owner quote goes in through `memory note` from an owner seat: stamped owner, words only in non-owner turns.
 fx env CHAT_SEAT=boss CLAUDE_CODE_SESSION_ID=$SID "$MEM" note --domain zebra "Feed the herd at noon." --quote "always feed the herd at noon" >/dev/null
-ev "fake quote: the note is stamped owner" 'grep -qx "source: owner" "$S"/inbox/2026*-*-*.md'
+ev "fake quote: the note is stamped owner" 'grep -qx "source: owner" "$S"/inbox/20*-*-*.md'
 
 out=$(fx "$MEM" check 2>&1); rc=$?
 is "faults: exit 1" "$rc" 1
@@ -61,7 +61,7 @@ has() { printf '%s\n' "$out" | grep -qE "$2" && ok "$1" || nok "$1" "no line mat
 has "token → secrets"                  '^secrets · domains/zebra/DOMAIN\.md:[0-9]+ · secret-like text \(masked\)'
 has "host name → machine-values"       '^machine-values · core/CORE\.md:[0-9]+ · machine value \(masked\)'
 has "untrusted imperative → untrusted" '^untrusted · inbox/20260112-imperative\.md:0 · '
-has "fake owner quote → provenance"    '^provenance · inbox/2026[0-9-]+-[0-9]+-[^ ]+\.md:0 · source owner: the quote is not in the owner'
+has "fake owner quote → provenance"    '^provenance · inbox/[0-9]{8}-[0-9]{6}-[0-9]+-[^ ]+\.md:0 · source owner: the quote is not in the owner'
 has "duplicate id → ids"               '^ids · domains/zebra/DOMAIN\.md:[0-9]+ · duplicate id \^z01 \(first at domains/locked/'
 has "URL in protected domain → experience-only" '^experience-only · domains/locked/DOMAIN\.md:[0-9]+ · a URL'
 ev "faults: each line is checker · file:line · what" '! printf "%s\n" "$out" | grep -vqE "^[a-z-]+ · [^ ]+:[0-9]+ · .+"'
